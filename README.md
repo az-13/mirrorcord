@@ -1,14 +1,38 @@
-# Pocketpane
+<p align="center">
+  <img src="docs/banner.png" alt="Pocketpane: your iPhone, live in a window on your Mac" width="100%">
+</p>
 
-**An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.**
+<p align="center">
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-1DB8C8">
+  <img alt="Intel and Apple silicon" src="https://img.shields.io/badge/Intel%20%2B%20Apple%20silicon-supported-4B55D6">
+  <img alt="No T2 chip needed" src="https://img.shields.io/badge/T2%20chip-not%20needed-1DB8C8">
+  <img alt="Swift 5.9" src="https://img.shields.io/badge/Swift-5.9-F05138">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-4B55D6"></a>
+</p>
 
-Pocketpane shows your iPhone's screen live in a window on your Mac, over a USB cable. You can also **control** the
-iPhone from that window:
+<p align="center"><b>An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.</b><br>
+See and control your iPhone from your Mac over a USB cable: click to tap, drag to swipe, type to type.</p>
 
-- a click is a tap
-- a drag or two-finger trackpad swipe is a swipe
-- typing types
-- there are Home, App Switcher, Volume and Lock buttons
+<p align="center">
+  <img src="docs/hero.png" alt="Three Pocketpane windows mirroring an iPhone: the Stopwatch, the Calculator, and this project's page on GitHub" width="100%">
+</p>
+
+<p align="center"><sub>Real captures from an iPhone SE (2nd gen) on iOS 27, controlled from an Early 2015 MacBook Pro.
+The phone's name in the window titles was replaced with "iPhone". The 9:41 clock and full battery are iOS's own
+demo status bar for screen capture.</sub></p>
+
+## Features
+
+- 📱 **Live screen** over USB at up to 60 frames a second, drawn about 12 ms after it reaches the Mac
+- 🖱️ **Full control:** click to tap, drag to swipe, two-finger trackpad swipes, right-click or hold for long press
+- ⌨️ **Typing** straight into the iPhone, plus ⌘V to send the Mac's clipboard
+- 🔘 **Hardware buttons:** Home, App Switcher, Volume Up/Down and Lock, from the toolbar or with shortcuts
+- 🔊 **iPhone sound on your Mac**, with a mute toggle
+- 📸 **Extras:** screenshot to Desktop, Keep on Top, follows the phone's rotation, built-in latency meter
+- 💻 **Runs where iPhone Mirroring can't:** macOS 13 Ventura or later, Intel Macs without a T2 chip,
+  OpenCore Legacy Patcher Macs
+- 🔓 **No jailbreak and nothing hacked:** it uses the iPhone's own screen-capture feed (the one QuickTime uses) and
+  the developer input services Xcode uses
 
 ## Why I made it
 
@@ -60,6 +84,8 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 3. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
 4. The screen appears in a few seconds. When the hand button at the bottom turns green, you can control the phone.
 
+<img src="docs/window.png" alt="The Pocketpane window with the iPhone Calculator and the control strip" width="300" align="right">
+
 Controls:
 
 - **Click** = tap. **Hold** the mouse button = long press. **Right-click** = long press.
@@ -79,6 +105,8 @@ a PNG to your Desktop), Keep on Top (pin), and Control on/off (hand). The hand's
 - yellow: connecting
 - green: ready
 - red: failed
+
+<br clear="right">
 
 Shortcuts: Screenshot ⌘S · Keep on Top ⌥⌘T · Home ⇧⌘H · App Switcher ⌃⇧⌘H · Volume ⌘↑ / ⌘↓ · Lock ⌘L ·
 Control on/off ⌘K · Reconnect ⌘R · Actual size ⌘0 · Paste to iPhone ⌘V.
