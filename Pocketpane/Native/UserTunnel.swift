@@ -283,7 +283,10 @@ final class TCPConnection: ByteStream {
                 }
                 sndWnd = UInt32(s.window)
             }
-            var needAck = false
+            // A segment that isn't the next one we expect gets an ACK saying where we are. That is how TCP
+            // keep-alive probes work (one byte before what we have, often empty): dtuhidd sends them every few
+            // seconds on an idle connection and resets it if they go unanswered.
+            var needAck = s.seq != rcvNxt
             if !s.payload.isEmpty {
                 let offset = Int32(bitPattern: rcvNxt &- s.seq)   // bytes of this segment we already have
                 if offset >= 0 && Int(offset) < s.payload.count {
@@ -312,6 +315,9 @@ final class TCPConnection: ByteStream {
         cond.unlock()
         try? tunnel.sendPacket(segment)
     }
+
+    /// False once the connection was reset or closed.
+    var isOpen: Bool { cond.lock(); defer { cond.unlock() }; return state == .established && failure == nil }
 
     func fail(_ reason: String) {
         cond.lock()

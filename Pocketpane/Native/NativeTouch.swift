@@ -69,6 +69,8 @@ final class IndigoHID {
         connection = try device.open(Self.serviceName)
     }
 
+    var isOpen: Bool { connection.isOpen }
+
     /// `x`, `y`: 0...1 on the panel in its native portrait orientation.
     func touch(_ phase: Phase, x: Double, y: Double) throws {
         try connection.send(.dict([

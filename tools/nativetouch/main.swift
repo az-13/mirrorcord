@@ -5,6 +5,7 @@
 //   nativetouch probe        connect over USB and list what the iPhone offers; sends no input
 //   nativetouch tap X Y      one tap at X, Y (0...1, portrait panel coordinates); NATIVETOUCH_LOG=file saves the
 //                            phone's input-daemon log lines from around the tap
+//   nativetouch idle [SECONDS]  hold the touch connection open, sending nothing, and check it stays up
 //   nativetouch button NAME  one press of home / lock / volumeUp / volumeDown
 import Foundation
 
@@ -124,6 +125,21 @@ case "tap":
     for line in events.prefix(12) { print("  " + String(line.split(separator: ">: ", maxSplits: 1).last ?? "").prefix(150)) }
     device.close()
     print("PASS tap")
+case "idle":
+    // Keeps the touch connection open without sending anything, to check the phone doesn't drop it.
+    let seconds = Int(args.count > 1 ? args[1] : "90") ?? 90
+    let device = probe()
+    do {
+        let hid = try IndigoHID(device: device)
+        for t in stride(from: 15, through: seconds, by: 15) {
+            Thread.sleep(forTimeInterval: 15)
+            print("after \(t)s idle: touch connection \(hid.isOpen ? "open" : "DROPPED"), service list \(device.discovery.connection.isOpen ? "open" : "DROPPED")")
+            if !hid.isOpen { fail("the iPhone dropped the idle touch connection") }
+        }
+        hid.close()
+    } catch { fail("idle: \(error)") }
+    device.close()
+    print("PASS idle")
 case "button":
     guard args.count == 2, IndigoHID.buttons[args[1]] != nil else { fail("usage: nativetouch button home|lock|volumeUp|volumeDown") }
     let device = probe()

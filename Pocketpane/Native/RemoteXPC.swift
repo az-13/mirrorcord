@@ -57,6 +57,12 @@ final class RemoteXPCConnection {
 
     func close() { stream.close() }
 
+    /// False once the device reset or closed the connection.
+    var isOpen: Bool {
+        cond.lock(); defer { cond.unlock() }
+        return failure == nil && (stream as? TCPConnection)?.isOpen ?? true
+    }
+
     /// Sends one XPC dictionary on the request stream.
     func send(_ message: XPC, wantingReply: Bool = false) throws {
         cond.lock()

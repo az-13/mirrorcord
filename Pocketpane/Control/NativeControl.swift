@@ -152,7 +152,14 @@ final class NativeControl: ControlBackend {
     private func perform(_ message: [String: Any], kind: String?, sent: CFTimeInterval) {
         var reply: [String: Any] = ["ok": true]
         do {
-            if let extra = try handle(message) { reply.merge(extra) { $1 } }
+            try ensureInput()
+            do {
+                if let extra = try handle(message) { reply.merge(extra) { $1 } }
+            } catch where Self.isSingleEvent(message) {
+                // The input connection dropped between the check and the send: one fresh try.
+                try ensureInput(force: true)
+                if let extra = try handle(message) { reply.merge(extra) { $1 } }
+            }
         } catch {
             Log.error("native \(message["op"] ?? "?") failed: \(error)")
             reply = ["ok": false, "error": "\(error)"]
@@ -162,6 +169,22 @@ final class NativeControl: ControlBackend {
         guard let kind else { return }
         let ms = (CACurrentMediaTime() - sent) * 1000
         DispatchQueue.main.async { self.onReply?(kind, ms, reply) }
+    }
+
+    /// Reopens the touch service if the iPhone dropped it (the tunnel itself is still up). Runs on `queue`.
+    private func ensureInput(force: Bool = false) throws {
+        lock.lock(); let hid = self.hid, device = self.device; lock.unlock()
+        guard let device, !device.tunnel.isClosed else { return }
+        if let hid, hid.isOpen, !force { return }
+        Log.info("native control: reopening the touch service")
+        hid?.close()
+        let fresh = try IndigoHID(device: device)
+        lock.lock(); self.hid = fresh; lock.unlock()
+    }
+
+    /// Messages that are safe to send again whole: nothing of them reached the phone if the first send failed.
+    private static func isSingleEvent(_ message: [String: Any]) -> Bool {
+        ["down", "move", "up", "button"].contains(message["op"] as? String ?? "")
     }
 
     /// Runs on `queue`.
