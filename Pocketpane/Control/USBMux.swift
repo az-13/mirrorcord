@@ -42,6 +42,22 @@ enum USBMux {
         }
     }
 
+    /// The pair record this Mac saved when the iPhone was trusted (certificates and the host key that lockdown's TLS
+    /// needs). usbmuxd keeps it in a root-only folder and hands it to any local client that asks by UDID.
+    static func readPairRecord(udid: String) throws -> [String: Any] {
+        let fd = try openSocket()
+        defer { close(fd) }
+        try send(fd, ["MessageType": "ReadPairRecord", "PairRecordID": udid])
+        let reply = try receive(fd)
+        guard let data = reply["PairRecordData"] as? Data else {
+            throw MuxError.protocolError("no pair record for this iPhone: unlock it and tap Trust")
+        }
+        guard let record = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+            throw MuxError.protocolError("the pair record is not a dictionary")
+        }
+        return record
+    }
+
     /// Returns a connected socket that now carries raw bytes to `port` on the device.
     static func connect(deviceID: Int, port: UInt16) throws -> Int32 {
         let fd = try openSocket()

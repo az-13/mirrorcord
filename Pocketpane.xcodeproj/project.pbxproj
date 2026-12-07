@@ -10,17 +10,23 @@
 		0BA59F56CBDDC0E500FC3719 /* install-helper.sh in Resources */ = {isa = PBXBuildFile; fileRef = 7E79FC2965E74700FA0DA582 /* install-helper.sh */; };
 		0BB5AF7C0988E4D0CD915B3E /* TouchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */; };
 		125D4A39B61F1147F7853FAB /* USBMux.swift in Sources */ = {isa = PBXBuildFile; fileRef = B549E65ED72993CCC5045B34 /* USBMux.swift */; };
+		1A27F2707501CBBD48BC9033 /* UserTunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 463116EEF0511434761B0578 /* UserTunnel.swift */; };
 		1A8FAC2B9EF23E4345C810D1 /* DirectVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20ECFC59EC487CE31F5F4BFC /* DirectVideo.swift */; };
 		3DAACCA181D601D4F617E5DB /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */; };
+		431E58960AC4E3F5C4B0B40F /* NativeTouch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A839F22BF0B5F2DBFB953FA /* NativeTouch.swift */; };
 		4362B933D882AE2760C4FD6E /* Latency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1A82C694175E7134905690 /* Latency.swift */; };
 		5787AC2F6D2EE645EB0A3144 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32304FB04E910C9002437476 /* PortForwarder.swift */; };
 		730A84F67AC8BC53DB5AF99D /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */; };
+		95B2BE8000C452E336D93844 /* TLSStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2FDC38C3A2F8CFF86D1E78B /* TLSStream.swift */; };
+		9A6C101CD687B718E0F2C290 /* RemoteXPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63BF433D587FBE007F5E777 /* RemoteXPC.swift */; };
 		9BDE31D513986B6DFF095902 /* pocketpane_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = 06FF77D705A444B2FA514C88 /* pocketpane_helper.py */; };
 		9F135B0B3F25982F51FD0E10 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3855BBED6B692999B0FA0EFD /* MirrorView.swift */; };
 		B759357CE2CC35AD47A00567 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E265788A7189D8C5595EF84C /* RemoteControl.swift */; };
 		BCFE36294EBF01134659AAA0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 048BFA4B70EF276135178003 /* Assets.xcassets */; };
+		C964A120CD70D31A8D917D8F /* Lockdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB09415E4272AADEAEEE1033 /* Lockdown.swift */; };
 		D4B864022AD2A15CB94875AF /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD61B35170EB8BA1811E73FF /* Log.swift */; };
 		F01A0D1B4027A2542578DBEC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06EFB43B84F86D0A7DEDD1D9 /* AppDelegate.swift */; };
+		F7B5F9594CB3117DB7C8C2F1 /* XPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963B4404744427F7C76D7DEE /* XPC.swift */; };
 		FA29E1A094A8210A5C506401 /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05A1334F2476E4F0DEC42829 /* WDAClient.swift */; };
 /* End PBXBuildFile section */
 
@@ -33,14 +39,20 @@
 		2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHelper.swift; sourceTree = "<group>"; };
 		32304FB04E910C9002437476 /* PortForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortForwarder.swift; sourceTree = "<group>"; };
 		3855BBED6B692999B0FA0EFD /* MirrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorView.swift; sourceTree = "<group>"; };
+		3A839F22BF0B5F2DBFB953FA /* NativeTouch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouch.swift; sourceTree = "<group>"; };
 		3C1A82C694175E7134905690 /* Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Latency.swift; sourceTree = "<group>"; };
+		463116EEF0511434761B0578 /* UserTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserTunnel.swift; sourceTree = "<group>"; };
 		7E79FC2965E74700FA0DA582 /* install-helper.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "install-helper.sh"; sourceTree = "<group>"; };
+		963B4404744427F7C76D7DEE /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
 		B549E65ED72993CCC5045B34 /* USBMux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBMux.swift; sourceTree = "<group>"; };
+		C2FDC38C3A2F8CFF86D1E78B /* TLSStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSStream.swift; sourceTree = "<group>"; };
 		C842B77ABB85072EE9D195EF /* Pocketpane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pocketpane.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CB09415E4272AADEAEEE1033 /* Lockdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lockdown.swift; sourceTree = "<group>"; };
 		CD61B35170EB8BA1811E73FF /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
 		E265788A7189D8C5595EF84C /* RemoteControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControl.swift; sourceTree = "<group>"; };
 		E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindowController.swift; sourceTree = "<group>"; };
 		ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
+		F63BF433D587FBE007F5E777 /* RemoteXPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteXPC.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -63,6 +75,7 @@
 				E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */,
 				ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */,
 				FF61F6F10ADD405040B204F8 /* Control */,
+				82900BA2D7EE027ED60395AB /* Native */,
 			);
 			path = Pocketpane;
 			sourceTree = "<group>";
@@ -83,6 +96,19 @@
 				085AC5BA48C3F524B8E5990C /* scripts */,
 				CC279AF095DFD5AF57A3FF01 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		82900BA2D7EE027ED60395AB /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				CB09415E4272AADEAEEE1033 /* Lockdown.swift */,
+				3A839F22BF0B5F2DBFB953FA /* NativeTouch.swift */,
+				F63BF433D587FBE007F5E777 /* RemoteXPC.swift */,
+				C2FDC38C3A2F8CFF86D1E78B /* TLSStream.swift */,
+				463116EEF0511434761B0578 /* UserTunnel.swift */,
+				963B4404744427F7C76D7DEE /* XPC.swift */,
+			);
+			path = Native;
 			sourceTree = "<group>";
 		};
 		CC279AF095DFD5AF57A3FF01 /* Products */ = {
@@ -178,15 +204,21 @@
 				F01A0D1B4027A2542578DBEC /* AppDelegate.swift in Sources */,
 				1A8FAC2B9EF23E4345C810D1 /* DirectVideo.swift in Sources */,
 				4362B933D882AE2760C4FD6E /* Latency.swift in Sources */,
+				C964A120CD70D31A8D917D8F /* Lockdown.swift in Sources */,
 				D4B864022AD2A15CB94875AF /* Log.swift in Sources */,
 				9F135B0B3F25982F51FD0E10 /* MirrorView.swift in Sources */,
 				730A84F67AC8BC53DB5AF99D /* MirrorWindowController.swift in Sources */,
+				431E58960AC4E3F5C4B0B40F /* NativeTouch.swift in Sources */,
 				5787AC2F6D2EE645EB0A3144 /* PortForwarder.swift in Sources */,
 				B759357CE2CC35AD47A00567 /* RemoteControl.swift in Sources */,
+				9A6C101CD687B718E0F2C290 /* RemoteXPC.swift in Sources */,
 				3DAACCA181D601D4F617E5DB /* ScreenCapture.swift in Sources */,
+				95B2BE8000C452E336D93844 /* TLSStream.swift in Sources */,
 				0BB5AF7C0988E4D0CD915B3E /* TouchHelper.swift in Sources */,
 				125D4A39B61F1147F7853FAB /* USBMux.swift in Sources */,
+				1A27F2707501CBBD48BC9033 /* UserTunnel.swift in Sources */,
 				FA29E1A094A8210A5C506401 /* WDAClient.swift in Sources */,
+				F7B5F9594CB3117DB7C8C2F1 /* XPC.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
