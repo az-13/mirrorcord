@@ -86,8 +86,9 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
    - **macOS 15 or later:** try to open it once, then go to System Settings > Privacy & Security, scroll down and
      click **Open Anyway**.
    - Or in Terminal: `xattr -dr com.apple.quarantine /Applications/Pocketpane.app`
-3. For touch control, turn on **Developer Mode** on the iPhone (Settings > Privacy & Security > Developer Mode), then
-   click the hand button in Pocketpane and choose **Set Up**. See "How control works" for what that installs.
+3. For touch control, click the hand button in Pocketpane and choose **Set Up**. That's it: no Terminal, and you
+   don't need Python already. If the iPhone's **Developer Mode** is off, Pocketpane unhides the switch and shows
+   you where to turn it on. See "How control works" for what setup installs.
 
 Prefer to build it yourself? See "Building".
 
@@ -204,20 +205,21 @@ HOME="$PWD/helper/home" helper/.venv/bin/pymobiledevice3 cryptex uninstall com.a
 **Setting up the helper.** Click the hand button, then **Set Up**. Pocketpane runs its bundled
 `scripts/install-helper.sh`, which:
 
-- finds Python 3.9 or later (python.org, Homebrew, or Apple's Command Line Tools) and tells you where to get it if
-  there is none;
+- uses Python 3.9 or later if the Mac already has one (python.org, Homebrew, or Apple's Command Line Tools);
+- otherwise downloads its own Python 3.13 (about 25 MB, a self-contained build from
+  [python-build-standalone](https://github.com/astral-sh/python-build-standalone)) and checks it against a pinned
+  SHA-256. It does the same if the Mac's Python doesn't work for this;
 - creates a private Python environment in `~/Library/Application Support/Pocketpane/helper`;
-- installs `pymobiledevice3==11.70.0` from PyPI into it (about 200 MB, a minute or two).
+- installs `pymobiledevice3==11.70.0` from PyPI into it (about 200 MB), using only ready-made packages, so no
+  compilers or developer tools are needed. A Mac without Python takes about 80 s in total.
 
-Nothing else on the Mac changes. To remove it, delete `~/Library/Application Support/Pocketpane`. The helper keeps
-its own files in that folder (`helper/home`), not in your home folder. Nothing needs re-signing every week.
+The app shows each step as it runs. If something fails, it says what happened and offers **Try Again**. Nothing else
+on the Mac changes. To remove it, delete `~/Library/Application Support/Pocketpane`. The helper keeps its own files
+in that folder (`helper/home`), not in your home folder. Nothing needs re-signing every week.
 
-If Developer Mode is missing from the iPhone's Settings, iOS is hiding it until a developer tool has talked to the
-phone. With the helper set up and the phone plugged in and unlocked, this reveals it:
-
-```bash
-HOME="$HOME/Library/Application Support/Pocketpane/helper/home" "$HOME/Library/Application Support/Pocketpane/helper/.venv/bin/pymobiledevice3" amfi reveal-developer-mode
-```
+**Developer Mode.** iOS hides the Developer Mode switch until a developer tool has talked to the phone. Each time
+the helper starts, it checks Developer Mode. If it's off, the helper unhides the switch, and Pocketpane shows how to
+turn it on: Settings > Privacy & Security > Developer Mode, then restart the phone. It connects by itself afterwards.
 
 When you build from source, Pocketpane uses `helper/.venv` in the project folder instead, if it exists:
 
@@ -288,4 +290,5 @@ stands on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) by doro
 ## License
 
 MIT. pymobiledevice3 is GPL-3.0-or-later and is downloaded separately during setup; Pocketpane doesn't include it.
+The same goes for Python, when setup has to fetch it: that's CPython (PSF license), built by python-build-standalone.
 WebDriverAgent, if you install it, is Appium's and BSD-licensed.

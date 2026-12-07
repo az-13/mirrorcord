@@ -46,8 +46,10 @@ from pymobiledevice3.remote.core_device.hid_service import (
     IndigoHIDService,
     touch_session,
 )
+from pymobiledevice3.lockdown import create_using_usbmux
 from pymobiledevice3.remote.core_device.pasteboard_service import GENERAL_PASTEBOARD, PasteboardService, text_item
 from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
+from pymobiledevice3.services.amfi import AmfiService
 
 log = logging.getLogger("pocketpane-helper")
 
@@ -82,6 +84,10 @@ def to_panel(u: float, v: float, orientation: str) -> tuple[float, float]:
     return u, v
 
 
+class DeveloperModeOff(Exception):
+    pass
+
+
 class Helper:
     def __init__(self, udid, pmd_cli):
         self.udid = udid
@@ -94,8 +100,35 @@ class Helper:
         self.keyboard_id = None
         self.keyboard_stack = None
 
+    async def check_developer_mode(self):
+        """Touch control needs Developer Mode. If it's off, unhide its switch in the iPhone's Settings (iOS hides
+        it until a developer tool asks) and stop with a DEVMODE error the app explains to the user."""
+        try:
+            lockdown = await create_using_usbmux(serial=self.udid)
+        except Exception as e:  # not reachable or not trusted yet: let the tunnel report it
+            log.info("developer mode check skipped (%s)", e)
+            return
+        try:
+            try:
+                on = await lockdown.get_developer_mode_status()
+            except Exception as e:  # older iOS without the value: carry on
+                log.info("developer mode status unknown (%s)", e)
+                return
+            if on:
+                return
+            try:
+                await AmfiService(lockdown).reveal_developer_mode_option_in_ui()
+                log.info("developer mode is off; revealed its switch in Settings")
+            except Exception as e:
+                log.info("could not reveal the developer mode switch (%s)", e)
+            raise DeveloperModeOff("Developer Mode is off on the iPhone")
+        finally:
+            with contextlib.suppress(Exception):
+                await lockdown.close()
+
     async def connect(self):
         t0 = time.monotonic()
+        await self.check_developer_mode()
         self.tunnel = UserspaceRsdTunnel(serial=self.udid)
         self.rsd = await self.tunnel.aopen()
         log.info("tunnel up in %.2fs", time.monotonic() - t0)
@@ -244,6 +277,9 @@ async def main():
     helper = Helper(args.udid, pmd_cli)
     try:
         await helper.connect()
+    except DeveloperModeOff as e:
+        print(f"ERROR DEVMODE {e}", flush=True)
+        raise SystemExit(1)
     except Exception as e:
         print(f"ERROR {type(e).__name__}: {e}", flush=True)
         raise SystemExit(1)

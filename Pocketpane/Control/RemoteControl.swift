@@ -94,6 +94,9 @@ final class RemoteControl {
     /// True when the touch helper isn't installed yet (a fresh download): the window then offers the one-time setup.
     private(set) var helperMissing = false
     var onHelperMissing: (() -> Void)?
+    /// Called once (until the helper next connects) when the iPhone's Developer Mode is off.
+    var onDeveloperModeOff: (() -> Void)?
+    private var toldAboutDeveloperMode = false
 
     /// Try again right away, e.g. after the helper was just installed.
     func retryNow() {
@@ -181,6 +184,7 @@ final class RemoteControl {
             self.helper = helper
             failures = 0
             helperMissing = false
+            toldAboutDeveloperMode = false
             state = .ready(iOS: nil)
             onToast?("Control ready: click to tap, drag to swipe, type to type")
         } catch {
@@ -192,6 +196,10 @@ final class RemoteControl {
             if enabled { state = .helperNotRunning(Self.friendly(error.localizedDescription)) }
             if missing, !helperMissing { helperMissing = true; onHelperMissing?() }
             if !missing { helperMissing = false }
+            if error.localizedDescription.hasPrefix("DEVMODE"), enabled, !toldAboutDeveloperMode {
+                toldAboutDeveloperMode = true
+                onDeveloperModeOff?()
+            }
         }
         helperStarting = false
     }

@@ -216,9 +216,14 @@ final class TouchHelper {
 
 /// Runs the bundled one-time setup (`install-helper.sh`) and reports the result on the main queue.
 final class HelperInstaller {
+    /// Called on the main queue when setup ends: (succeeded, message for the user).
     var onFinish: ((Bool, String) -> Void)?
+    /// Called on the main queue for each "STEP …" line the script prints.
+    var onStep: ((String) -> Void)?
+    private(set) var currentStep: String?
     private var process: Process?
     private let tail = LockedBox<[String]>([])
+    private let failure = LockedBox<String?>(nil)
     var isRunning: Bool { process != nil }
 
     func start(script: URL) throws {
@@ -231,24 +236,31 @@ final class HelperInstaller {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
-        let tail = self.tail
-        pipe.fileHandleForReading.readabilityHandler = { handle in
+        let tail = self.tail, failure = self.failure
+        failure.modify { $0 = nil }
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
             for line in text.split(separator: "\n") where !line.isEmpty {
                 Log.info("setup: \(line)")
                 tail.modify { $0 = Array(($0 + [String(line)]).suffix(6)) }
+                if line.hasPrefix("FAIL ") { failure.modify { $0 = String(line.dropFirst(5)) } }
+                if line.hasPrefix("STEP ") {
+                    let step = String(line.dropFirst(5))
+                    DispatchQueue.main.async { self?.currentStep = step; self?.onStep?(step) }
+                }
             }
         }
         process.terminationHandler = { [weak self] p in
             pipe.fileHandleForReading.readabilityHandler = nil
             let ok = p.terminationStatus == 0
-            let text = tail.value.joined(separator: "\n")
+            let message = failure.value ?? "Setup stopped unexpectedly:\n" + tail.value.joined(separator: "\n")
             Log.info("setup finished with status \(p.terminationStatus)")
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.process = nil
-                self.onFinish?(ok, text)
+                self.currentStep = nil
+                self.onFinish?(ok, ok ? "" : message)
             }
         }
         Log.info("setup: running \(script.path)")

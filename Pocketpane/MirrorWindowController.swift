@@ -158,7 +158,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             guard !UserDefaults.standard.bool(forKey: "helperSetupDeclined") else { return }
             self?.offerHelperSetup(automatic: true)
         }
-        installer.onFinish = { [weak self] ok, tail in self?.helperSetupFinished(ok: ok, tail: tail) }
+        installer.onFinish = { [weak self] ok, message in self?.helperSetupFinished(ok: ok, message: message) }
+        installer.onStep = { [weak self] step in
+            guard let self else { return }
+            if step != "Done" { self.mirror.toast(step) }
+            self.refreshControlUI()
+        }
+        remote.onDeveloperModeOff = { [weak self] in self?.explainDeveloperMode() }
         remote.onToast = { [weak self] text in self?.mirror.toast(text) }
         captureStateChanged(capture.state)
         capture.start()
@@ -213,7 +219,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case .ready(let ios): (color, tip) = (.systemGreen, "Control is on\(ios.map { " (iOS \($0))" } ?? ""). Click to turn off (⌘K).")
         case .failed(let m): (color, tip) = (.systemRed, "Control problem: \(m)")
         }
-        if installer.isRunning { (color, tip) = (.systemYellow, "Setting up touch control…") }
+        if installer.isRunning { (color, tip) = (.systemYellow, "Setting up touch control: \(installer.currentStep ?? "starting…")") }
         else if remote.helperMissing { tip = "Touch control isn't set up yet. Click to set it up." }
         controlButton.contentTintColor = color
         controlButton.image = NSImage(systemSymbolName: state == .off ? "hand.tap" : "hand.tap.fill", accessibilityDescription: tip)
@@ -259,55 +265,80 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = "Set up touch control?"
         alert.informativeText = """
-        The iPhone's screen works already. To tap, swipe and type on it from your Mac, Pocketpane needs a small \
-        open-source helper (pymobiledevice3). Setting it up downloads about 200 MB from the Python Package Index into \
-        ~/Library/Application Support/Pocketpane and takes a minute or two. It needs Python 3.9 or later.
+        The iPhone's screen works already. To tap, swipe and type on it from your Mac, Pocketpane needs a free, \
+        open-source helper (pymobiledevice3). One click sets it up: it downloads about 200 MB, plus Python if your \
+        Mac doesn't have it, and takes a few minutes. Everything stays in Pocketpane's own folder.
 
-        On the iPhone, turn on Developer Mode: Settings > Privacy & Security > Developer Mode.
+        On the iPhone, Developer Mode needs to be on (Settings > Privacy & Security > Developer Mode). If it isn't, \
+        Pocketpane will show you how.
         """
         alert.addButton(withTitle: "Set Up")
         alert.addButton(withTitle: automatic ? "Not Now" : "Cancel")
-        alert.addButton(withTitle: "Copy Terminal Command")
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
-            switch response {
-            case .alertFirstButtonReturn:
-                do {
-                    try self.installer.start(script: script)
-                    self.mirror.toast("Setting up touch control… this takes a minute or two.")
-                } catch {
-                    self.mirror.toast("Couldn't start the setup: \(error.localizedDescription)")
-                }
-                self.refreshControlUI()
-            case .alertThirdButtonReturn:
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("bash \"\(script.path)\"", forType: .string)
-                self.mirror.toast("Copied. Paste it into Terminal and press Return, then come back here.")
-            default:
-                if automatic { UserDefaults.standard.set(true, forKey: "helperSetupDeclined") }
+            if response == .alertFirstButtonReturn {
+                self.runHelperSetup(script: script)
+            } else if automatic {
+                UserDefaults.standard.set(true, forKey: "helperSetupDeclined")
             }
         }
     }
 
-    private func helperSetupFinished(ok: Bool, tail: String) {
+    private func runHelperSetup(script: URL) {
+        UserDefaults.standard.removeObject(forKey: "helperSetupDeclined")
+        do {
+            try installer.start(script: script)
+            mirror.toast("Setting up touch control… this takes a few minutes.")
+        } catch {
+            mirror.toast("Couldn't start the setup: \(error.localizedDescription)")
+        }
+        refreshControlUI()
+    }
+
+    private func helperSetupFinished(ok: Bool, message: String) {
         refreshControlUI()
         if ok {
             mirror.toast("Touch control is set up. Connecting…")
             remote.retryNow()
             return
         }
-        guard let window else { return }
+        guard let window, let script = TouchHelper.installerScript else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Touch control setup didn't finish"
-        alert.informativeText = tail.isEmpty ? "Details are in Help > Show Log File." : tail
-        alert.addButton(withTitle: "OK")
+        alert.informativeText = message
+        alert.addButton(withTitle: "Try Again")
+        alert.addButton(withTitle: "Not Now")
         alert.addButton(withTitle: "Show Log File")
-        alert.beginSheetModal(for: window) { response in
-            guard response == .alertSecondButtonReturn else { return }
-            let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Pocketpane.log")
-            NSWorkspace.shared.activateFileViewerSelecting([url])
+        alert.beginSheetModal(for: window) { [weak self] response in
+            switch response {
+            case .alertFirstButtonReturn:
+                self?.runHelperSetup(script: script)
+            case .alertThirdButtonReturn:
+                let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Pocketpane.log")
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            default:
+                break
+            }
         }
+    }
+
+    /// Developer Mode is off: the helper has already unhidden its switch, so walk the user through turning it on.
+    private func explainDeveloperMode() {
+        guard let window, window.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Turn on Developer Mode on your iPhone"
+        alert.informativeText = """
+        Touch control uses the iPhone's developer features, which are off until you switch them on:
+
+        1. On the iPhone, open Settings > Privacy & Security.
+        2. Scroll to the bottom, tap Developer Mode and turn it on.
+        3. Tap Restart. After the restart, unlock the iPhone and tap Turn On.
+
+        Pocketpane connects by itself once that's done. The picture keeps working in the meantime.
+        """
+        alert.addButton(withTitle: "OK")
+        alert.beginSheetModal(for: window)
     }
 
     @objc func toggleShowClicks() {
