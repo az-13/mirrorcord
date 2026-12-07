@@ -3,7 +3,9 @@
 // Usage:
 //   nativetouch selftest     offline checks of the encoders (no iPhone needed)
 //   nativetouch probe        connect over USB and list what the iPhone offers; sends no input
-//   nativetouch tap X Y      one tap at X, Y (0...1, portrait panel coordinates)
+//   nativetouch tap X Y      one tap at X, Y (0...1, portrait panel coordinates); NATIVETOUCH_LOG=file saves the
+//                            phone's input-daemon log lines from around the tap
+//   nativetouch button NAME  one press of home / lock / volumeUp / volumeDown
 import Foundation
 
 setvbuf(stdout, nil, _IONBF, 0)
@@ -59,6 +61,26 @@ func probe() -> NativeDevice {
     return device
 }
 
+/// Collects the phone's syslog lines (syslog_relay: plain text, lines end in newline or NUL) on a background thread.
+final class LogCollector {
+    private let lock = NSLock()
+    private var collected: [String] = []
+    var lines: [String] { lock.lock(); defer { lock.unlock() }; return collected }
+    init(_ stream: ByteStream) {
+        Thread {
+            var pending = Data()
+            while let chunk = try? stream.read(max: 65536), !chunk.isEmpty {
+                pending.append(chunk)
+                while let end = pending.firstIndex(where: { $0 == 10 || $0 == 0 }) {
+                    let line = String(decoding: pending[pending.startIndex..<end], as: UTF8.self)
+                    pending = Data(pending[(end + 1)...])
+                    if !line.isEmpty { self.lock.lock(); self.collected.append(line); self.lock.unlock() }
+                }
+            }
+        }.start()
+    }
+}
+
 switch args.first {
 case "selftest":
     selftest()
@@ -76,6 +98,11 @@ case "tap":
         fail("usage: nativetouch tap X Y   (0...1)")
     }
     let device = probe()
+    // Read-only evidence: the phone's own log around the tap, filtered to its input daemons.
+    let relay: ByteStream
+    do { relay = try device.lockdown.connect(try device.lockdown.startService("com.apple.syslog_relay")) } catch { fail("syslog: \(error)") }
+    let logged = LogCollector(relay)
+    Thread.sleep(forTimeInterval: 0.5)
     do {
         let hid = try IndigoHID(device: device)
         let t = Date()
@@ -85,9 +112,32 @@ case "tap":
         print(String(format: "tap sent at (%.2f, %.2f) in %.1f ms", x, y, Date().timeIntervalSince(t) * 1000))
         hid.close()
     } catch { fail("tap: \(error)") }
+    Thread.sleep(forTimeInterval: 1.5)
+    relay.close()
+    let lines = logged.lines.filter { $0.contains("dtuhidd") || ($0.contains("backboardd") && $0.range(of: "touch|digitizer|hid", options: [.regularExpression, .caseInsensitive]) != nil) }
+    print("phone log: \(lines.count) input-daemon lines during the tap")
+    if let path = ProcessInfo.processInfo.environment["NATIVETOUCH_LOG"] {   // the full lines, for a closer look
+        try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        print("  saved to \(path)")
+    }
+    let events = lines.filter { $0.range(of: "event|digitizer|drop|auth|gate", options: [.regularExpression, .caseInsensitive]) != nil }
+    for line in events.prefix(12) { print("  " + String(line.split(separator: ">: ", maxSplits: 1).last ?? "").prefix(150)) }
     device.close()
     print("PASS tap")
+case "button":
+    guard args.count == 2, IndigoHID.buttons[args[1]] != nil else { fail("usage: nativetouch button home|lock|volumeUp|volumeDown") }
+    let device = probe()
+    do {
+        let hid = try IndigoHID(device: device)
+        try hid.button(args[1], down: true)
+        Thread.sleep(forTimeInterval: 0.05)
+        try hid.button(args[1], down: false)
+        print("\(args[1]) pressed")
+        hid.close()
+    } catch { fail("button: \(error)") }
+    device.close()
+    print("PASS button")
 default:
-    print("usage: nativetouch selftest | probe | tap X Y")
+    print("usage: nativetouch selftest | probe | tap X Y | button NAME")
     exit(2)
 }
