@@ -17,6 +17,7 @@
 		4362B933D882AE2760C4FD6E /* Latency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1A82C694175E7134905690 /* Latency.swift */; };
 		5787AC2F6D2EE645EB0A3144 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32304FB04E910C9002437476 /* PortForwarder.swift */; };
 		730A84F67AC8BC53DB5AF99D /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */; };
+		73BD8902E3E79DA861377C7C /* NativeControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E8EA0EE24EA820BBDEE705 /* NativeControl.swift */; };
 		95B2BE8000C452E336D93844 /* TLSStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2FDC38C3A2F8CFF86D1E78B /* TLSStream.swift */; };
 		9A6C101CD687B718E0F2C290 /* RemoteXPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63BF433D587FBE007F5E777 /* RemoteXPC.swift */; };
 		9BDE31D513986B6DFF095902 /* pocketpane_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = 06FF77D705A444B2FA514C88 /* pocketpane_helper.py */; };
@@ -44,6 +45,7 @@
 		463116EEF0511434761B0578 /* UserTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserTunnel.swift; sourceTree = "<group>"; };
 		7E79FC2965E74700FA0DA582 /* install-helper.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "install-helper.sh"; sourceTree = "<group>"; };
 		963B4404744427F7C76D7DEE /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
+		A4E8EA0EE24EA820BBDEE705 /* NativeControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControl.swift; sourceTree = "<group>"; };
 		B549E65ED72993CCC5045B34 /* USBMux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBMux.swift; sourceTree = "<group>"; };
 		C2FDC38C3A2F8CFF86D1E78B /* TLSStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSStream.swift; sourceTree = "<group>"; };
 		C842B77ABB85072EE9D195EF /* Pocketpane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pocketpane.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -123,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				3C1A82C694175E7134905690 /* Latency.swift */,
+				A4E8EA0EE24EA820BBDEE705 /* NativeControl.swift */,
 				32304FB04E910C9002437476 /* PortForwarder.swift */,
 				E265788A7189D8C5595EF84C /* RemoteControl.swift */,
 				2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */,
@@ -208,6 +211,7 @@
 				D4B864022AD2A15CB94875AF /* Log.swift in Sources */,
 				9F135B0B3F25982F51FD0E10 /* MirrorView.swift in Sources */,
 				730A84F67AC8BC53DB5AF99D /* MirrorWindowController.swift in Sources */,
+				73BD8902E3E79DA861377C7C /* NativeControl.swift in Sources */,
 				431E58960AC4E3F5C4B0B40F /* NativeTouch.swift in Sources */,
 				5787AC2F6D2EE645EB0A3144 /* PortForwarder.swift in Sources */,
 				B759357CE2CC35AD47A00567 /* RemoteControl.swift in Sources */,

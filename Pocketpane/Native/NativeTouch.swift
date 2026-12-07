@@ -9,7 +9,8 @@ final class NativeDevice {
     /// Times of each step, for logging (seconds).
     private(set) var timings: [(String, Double)] = []
 
-    init(udid: String? = nil) throws {
+    /// `revealDeveloperMode`: when Developer Mode is off, make its switch appear in Settings before failing.
+    init(udid: String? = nil, revealDeveloperMode: Bool = false) throws {
         var t = Date()
         var steps: [(String, Double)] = []
         func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
@@ -23,7 +24,9 @@ final class NativeDevice {
         lockdown = try Lockdown(device: device)
         mark("lockdown")
         if lockdown.developerModeEnabled() == false {
-            throw NativeError("Developer Mode is off on the iPhone")
+            if revealDeveloperMode { try? lockdown.revealDeveloperModeSwitch() }
+            lockdown.close()
+            throw NativeError("DEVMODE Developer Mode is off on the iPhone")
         }
         tunnel = try UserTunnel(lockdown: lockdown)
         mark("tunnel")
@@ -97,5 +100,75 @@ final class IndigoHID {
     func close() {
         Thread.sleep(forTimeInterval: 0.1)
         connection.close()
+    }
+}
+
+/// CoreDevice services (deviceinfo and friends) take one request envelope and answer with `CoreDevice.output`.
+enum CoreDevice {
+    static func invoke(_ connection: RemoteXPCConnection, feature: String, input: XPC = .dict([])) throws -> XPC {
+        let reply = try connection.request(.dict([
+            ("CoreDevice.CoreDeviceDDIProtocolVersion", .int64(2)),
+            ("CoreDevice.coreDeviceVersion", .dict([
+                ("components", .array([.uint64(629), .uint64(3)])),
+                ("originalComponentsCount", .int64(2)),
+                ("stringValue", .string("629.3")),
+            ])),
+            ("CoreDevice.deviceIdentifier", .string(UUID().uuidString)),
+            ("CoreDevice.input", input),
+            ("CoreDevice.invocationIdentifier", .string(UUID().uuidString)),
+            ("CoreDevice.featureIdentifier", .string(feature)),
+            ("CoreDevice.action", .dict([])),
+        ]))
+        guard let output = reply["CoreDevice.output"] else {
+            let detail = reply["CoreDevice.error"]?["userInfo"]?["NSLocalizedDescription"]?.string
+            throw NativeError("\(feature) failed: \(detail ?? reply.description.prefix(200).description)")
+        }
+        return output
+    }
+
+    /// The main display's rotation: "rot0", "rot90", "rot180" or "rot270". The touch panel doesn't rotate with it.
+    static func orientation(_ device: NativeDevice) throws -> String {
+        let connection = try device.open("com.apple.coredevice.deviceinfo")
+        defer { connection.close() }
+        let output = try invoke(connection, feature: "com.apple.coredevice.feature.getdisplayinfo")
+        guard case .array(let displays)? = output["displays"] else { return "rot0" }
+        let main = displays.first(where: { $0["displayId"]?.uint == 1 }) ?? displays.first
+        return main?["currentOrientation"]?.string ?? "rot0"
+    }
+}
+
+/// The iPhone's clipboard (`pasteboardservice`): plain XPC commands, no CoreDevice envelope.
+final class Pasteboard {
+    private let connection: RemoteXPCConnection
+
+    init(device: NativeDevice) throws {
+        connection = try device.open("com.apple.coredevice.pasteboardservice")
+    }
+
+    func setText(_ text: String) throws {
+        let types = ["public.utf8-plain-text", "public.plain-text", "public.text"]
+        let bytes = Data(text.utf8)
+        _ = try connection.request(.dict([
+            ("command", .string("SET")),
+            ("pasteboardName", .string("general")),
+            ("items", .array([.dict([
+                ("types", .array(types.map { .string($0) })),
+                ("data", .dict(types.map { ($0, .dict([("data", .data(bytes))])) })),
+            ])])),
+            ("sourceMetadata", .null),
+        ]))
+    }
+
+    func close() { connection.close() }
+}
+
+extension Lockdown {
+    /// iOS hides the Developer Mode switch until a developer tool asks for it; this makes it appear in
+    /// Settings > Privacy & Security. It does not turn Developer Mode on.
+    func revealDeveloperModeSwitch() throws {
+        let service = try connect(try startService("com.apple.amfi.lockdown"))
+        defer { service.close() }
+        try Lockdown.sendPlist(["action": 0], on: service)
+        _ = try? Lockdown.receivePlist(from: service)
     }
 }

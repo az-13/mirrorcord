@@ -22,6 +22,17 @@ final class UserTunnel {
     private var closed = false
     private var timer: DispatchSourceTimer?
     private(set) var closeReason: String?
+    private var closeHandler: ((String) -> Void)?
+    var isClosed: Bool { lock.lock(); defer { lock.unlock() }; return closed }
+    /// Called once, on a background thread, when the tunnel goes down (the phone was unplugged, for example).
+    /// Set it after a tunnel already went down and it is called at once.
+    func onClose(_ handler: @escaping (String) -> Void) {
+        lock.lock()
+        let already = closed
+        if !already { closeHandler = handler }
+        lock.unlock()
+        if already { handler(closeReason ?? "the tunnel closed") }
+    }
 
     init(lockdown: Lockdown) throws {
         stream = try lockdown.connect(try lockdown.startService(Self.serviceName))
@@ -64,11 +75,14 @@ final class UserTunnel {
         closed = true
         let all = Array(connections.values)
         connections.removeAll()
+        let handler = closeHandler
+        closeHandler = nil
         lock.unlock()
         guard !wasClosed else { return }
         timer?.cancel()
         stream.close()
         for c in all { c.fail("the tunnel closed") }
+        handler?(closeReason ?? "the tunnel closed")
     }
 
     /// Opens a TCP connection to `port` on the phone and waits for it to be established.

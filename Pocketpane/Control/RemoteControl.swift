@@ -5,8 +5,11 @@ import QuartzCore
 /// Turns window input into iPhone input.
 ///
 /// Two ways to reach the phone:
-/// - **Touch helper (default):** `helper/pocketpane_helper.py` relays live touches, buttons and typing to the
-///   iPhone's own CoreDevice input services (Apple's developer disk image). Nothing is installed on the phone.
+/// - **Native (default):** `NativeControl` talks to the iPhone's own CoreDevice input services (Apple's developer
+///   disk image) from inside the app. Nothing is installed on the phone.
+/// - **Touch helper:** `helper/pocketpane_helper.py` (pymobiledevice3) does the same from a Python process. Used for
+///   typing and for loading the developer disk image, and in place of native control if that fails
+///   (`defaults write app.pocketpane.Pocketpane nativeControl -bool NO` makes it the only path).
 /// - **WebDriverAgent:** used only when a WDA address is configured (`defaults write app.pocketpane.Pocketpane
 ///   wdaURL http://127.0.0.1:8100`) or built-in USB forwarding is chosen with `wdaURL usb`.
 ///
@@ -47,8 +50,8 @@ final class RemoteControl {
     private var watchTask: Task<Void, Never>?
     private var failures = 0
 
-    // Touch helper backend
-    private var helper: TouchHelper?
+    // Native / touch helper backend
+    private var helper: ControlBackend?
     private var helperStarting = false
     private var touchIsDown = false
 
@@ -162,43 +165,57 @@ final class RemoteControl {
         udid.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
-    // MARK: Touch helper backend
+    // MARK: Native / touch helper backend
 
     private func checkHelper(udid: String) async {
         if let helper, helper.isRunning { if !state.isReady { state = .ready(iOS: nil) }; return }
         guard !helperStarting else { return }
         helperStarting = true
         state = .connecting
-        let helper = TouchHelper()
-        helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }
-        helper.onExit = { [weak self] reason in
-            guard let self, self.helper === helper else { return }
-            self.helper = nil
-            self.touchIsDown = false
-            self.failures += 1
-            if self.enabled { self.state = .helperNotRunning(Self.friendly(reason)) }
-        }
-        do {
-            try await helper.start(udid: udid)
-            guard enabled else { helper.stop(); helperStarting = false; return }
-            self.helper = helper
-            failures = 0
-            helperMissing = false
-            toldAboutDeveloperMode = false
-            state = .ready(iOS: nil)
-            onToast?("Control ready: click to tap, drag to swipe, type to type")
-        } catch {
-            helper.onExit = nil
-            helper.stop()
-            failures += 1
-            Log.error("touch helper failed: \(error.localizedDescription)")
-            let missing = (error as? TouchHelper.HelperError)?.notInstalled ?? false
-            if enabled { state = .helperNotRunning(Self.friendly(error.localizedDescription)) }
-            if missing, !helperMissing { helperMissing = true; onHelperMissing?() }
-            if !missing { helperMissing = false }
-            if error.localizedDescription.hasPrefix("DEVMODE"), enabled, !toldAboutDeveloperMode {
-                toldAboutDeveloperMode = true
-                onDeveloperModeOff?()
+        let native = UserDefaults.standard.object(forKey: "nativeControl") as? Bool ?? true
+        var candidates: [ControlBackend] = native ? [NativeControl(), TouchHelper()] : [TouchHelper()]
+        while !candidates.isEmpty {
+            let helper = candidates.removeFirst()
+            helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }
+            helper.onExit = { [weak self] reason in
+                guard let self, self.helper === helper else { return }
+                self.helper = nil
+                self.touchIsDown = false
+                self.failures += 1
+                if self.enabled { self.state = .helperNotRunning(Self.friendly(reason)) }
+            }
+            do {
+                try await helper.start(udid: udid)
+                guard enabled else { helper.stop(); helperStarting = false; return }
+                self.helper = helper
+                failures = 0
+                helperMissing = false
+                toldAboutDeveloperMode = false
+                state = .ready(iOS: nil)
+                Log.info("control: using \(helper is NativeControl ? "native control" : "the Python touch helper")")
+                onToast?("Control ready: click to tap, drag to swipe, type to type")
+                helperStarting = false
+                return
+            } catch {
+                helper.onExit = nil
+                helper.stop()
+                let final = error.localizedDescription.hasPrefix("DEVMODE")
+                    || ((error as? TouchHelper.HelperError)?.notInstalled ?? false)
+                if !candidates.isEmpty, !final, TouchHelper.locate() != nil {
+                    Log.error("native control failed (\(error.localizedDescription)); trying the Python touch helper")
+                    continue
+                }
+                failures += 1
+                Log.error("touch control failed: \(error.localizedDescription)")
+                let missing = (error as? TouchHelper.HelperError)?.notInstalled ?? false
+                if enabled { state = .helperNotRunning(Self.friendly(error.localizedDescription)) }
+                if missing, !helperMissing { helperMissing = true; onHelperMissing?() }
+                if !missing { helperMissing = false }
+                if error.localizedDescription.hasPrefix("DEVMODE"), enabled, !toldAboutDeveloperMode {
+                    toldAboutDeveloperMode = true
+                    onDeveloperModeOff?()
+                }
+                break
             }
         }
         helperStarting = false
