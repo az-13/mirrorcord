@@ -177,6 +177,7 @@ final class RemoteControl {
         while !candidates.isEmpty {
             let helper = candidates.removeFirst()
             helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }
+            (helper as? NativeControl)?.onStatus = { [weak self] text in self?.onToast?(text) }
             helper.onExit = { [weak self] reason in
                 guard let self, self.helper === helper else { return }
                 self.helper = nil

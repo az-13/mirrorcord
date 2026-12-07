@@ -107,8 +107,9 @@ final class IndigoHID {
 
 /// CoreDevice services (deviceinfo and friends) take one request envelope and answer with `CoreDevice.output`.
 enum CoreDevice {
-    static func invoke(_ connection: RemoteXPCConnection, feature: String, input: XPC = .dict([])) throws -> XPC {
-        let reply = try connection.request(.dict([
+    static func invoke(_ connection: RemoteXPCConnection, feature: String, action: String? = nil, input: XPC = .dict([]),
+                       timeout: TimeInterval = 10) throws -> XPC {
+        var request: [(String, XPC)] = [
             ("CoreDevice.CoreDeviceDDIProtocolVersion", .int64(2)),
             ("CoreDevice.coreDeviceVersion", .dict([
                 ("components", .array([.uint64(629), .uint64(3)])),
@@ -120,7 +121,9 @@ enum CoreDevice {
             ("CoreDevice.invocationIdentifier", .string(UUID().uuidString)),
             ("CoreDevice.featureIdentifier", .string(feature)),
             ("CoreDevice.action", .dict([])),
-        ]))
+        ]
+        if let action { request.append(("CoreDevice.actionIdentifier", .string(action))) }
+        let reply = try connection.request(.dict(request), timeout: timeout)
         guard let output = reply["CoreDevice.output"] else {
             let detail = reply["CoreDevice.error"]?["userInfo"]?["NSLocalizedDescription"]?.string
             throw NativeError("\(feature) failed: \(detail ?? reply.description.prefix(200).description)")

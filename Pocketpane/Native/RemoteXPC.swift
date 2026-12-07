@@ -25,6 +25,9 @@ final class RemoteXPCConnection {
     private var receivedSettings = false
     private var failure: String?
     private var consumed = 0
+    private var nextStreamID: UInt32 = 5          // streams we open for files: odd, after 1 and 3
+    private var fileStreams: Set<UInt32> = []
+    private var resetFileStreams: Set<UInt32> = []
 
     init(stream: ByteStream) throws {
         self.stream = stream
@@ -37,10 +40,10 @@ final class RemoteXPCConnection {
         // handshake markers.
         try send(.dict([]))
         try sendFrame(.headers, flags: 0x4, stream: Self.replyChannel, payload: Data())
-        try sendFrame(.data, flags: 0, stream: Self.rootChannel,
-                      payload: XPCWrapper(flags: XPCWrapper.Flags(rawValue: 0x0201), messageID: 0, payload: nil).encoded())
-        try sendFrame(.data, flags: 0, stream: Self.replyChannel,
-                      payload: XPCWrapper(flags: [.alwaysSet, .initHandshake], messageID: 0, payload: nil).encoded())
+        try sendData(stream: Self.rootChannel,
+                     XPCWrapper(flags: XPCWrapper.Flags(rawValue: 0x0201), messageID: 0, payload: nil).encoded())
+        try sendData(stream: Self.replyChannel,
+                     XPCWrapper(flags: [.alwaysSet, .initHandshake], messageID: 0, payload: nil).encoded())
 
         let thread = Thread { [weak self] in self?.readLoop() }
         thread.name = "Pocketpane RemoteXPC"
@@ -73,12 +76,32 @@ final class RemoteXPCConnection {
         var flags: XPCWrapper.Flags = [.alwaysSet]
         if !message.entries.isEmpty { flags.insert(.dataPresent) }
         if wantingReply { flags.insert(.wantingReply) }
-        let bytes = XPCWrapper(flags: flags, messageID: id, payload: message).encoded()
+        try sendData(stream: Self.rootChannel, XPCWrapper(flags: flags, messageID: id, payload: message).encoded())
+    }
+
+    /// Sends the bytes of a file a message announced with `.fileTransfer(id:size:)`, on a stream of its own. The
+    /// stream's first frame carries the transfer id, which is how the device matches it to the announcement; the
+    /// bytes follow at once (waiting for the device's acknowledgement makes it reset the stream).
+    func sendFile(transferID: UInt64, _ bytes: Data) throws {
+        cond.lock()
+        let id = nextStreamID
+        nextStreamID += 2
+        fileStreams.insert(id)
+        cond.unlock()
+        try sendFrame(.headers, flags: 0x4, stream: id, payload: Data())
+        try sendData(stream: id, XPCWrapper(flags: [.alwaysSet, .fileTxStreamRequest], messageID: transferID, payload: nil).encoded())
+        try sendData(stream: id, bytes)
+        try sendFrame(.data, flags: 0x1, stream: id, payload: Data())   // END_STREAM
+    }
+
+    /// DATA frames as the peer's windows allow. Every one counts against them, the handshake's included: a frame left
+    /// uncounted lets a later large send overrun the window, which the device answers with GOAWAY.
+    private func sendData(stream id: UInt32, _ bytes: Data) throws {
         var offset = 0
         while offset < bytes.count {
-            let chunk = try reserve(stream: Self.rootChannel, wanted: bytes.count - offset)
-            try sendFrame(.data, flags: 0, stream: Self.rootChannel,
-                          payload: bytes.subdata(in: offset..<offset + chunk))
+            let chunk = try reserve(stream: id, wanted: bytes.count - offset)
+            try sendFrame(.data, flags: 0, stream: id,
+                          payload: bytes.subdata(in: bytes.startIndex + offset ..< bytes.startIndex + offset + chunk))
             offset += chunk
         }
     }
@@ -107,13 +130,14 @@ final class RemoteXPCConnection {
         defer { cond.unlock() }
         while true {
             if let failure { throw NativeError("RemoteXPC: \(failure)") }
+            if resetFileStreams.contains(id) { throw NativeError("RemoteXPC: the device refused the file") }
             let budget = min(connectionWindow, streamWindows[id] ?? peerInitialWindow, peerMaxFrame, wanted)
             if budget > 0 {
                 connectionWindow -= budget
                 streamWindows[id] = (streamWindows[id] ?? peerInitialWindow) - budget
                 return budget
             }
-            if !cond.wait(until: Date().addingTimeInterval(10)) { throw NativeError("RemoteXPC: the device stopped reading") }
+            if !cond.wait(until: Date().addingTimeInterval(30)) { throw NativeError("RemoteXPC: the device stopped reading") }
         }
     }
 
@@ -174,7 +198,10 @@ final class RemoteXPCConnection {
             let reason = p.count > 8 ? String(decoding: p[8...], as: UTF8.self) : ""
             cond.lock(); failure = "the device closed the connection \(reason)"; cond.broadcast(); cond.unlock()
         case .rstStream:
-            cond.lock(); failure = "the device reset stream \(id)"; cond.broadcast(); cond.unlock()
+            cond.lock()
+            // A file stream is reset once the device has what it wanted from it; only the message streams matter.
+            if fileStreams.contains(id) { resetFileStreams.insert(id) } else { failure = "the device reset stream \(id)" }
+            cond.broadcast(); cond.unlock()
         case .data:
             cond.lock()
             var buffer = (buffers[id] ?? Data()) + payload
@@ -205,6 +232,7 @@ final class ServiceDiscovery {
     let connection: RemoteXPCConnection
     let services: [String: UInt16]
     let properties: XPC
+    private let entries: [String: XPC]
 
     init(tunnel: UserTunnel) throws {
         connection = try RemoteXPCConnection(stream: try tunnel.connect(port: tunnel.rsdPort))
@@ -220,15 +248,24 @@ final class ServiceDiscovery {
         ]))
         let info = try connection.receive()
         var services: [String: UInt16] = [:]
+        var entries: [String: XPC] = [:]
         for (name, entry) in info["Services"]?.entries ?? [] {
             if let port = entry["Port"]?.uint { services[name] = UInt16(port) }
+            entries[name] = entry
         }
         guard !services.isEmpty else { throw NativeError("service discovery: the iPhone listed no services") }
         self.services = services
+        self.entries = entries
         properties = info["Properties"] ?? .null
     }
 
     func close() { connection.close() }
+
+    /// The capabilities a service advertises, if it lists any.
+    func features(of service: String) -> [String] {
+        guard case .array(let items)? = entries[service]?["Properties"]?["Features"] else { return [] }
+        return items.compactMap(\.string)
+    }
 
     /// Every connection to one tunnel must present the same UUID (the device re-attaches otherwise), so it is derived
     /// from the host name: a version-3 UUID in the DNS namespace, the same value pymobiledevice3 uses.

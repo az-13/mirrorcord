@@ -14,6 +14,8 @@ indirect enum XPC: Equatable {
     case uuid(UUID)
     case array([XPC])
     case dict([(String, XPC)])  // wire order is kept: some daemons care
+    /// A file sent alongside the message on its own HTTP/2 stream: the id ties the two together.
+    case fileTransfer(id: UInt64, size: UInt64)
     case unknown(UInt32)
 
     static func == (a: XPC, b: XPC) -> Bool { a.description == b.description }
@@ -36,6 +38,7 @@ indirect enum XPC: Equatable {
     enum Tag: UInt32 {
         case null = 0x1000, bool = 0x2000, int64 = 0x3000, uint64 = 0x4000, double = 0x5000, date = 0x7000
         case data = 0x8000, string = 0x9000, uuid = 0xA000, fd = 0xB000, array = 0xE000, dict = 0xF000
+        case fileTransfer = 0x1A000
     }
 
     struct DecodeError: Error, CustomStringConvertible { let description: String }
@@ -74,6 +77,9 @@ indirect enum XPC: Equatable {
                 value.encode(into: &body)
             }
             u32(Tag.dict.rawValue); u32(UInt32(body.count)); out.append(body)
+        case .fileTransfer(let id, let size):
+            u32(Tag.fileTransfer.rawValue); u64(id)
+            XPC.dict([("s", .uint64(size))]).encode(into: &out)
         case .unknown(let tag): u32(tag)
         }
     }
@@ -147,6 +153,9 @@ indirect enum XPC: Equatable {
                     entries.append((key, try object()))
                 }
                 return .dict(entries)
+            case .fileTransfer:
+                let id = try u64()
+                return .fileTransfer(id: id, size: try object()["s"]?.uint ?? 0)
             case nil:
                 throw DecodeError(description: String(format: "XPC: unsupported type 0x%x", tag))
             }
@@ -168,6 +177,7 @@ extension XPC: CustomStringConvertible {
         case .uuid(let u): return u.uuidString
         case .array(let a): return "[" + a.map(\.description).joined(separator: ", ") + "]"
         case .dict(let e): return "{" + e.map { "\($0.0): \($0.1)" }.joined(separator: ", ") + "}"
+        case .fileTransfer(let id, let size): return "file(#\(id), \(size) bytes)"
         case .unknown(let t): return String(format: "type(0x%x)", t)
         }
     }
@@ -187,6 +197,8 @@ struct XPCWrapper {
         static let wantingReply = Flags(rawValue: 0x0001_0000)
         static let reply = Flags(rawValue: 0x0002_0000)
         static let initHandshake = Flags(rawValue: 0x0040_0000)
+        static let fileTxStreamRequest = Flags(rawValue: 0x0010_0000)
+        static let fileTxStreamResponse = Flags(rawValue: 0x0020_0000)
     }
 
     var flags: Flags

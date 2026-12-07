@@ -22,12 +22,14 @@ extension TouchHelper: ControlBackend {}
 
 /// Drives the iPhone from inside Pocketpane, no helper process: see Pocketpane/Native.
 ///
-/// Touches, swipes, buttons, rotation and the clipboard are native. Two things still lean on the optional Python
-/// helper when it is installed: typing (its keyboard needs a screen stream that isn't native yet) and loading Apple's
-/// developer disk image after the iPhone restarts.
+/// Touches, swipes, buttons, rotation, the clipboard and loading Apple's developer disk image after the iPhone restarts
+/// are native. Typing still leans on the optional Python helper when it is installed (its keyboard needs a screen
+/// stream that isn't native yet).
 final class NativeControl: ControlBackend {
     var onExit: ((String) -> Void)?
     var onReply: ((String, Double, [String: Any]) -> Void)?
+    /// Progress lines worth showing while starting (loading the developer disk image takes a while). Main queue.
+    var onStatus: ((String) -> Void)?
     private(set) var isRunning = false
 
     private let queue = DispatchQueue(label: "app.pocketpane.native", qos: .userInteractive)
@@ -58,14 +60,25 @@ final class NativeControl: ControlBackend {
         var ready = false
         defer { if !ready { device.close() } }
         if !device.has(IndigoHID.serviceName) {
-            // The developer disk image isn't mounted (the iPhone restarted, or it's the first time).
-            device.close()
-            guard let paths = TouchHelper.locate() else {
-                throw TouchHelper.HelperError(message: "touch control needs a one-time setup to load Apple's developer tools onto the iPhone. Click the hand button to set it up", notInstalled: true)
+            // The developer disk image isn't loaded: the iPhone restarted, or it's the first time.
+            Log.info("native control: the developer disk image isn't loaded; loading it")
+            let started = CACurrentMediaTime()
+            try DeveloperImage.mount(device) { [weak self] text in
+                Log.info("native control: \(text)")
+                DispatchQueue.main.async { self?.onStatus?(text) }
             }
-            Log.info("native control: developer disk image not mounted; mounting it with the helper")
-            try Self.mountDeveloperImage(paths)
-            device = try NativeDevice(udid: udid, revealDeveloperMode: true)
+            Log.info(String(format: "native control: developer disk image loaded in %.1fs", CACurrentMediaTime() - started))
+            device.close()
+            // Its services are listed only to a new discovery handshake, and can take a moment to start.
+            for attempt in 1...5 {
+                device = try NativeDevice(udid: udid, revealDeveloperMode: true)
+                if device.has(IndigoHID.serviceName) { break }
+                device.close()
+                guard attempt < 5 else {
+                    throw NativeError("the developer tools loaded, but the iPhone doesn't offer touch input yet. Unplug it and plug it back in")
+                }
+                Thread.sleep(forTimeInterval: 1)
+            }
         }
         let hid = try IndigoHID(device: device)
         let orientation = (try? CoreDevice.orientation(device)) ?? "rot0"
@@ -76,24 +89,6 @@ final class NativeControl: ControlBackend {
         lock.unlock()
         ready = true
         device.tunnel.onClose { [weak self] reason in self?.lost("the iPhone disconnected (\(reason))") }
-    }
-
-    /// Mounting needs Apple's signing server and the image itself; pymobiledevice3 knows how. Up to a minute.
-    private static func mountDeveloperImage(_ paths: TouchHelper.Paths) throws {
-        let process = Process()
-        process.executableURL = paths.python.deletingLastPathComponent().appendingPathComponent("pymobiledevice3")
-        process.arguments = ["mounter", "auto-mount"]
-        process.environment = ["HOME": paths.home.path, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        try? FileManager.default.createDirectory(at: paths.home, withIntermediateDirectories: true)
-        try process.run()
-        let output = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            throw NativeError("could not load the developer disk image: " + String(decoding: output.suffix(300), as: UTF8.self))
-        }
     }
 
     func stop() {

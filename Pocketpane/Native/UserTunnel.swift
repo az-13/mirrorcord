@@ -12,6 +12,7 @@ final class UserTunnel {
     let localAddress: [UInt8]
     let serverAddress: [UInt8]
     let serverAddressText: String
+    let localAddressText: String
     let rsdPort: UInt16
     let mtu: Int
 
@@ -52,6 +53,7 @@ final class UserTunnel {
         localAddress = localBytes
         serverAddress = serverBytes
         serverAddressText = server
+        localAddressText = local
         rsdPort = UInt16(reply["serverRSDPort"] as? Int ?? 58783)
         mtu = client["mtu"] as? Int ?? 1280
 

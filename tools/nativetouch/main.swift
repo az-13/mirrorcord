@@ -7,7 +7,17 @@
 //                            phone's input-daemon log lines from around the tap
 //   nativetouch idle [SECONDS]  hold the touch connection open, sending nothing, and check it stays up
 //   nativetouch button NAME  one press of home / lock / volumeUp / volumeDown
+//   nativetouch ddi-status   what the iPhone says about the developer disk image (read-only)
+//   nativetouch ddi-dry-run  download the image, read the nonce, get Apple's ticket; changes nothing on the iPhone
+//   nativetouch ddi-mount    load the developer disk image (what the app does after an iPhone restart)
+import CryptoKit
 import Foundation
+
+/// The app's logger writes to ~/Library/Logs/Pocketpane.log; this tool prints instead.
+enum Log {
+    static func info(_ message: String) { print("log: \(message)") }
+    static func error(_ message: String) { print("log: ERROR \(message)") }
+}
 
 setvbuf(stdout, nil, _IONBF, 0)
 let args = Array(CommandLine.arguments.dropFirst())
@@ -45,6 +55,27 @@ func selftest() {
     guard sum == 0xFFFF else { fail(String(format: "TCP checksum (0x%x)", sum)) }
     guard let segment = TCPSegment(packet.dropFirst(40)), segment.payload == Data("hello".utf8), segment.seq == 1 else {
         fail("TCP parse")
+    }
+    // A file announcement round-trips, and its stream preamble carries the transfer id.
+    let announce: XPC = .dict([("argv", .dict([("image", .fileTransfer(id: 1, size: 17_239_040))]))])
+    guard (try? XPC.decode(announce.encoded())) == announce else { fail("XPC file transfer round trip") }
+    // Restore-request rules: a matching condition adds its action; 255 means "leave it".
+    let ruled = DeveloperImage.applyRestoreRequestRules(["Digest": Data()], parameters: ["ApProductionMode": true, "ApSecurityMode": true],
+        rules: [["Conditions": ["ApRawProductionMode": true, "ApRawSecurityMode": true], "Actions": ["EPRO": true, "ESEC": true]],
+                ["Conditions": ["ApRawProductionMode": false], "Actions": ["EPRO": false]],
+                ["Conditions": ["ApRawSecurityMode": true], "Actions": ["XXXX": 255]]])
+    guard ruled["EPRO"] as? Bool == true, ruled["ESEC"] as? Bool == true, ruled["XXXX"] == nil else { fail("restore request rules: \(ruled)") }
+    guard DeveloperImage.number("0xFF10") == 0xFF10, DeveloperImage.number(NSNumber(value: 4)) == 4 else { fail("numbers") }
+    // The keyboard path's bytes match pymobiledevice3's (reference values printed from it).
+    func sha(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined().prefix(16).description }
+    let blob = MediaStream.mediaBlob(sessionID: 0x1234_5678)
+    guard blob.count == 273, sha(blob) == "7996d120277c426f" else { fail("media blob \(blob.count) \(sha(blob))") }
+    guard sha(VirtualKeyboard.reportDescriptor) == "a1ba560f93538ef8" else { fail("keyboard descriptor") }
+    let report = VirtualKeyboard.report([0x04, 0xE1], timestamp: 0x0304_0506_0708)
+    guard report.map({ String(format: "%02x", $0) }).joined() == "011000000000000000000000000000000000000000000000000000000002000807060504030000" else { fail("keyboard report") }
+    // NATIVETOUCH_ZLIB=file saves the compressed blob, to check it with another zlib (header and Adler-32 included).
+    if let path = ProcessInfo.processInfo.environment["NATIVETOUCH_ZLIB"] {
+        try? MediaStream.zlibCompress(blob).write(to: URL(fileURLWithPath: path))
     }
     print("UUID for this Mac's handshakes: \(ServiceDiscovery.hostUUID().uuidString.prefix(8))…")
     print("PASS selftest")
@@ -153,7 +184,30 @@ case "button":
     } catch { fail("button: \(error)") }
     device.close()
     print("PASS button")
+case "ddi-status":
+    let device = probe()
+    do {
+        print("cryptexd features: \(device.discovery.features(of: Cryptexd.serviceName))")
+        let cryptexd = Cryptexd(device)
+        print("DDI cryptex installed: \(try cryptexd.installedDDI() ?? "no")")
+        let mounter = try ImageMounter(device.lockdown)
+        print("image mounter says Personalized mounted: \(try mounter.isMounted("Personalized"))")
+        mounter.close()
+        let ids = try cryptexd.personalizationIdentifiers()
+        print("personalization identifiers: \(ids.entries.map(\.0).sorted().joined(separator: ", ")) (values not shown)")
+        print("cryptex nonce (handle 4): \(try cryptexd.nonce(handle: 4).count) bytes")
+    } catch { fail("ddi-status: \(error)") }
+    device.close()
+    print("PASS ddi-status")
+case "ddi-dry-run", "ddi-mount":
+    let device = probe()
+    let started = Date()
+    do {
+        try DeveloperImage.mount(device, dryRun: args[0] == "ddi-dry-run") { print("status: \($0)") }
+    } catch { fail("\(args[0]): \(error)") }
+    device.close()
+    print(String(format: "PASS %@ in %.1fs", args[0], Date().timeIntervalSince(started)))
 default:
-    print("usage: nativetouch selftest | probe | tap X Y | button NAME")
+    print("usage: nativetouch selftest | probe | tap X Y | button NAME | ddi-status | ddi-dry-run | ddi-mount")
     exit(2)
 }

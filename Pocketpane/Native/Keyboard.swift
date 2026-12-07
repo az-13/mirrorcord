@@ -1,0 +1,329 @@
+import Compression
+import Foundation
+
+/// A virtual USB keyboard on the iPhone, through dtuhidd's universalhidservice (the way macOS Universal Control puts a
+/// Mac keyboard on an iPad).
+///
+/// iOS only accepts its keys while a screen stream to this Mac is running: without one, backboardd treats the keyboard
+/// as an unauthenticated accessory and drops every key. So opening the keyboard starts a video stream whose packets
+/// are simply dropped (the tunnel ignores everything but TCP), and closing it stops the stream. While it runs the
+/// iPhone shows that its screen is being shared, and it blocks its own camera and microphone, so NativeControl closes
+/// the keyboard soon after the last key. Protocol details follow pymobiledevice3's hid_service and display_service.
+final class VirtualKeyboard {
+    static let serviceName = "com.apple.coredevice.hid.universalhidservice"
+    static let displayServiceName = "com.apple.coredevice.displayservice"
+    static let feature = "com.apple.coredevice.feature.remote.universalhidservice"
+    /// Session-specific ids have bit 32 set, like Universal Control's.
+    static let requestedServiceID: UInt64 = 0x1_0000_2001
+    /// Set while a stream of ours may be running, so one left behind by a crash is stopped on the next connection.
+    static let streamFlag = "nativeKeyboardStreamOpen"
+
+    private let display: RemoteXPCConnection   // the stream lives as long as this connection
+    private let hid: RemoteXPCConnection
+    let serviceID: UInt64
+    private var closed = false
+    private let lock = NSLock()
+
+    init(device: NativeDevice) throws {
+        display = try device.open(Self.displayServiceName)
+        do {
+            UserDefaults.standard.set(true, forKey: Self.streamFlag)
+            _ = try CoreDevice.invoke(display, feature: "com.apple.coredevice.feature.startmediastream",
+                                      action: "com.apple.coredevice.action.mediastreamstart",
+                                      input: MediaStream.videoRequest(tunnel: device.tunnel), timeout: 15)
+            // backboardd re-checks the HID surfaces against the stream asynchronously; nothing reports when.
+            Thread.sleep(forTimeInterval: 0.5)
+            hid = try device.open(Self.serviceName)
+        } catch {
+            Self.stopStream(on: display)
+            display.close()
+            throw error
+        }
+        do {
+            let reply = try hid.request(Self.createServiceRequest(), timeout: 10)
+            serviceID = reply["serviceID"]?.uint ?? Self.requestedServiceID
+        } catch {
+            hid.close()
+            Self.stopStream(on: display)
+            display.close()
+            throw error
+        }
+        // A Shift pressed while the new keyboard is still attaching stays latched: give it a moment.
+        Thread.sleep(forTimeInterval: 0.3)
+    }
+
+    var isOpen: Bool { lock.lock(); defer { lock.unlock() }; return !closed && hid.isOpen && display.isOpen }
+
+    /// Every report carries the full set of keys held down; an empty set releases them all.
+    func send(_ usages: [UInt8]) throws {
+        try hid.send(.dict([
+            ("featureIdentifier", .string(Self.feature)),
+            ("messageType", .string("Request")),
+            ("payload", .dict([("send", .dict([("_0", .data(Self.report(usages))), ("_1", .uint64(serviceID))]))])),
+        ]))
+    }
+
+    /// One key press: down, a short hold, up.
+    func press(_ usages: [UInt8]) throws {
+        try send(usages)
+        Thread.sleep(forTimeInterval: 0.03)
+        try send([])
+        Thread.sleep(forTimeInterval: 0.015)
+    }
+
+    func close() {
+        lock.lock()
+        let first = !closed
+        closed = true
+        lock.unlock()
+        guard first else { return }
+        try? send([])
+        Thread.sleep(forTimeInterval: 0.1)   // dtuhidd handles messages asynchronously
+        hid.close()
+        Self.stopStream(on: display)
+        display.close()
+    }
+
+    /// Stops every media stream (the stream request has no handle of its own to stop just ours).
+    @discardableResult
+    static func stopStream(on connection: RemoteXPCConnection) -> Bool {
+        do {
+            _ = try CoreDevice.invoke(connection, feature: "com.apple.coredevice.feature.stopmediastream",
+                                      action: "com.apple.coredevice.action.mediastreamstop",
+                                      input: .dict([("stopAll", .bool(true))]), timeout: 3)
+            UserDefaults.standard.removeObject(forKey: streamFlag)
+            return true
+        } catch {
+            Log.error("keyboard: couldn't stop the screen stream: \(error)")
+            return false
+        }
+    }
+
+    /// After a crash or a forced quit: stop the stream a previous run left running.
+    static func stopLeftoverStream(_ device: NativeDevice) {
+        guard UserDefaults.standard.bool(forKey: streamFlag) else { return }
+        Log.info("keyboard: stopping a screen stream left by an earlier run")
+        guard let connection = try? device.open(displayServiceName) else { return }
+        stopStream(on: connection)
+        connection.close()
+    }
+
+    // MARK: Wire formats
+
+    /// 39 bytes: report id 1, a 240-bit bitmap of pressed usages (page 7), a 48-bit host timestamp, 2 reserved bytes.
+    static func report(_ usages: [UInt8], timestamp: UInt64 = DispatchTime.now().uptimeNanoseconds) -> Data {
+        var bytes = [UInt8](repeating: 0, count: 39)
+        bytes[0] = 0x01
+        for usage in usages where usage < 240 { bytes[1 + Int(usage) / 8] |= 1 << (usage % 8) }
+        for i in 0..<6 { bytes[31 + i] = UInt8(truncatingIfNeeded: timestamp >> (8 * UInt64(i))) }
+        return Data(bytes)
+    }
+
+    /// createService, shaped like a Universal Control keyboard. Values inside `_CoreDevice_codablePropertyStorage` are
+    /// wrapped in Swift-Codable type envelopes, or dtuhidd rejects them.
+    static func createServiceRequest() -> XPC {
+        let product = "Pocketpane keyboard"
+        let pair: XPC = .dict([("DeviceUsage", .int64(6)), ("DeviceUsagePage", .int64(1))])
+        let storage: XPC = .dict([
+            ("Manufacturer", .dict([("string", .string("Pocketpane"))])),
+            ("Product", .dict([("string", .string(product))])),
+            ("ProductID", .dict([("int", .int64(0x0250))])),
+            ("VendorID", .dict([("int", .int64(0x05AC))])),
+            ("PrimaryUsage", .dict([("int", .int64(6))])),
+            ("PrimaryUsagePage", .dict([("int", .int64(1))])),
+            ("DeviceUsagePairs", .dict([("array", .array([.dict([("dictionary", .dict([
+                ("DeviceUsage", .dict([("int", .int64(6))])),
+                ("DeviceUsagePage", .dict([("int", .int64(1))])),
+            ]))])]))])),
+            ("Transport", .dict([("string", .string("USB"))])),
+            ("ReportDescriptor", .dict([("data", .data(reportDescriptor))])),
+            ("UniversalControlVirtualService", .dict([("bool", .bool(true))])),
+            ("_ServiceID", .dict([("uint", .uint64(requestedServiceID))])),
+        ])
+        return .dict([
+            ("featureIdentifier", .string(feature)),
+            ("messageType", .string("Request")),
+            ("payload", .dict([("createService", .dict([("_0", .dict([
+                ("DeviceUsagePairs", .array([pair])),
+                ("PrimaryUsage", .uint64(6)),
+                ("PrimaryUsagePage", .uint64(1)),
+                ("Product", .string(product)),
+                ("ProductID", .int64(0x0250)),
+                ("VendorID", .int64(0x05AC)),
+                ("_CoreDevice_codablePropertyStorage", storage),
+                ("_ServiceID", .uint64(requestedServiceID)),
+            ]))]))])),
+        ])
+    }
+
+    /// Declares a Generic Desktop keyboard (modifier byte + 6-key array + LEDs). The bitmap reports don't follow it;
+    /// dtuhidd accepts that, as it does from Universal Control. Its job is to make iOS see a keyboard.
+    static let reportDescriptor = Data([
+        0x05, 0x01, 0x09, 0x06, 0xA1, 0x01,
+        0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x95, 0x08, 0x75, 0x01, 0x81, 0x02,
+        0x95, 0x01, 0x75, 0x08, 0x81, 0x01,
+        0x05, 0x07, 0x19, 0x00, 0x29, 0xFF, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x95, 0x06, 0x75, 0x08, 0x81, 0x00,
+        0x05, 0x08, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01, 0x95, 0x05, 0x75, 0x01, 0x91, 0x02,
+        0x95, 0x01, 0x75, 0x03, 0x91, 0x01,
+        0xC0,
+    ])
+
+    // MARK: Keys
+
+    static let leftShift: UInt8 = 0xE1
+    static let namedKeys: [String: UInt8] = [
+        "backspace": 0x2A, "enter": 0x28, "tab": 0x2B, "escape": 0x29,
+        "right": 0x4F, "left": 0x50, "down": 0x51, "up": 0x52,
+    ]
+
+    /// (usage, needs Shift) for a character on a US layout; nil for anything else.
+    static func usage(for character: Character) -> (UInt8, Bool)? { asciiMap[character] }
+
+    private static let asciiMap: [Character: (UInt8, Bool)] = {
+        var map: [Character: (UInt8, Bool)] = [:]
+        for (i, c) in "abcdefghijklmnopqrstuvwxyz".enumerated() {
+            map[c] = (0x04 + UInt8(i), false)
+            map[Character(c.uppercased())] = (0x04 + UInt8(i), true)
+        }
+        for (i, c) in "1234567890".enumerated() { map[c] = (0x1E + UInt8(i), false) }
+        for (i, c) in "!@#$%^&*()".enumerated() { map[c] = (0x1E + UInt8(i), true) }
+        let rest: [(Character, UInt8, Bool)] = [
+            (" ", 0x2C, false), ("\t", 0x2B, false), ("\n", 0x28, false),
+            ("-", 0x2D, false), ("_", 0x2D, true), ("=", 0x2E, false), ("+", 0x2E, true),
+            ("[", 0x2F, false), ("{", 0x2F, true), ("]", 0x30, false), ("}", 0x30, true),
+            ("\\", 0x31, false), ("|", 0x31, true), (";", 0x33, false), (":", 0x33, true),
+            ("'", 0x34, false), ("\"", 0x34, true), ("`", 0x35, false), ("~", 0x35, true),
+            (",", 0x36, false), ("<", 0x36, true), (".", 0x37, false), (">", 0x37, true),
+            ("/", 0x38, false), ("?", 0x38, true),
+        ]
+        for (c, u, s) in rest { map[c] = (u, s) }
+        return map
+    }()
+}
+
+/// The `startmediastream` request: a video stream of display 1 to an address in the tunnel. Its negotiator offer is
+/// a binary plist holding small hand-built protobufs, as AVConference builds them (layout from pymobiledevice3's
+/// media_stream_offer, itself from captures of Xcode).
+enum MediaStream {
+    static func videoRequest(tunnel: UserTunnel) -> XPC {
+        let offer = negotiatorOffer(callID: UUID().uuidString, sessionID: UInt32.random(in: 0...UInt32.max))
+        return .dict([
+            ("clientSupportedFeatures", .uint64(140)),
+            ("direction", .string("output")),
+            ("negotiatorOffer", .data(offer)),
+            ("options", .dict([
+                ("AVCMediaStreamNegotiatorAccessNetworkType", .dict([("int", .int64(1))])),
+                ("AVCMediaStreamNegotiatorTransportProtocolType", .dict([("int", .int64(2))])),
+                ("CoreDeviceVideoDisplayMode", .dict([("string", .string("DisplayByID"))])),
+                ("VideoStreamForDisplayID", .dict([("int", .int64(1))])),
+                ("avcMediaStreamOptionClientSessionID", .dict([("uuid", .uuid(UUID()))])),
+            ])),
+            ("receiverIP", .string(tunnel.localAddressText)),
+            ("receiverPort", .uint64(UInt64.random(in: 50000...60000))),   // nothing listens: packets are dropped
+            ("senderIP", .string(tunnel.serverAddressText)),
+            ("timeout", .uint64(20)),
+            ("type", .string("video")),
+        ])
+    }
+
+    static func negotiatorOffer(callID: String, sessionID: UInt32) -> Data {
+        var endpoint = Proto.varint(1, 0)
+        endpoint += Proto.varint(2, 1)
+        endpoint += Proto.string(3, "Mac15,9")
+        endpoint += Proto.string(4, "2205.3.1")
+        endpoint += Proto.string(5, "25F80")
+        let offer: [String: Any] = [
+            "avcMediaStreamOptionRemoteEndpointInfo": endpoint,
+            "avcMediaStreamNegotiatorMode": 5,   // video
+            "avcMediaStreamNegotiatorMediaBlob": zlibCompress(mediaBlob(sessionID: sessionID)),
+            "avcMediaStreamOptionCallID": callID.uppercased(),
+        ]
+        return (try? PropertyListSerialization.data(fromPropertyList: offer, format: .binary, options: 0)) ?? Data()
+    }
+
+    static func mediaBlob(sessionID: UInt32) -> Data {
+        func resEntry(_ pair: UInt64) -> Data {
+            var d = Proto.varint(1, 1)
+            d += Proto.varint(2, pair)
+            d += Proto.varint(3, 50115)
+            d += Proto.varint(4, 0)
+            return d
+        }
+        func codecBank(_ payloadType: UInt64, _ features: String, _ f4: UInt64, pairs: Int) -> Data {
+            var body = Proto.varint(1, payloadType)
+            for i in 0..<pairs { body += Proto.bytes(2, resEntry(UInt64(1 + i % 2))) }
+            body += Proto.string(3, features)
+            body += Proto.varint(4, f4)
+            return body
+        }
+        var video = Proto.tag(1, 0)
+        video += Proto.paddedVarint(UInt64(sessionID), width: 5)
+        video += Proto.varint(2, 0)                                        // allowRTCPFB
+        video += Proto.bytes(3, codecBank(123, "FLS;SW:1;", 1, pairs: 4))   // HEVC
+        video += Proto.bytes(3, codecBank(100, "FLS;SW:1;", 14, pairs: 2))  // AVC
+        video += Proto.varint(7, 0)                                        // ltrpEnabled
+        video += Proto.varint(8, 63)
+        video += Proto.varint(10, 1)                                       // fecEnabled
+        video += Proto.varint(12, 1)
+        let tiers: [(UInt64, UInt64, UInt64?)] = [
+            (4074, 0, 16384), (0, 75_000_000, 524_288), (0, 40_000_000, 12288), (16, 4100, nil), (0, 20_000_000, 98304),
+            (4, 6500, nil), (0, 6_000_000, 131_072), (0, 100_000_000, 1_048_576), (0, 60_000_000, 262_144), (1, 299, nil),
+        ]
+        var blob = Proto.varint(1, 1)
+        blob += Proto.varint(2, 1)
+        blob += Proto.bytes(5, video)
+        blob += Proto.string(6, "Viceroy 1.7.0")
+        blob += Proto.varint(8, 0)
+        for (a, b, c) in tiers {
+            var body = Proto.varint(1, a)
+            body += Proto.varint(2, b)
+            if let c { body += Proto.varint(3, c) }
+            blob += Proto.bytes(9, body)
+        }
+        blob += Proto.varint(13, 17_137_042_128_614_416_384)
+        blob += Proto.varint(14, 2)
+        blob += Proto.varint(16, 0)
+        blob += Proto.varint(18, 1)
+        return blob
+    }
+
+    /// zlib format (header, raw deflate, Adler-32), as Python's zlib.compress makes it.
+    static func zlibCompress(_ data: Data) -> Data {
+        let capacity = data.count + 1024
+        var out = [UInt8](repeating: 0, count: capacity)
+        let n = data.withUnsafeBytes { src in
+            compression_encode_buffer(&out, capacity, src.bindMemory(to: UInt8.self).baseAddress!, data.count, nil, COMPRESSION_ZLIB)
+        }
+        var a: UInt32 = 1, b: UInt32 = 0
+        for byte in data { a = (a + UInt32(byte)) % 65521; b = (b + a) % 65521 }
+        let adler = b << 16 | a
+        var result = Data([0x78, 0xDA])
+        result.append(contentsOf: out[0..<n])
+        result.append(contentsOf: [UInt8(adler >> 24), UInt8(adler >> 16 & 0xFF), UInt8(adler >> 8 & 0xFF), UInt8(adler & 0xFF)])
+        return result
+    }
+}
+
+/// Just enough protobuf writing for the offer.
+enum Proto {
+    static func rawVarint(_ value: UInt64) -> Data {
+        var v = value, out = Data()
+        repeat {
+            let byte = UInt8(v & 0x7F)
+            v >>= 7
+            out.append(v != 0 ? byte | 0x80 : byte)
+        } while v != 0
+        return out
+    }
+    /// The same value padded with redundant continuation bytes to a fixed width, as Apple's offers write session ids.
+    static func paddedVarint(_ value: UInt64, width: Int) -> Data {
+        var raw = [UInt8](rawVarint(value))
+        if raw.count > width { return paddedVarint(value & ((1 << (7 * UInt64(width))) - 1), width: width) }
+        while raw.count < width { raw[raw.count - 1] |= 0x80; raw.append(0) }
+        return Data(raw)
+    }
+    static func tag(_ field: UInt64, _ wire: UInt64) -> Data { rawVarint(field << 3 | wire) }
+    static func varint(_ field: UInt64, _ value: UInt64) -> Data { tag(field, 0) + rawVarint(value) }
+    static func bytes(_ field: UInt64, _ value: Data) -> Data { tag(field, 2) + rawVarint(UInt64(value.count)) + value }
+    static func string(_ field: UInt64, _ value: String) -> Data { bytes(field, Data(value.utf8)) }
+}
