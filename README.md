@@ -54,7 +54,7 @@ exactly that wall on an Early 2015 MacBook Pro running a patched macOS. So I bui
 | macOS | Sequoia 15 or later | 13 Ventura or later |
 | iPhone | iOS 18 or later, same Apple Account | Tested on iOS 27.0. The picture uses the same feed as QuickTime Player. |
 | Connection | Wireless | USB cable |
-| iPhone setup | Signed in to the same Apple Account | Trust this Mac, Developer Mode on |
+| iPhone setup | Signed in to the same Apple Account | Trust this Mac. Developer Mode on, for control only |
 | Sound on the Mac | Yes | Yes |
 
 To be fair to Apple's version, it's wireless, polished and needs no setup. Pocketpane is wired-only and a small
@@ -81,14 +81,17 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 
 1. Download the **Pocketpane .dmg** file from the [latest release](https://github.com/az-13/pocketpane/releases/latest),
    open it, and drag **Pocketpane** into **Applications**.
-2. The app isn't notarized by Apple, so macOS blocks the first open:
-   - **macOS 13 or 14:** right-click Pocketpane in Applications, choose **Open**, then **Open** again.
-   - **macOS 15 or later:** try to open it once, then go to System Settings > Privacy & Security, scroll down and
-     click **Open Anyway**.
-   - Or in Terminal: `xattr -dr com.apple.quarantine /Applications/Pocketpane.app`
-3. For touch control, click the hand button in Pocketpane and choose **Set Up**. That's it: no Terminal, and you
-   don't need Python already. If the iPhone's **Developer Mode** is off, Pocketpane unhides the switch and shows
-   you where to turn it on. See "How control works" for what setup installs.
+2. The app isn't notarized by Apple, so macOS blocks the first open. On any version (13, 14, 15 or later), open
+   Pocketpane once. When macOS says it can't be opened, close that message (not Move to Trash). Then go to
+   System Settings > Privacy & Security, scroll down, click **Open Anyway** and confirm. You only do this once.
+   - Shortcut that sometimes works on macOS 13 and 14: right-click Pocketpane in Applications and choose **Open**.
+3. The picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra setup on the
+   phone.
+4. For touch control, click the hand button in Pocketpane and choose **Set Up**. That's it: no Terminal, and you
+   don't need Python already. Control does need the iPhone's **Developer Mode**, because the input services it
+   uses are part of Apple's developer image, and iOS 16 and later only load that image with Developer Mode on. If
+   it's off, Pocketpane unhides the switch and shows you where to turn it on. See "How control works" for what
+   setup installs.
 
 Prefer to build it yourself? See "Building".
 
@@ -138,7 +141,7 @@ Limits:
 - The iPhone must stay **unlocked**. Pocketpane can lock it, but it never enters your passcode.
 - Secure screens (passcode entry, Apple Pay, some banking or password fields) may ignore remote touches or typing.
   That is iOS protecting you.
-- Developer Mode must stay on (Settings > Privacy & Security > Developer Mode).
+- For control, Developer Mode must stay on (Settings > Privacy & Security > Developer Mode). The picture works without it.
 
 ## Delay (measured 6 Dec 2026 on the setup above)
 

@@ -166,9 +166,9 @@ func render(scale s: CGFloat, name: String) {
     text(ctx, heading, center: CGPoint(x: 350, y: 82), font: headingFont,
          color: NSColor(srgbRed: 0.95, green: 0.94, blue: 0.92, alpha: 1))
     let note = NSColor(white: 0.56, alpha: 1)
-    text(ctx, "Opening it the first time? Right-click Pocketpane in Applications and choose Open.",
+    text(ctx, "macOS blocks it the first time? System Settings → Privacy & Security → Open Anyway.",
          center: CGPoint(x: 350, y: 372), font: rounded(12.5, .regular), color: note)
-    text(ctx, "On macOS 15 or later: System Settings → Privacy & Security → Open Anyway.",
+    text(ctx, "On macOS 13 and 14, right-clicking the app and choosing Open sometimes works too.",
          center: CGPoint(x: 350, y: 393), font: rounded(12.5, .regular), color: note)
 
     let img = ctx.makeImage()!
