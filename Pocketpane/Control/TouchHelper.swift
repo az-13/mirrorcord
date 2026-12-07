@@ -12,26 +12,40 @@ final class TouchHelper {
         let home: URL
     }
 
-    /// Finds the helper next to the project: `<project>/build/Pocketpane.app` -> `<project>/helper`.
-    /// The folder is remembered, so a copy of the app elsewhere still finds it.
+    /// Where the one-time setup (`install-helper.sh`) puts the helper's Python environment for an installed app.
+    static var installDir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Pocketpane/helper", isDirectory: true)
+    }
+
+    /// The setup script shipped inside the app.
+    static var installerScript: URL? { Bundle.main.url(forResource: "install-helper", withExtension: "sh") }
+
+    /// Finds a helper environment: the remembered folder, a source checkout (`<project>/build/Pocketpane.app` ->
+    /// `<project>/helper`), or the installed one in Application Support. The script comes from that folder if it has
+    /// one, otherwise from inside the app.
     static func locate() -> Paths? {
+        let fm = FileManager.default
         var candidates: [URL] = []
         if let saved = UserDefaults.standard.string(forKey: "helperDir") { candidates.append(URL(fileURLWithPath: saved)) }
         candidates.append(Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("helper", isDirectory: true))
+        candidates.append(installDir)
+        let bundled = Bundle.main.url(forResource: "pocketpane_helper", withExtension: "py")
         for dir in candidates {
             let python = dir.appendingPathComponent(".venv/bin/python")
-            let script = dir.appendingPathComponent("pocketpane_helper.py")
-            if FileManager.default.isExecutableFile(atPath: python.path), FileManager.default.fileExists(atPath: script.path) {
-                UserDefaults.standard.set(dir.path, forKey: "helperDir")
-                return Paths(python: python, script: script, home: dir.appendingPathComponent("home", isDirectory: true))
-            }
+            guard fm.isExecutableFile(atPath: python.path) else { continue }
+            let local = dir.appendingPathComponent("pocketpane_helper.py")
+            guard let script = fm.fileExists(atPath: local.path) ? local : bundled else { continue }
+            UserDefaults.standard.set(dir.path, forKey: "helperDir")
+            return Paths(python: python, script: script, home: dir.appendingPathComponent("home", isDirectory: true))
         }
         return nil
     }
 
     struct HelperError: LocalizedError {
         let message: String
+        var notInstalled = false
         var errorDescription: String? { message }
     }
 
@@ -53,14 +67,14 @@ final class TouchHelper {
     /// Launches the helper and waits (off the main thread) until it says READY or fails.
     func start(udid: String?) async throws {
         guard let paths = Self.locate() else {
-            throw HelperError(message: "The touch helper isn't installed (helper/.venv). See README: \"Touch control\".")
+            throw HelperError(message: "touch control isn't set up yet. Click the hand button to set it up", notInstalled: true)
         }
         try? FileManager.default.createDirectory(at: paths.home, withIntermediateDirectories: true)
         let process = Process()
         process.executableURL = paths.python
         process.arguments = [paths.script.path] + (udid.map { ["--udid", $0] } ?? [])
         process.environment = [
-            "HOME": paths.home.path,               // keep pymobiledevice3's files inside the project folder
+            "HOME": paths.home.path,               // keep pymobiledevice3's files inside the helper folder
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
             "PYTHONUNBUFFERED": "1",
             "LANG": "en_US.UTF-8",
@@ -197,5 +211,48 @@ final class TouchHelper {
                 DispatchQueue.main.async { self.onReply?(entry.kind, ms, reply) }
             }
         }
+    }
+}
+
+/// Runs the bundled one-time setup (`install-helper.sh`) and reports the result on the main queue.
+final class HelperInstaller {
+    var onFinish: ((Bool, String) -> Void)?
+    private var process: Process?
+    private let tail = LockedBox<[String]>([])
+    var isRunning: Bool { process != nil }
+
+    func start(script: URL) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [script.path]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/Library/Frameworks/Python.framework/Versions/Current/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        process.environment = env
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        let tail = self.tail
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+            for line in text.split(separator: "\n") where !line.isEmpty {
+                Log.info("setup: \(line)")
+                tail.modify { $0 = Array(($0 + [String(line)]).suffix(6)) }
+            }
+        }
+        process.terminationHandler = { [weak self] p in
+            pipe.fileHandleForReading.readabilityHandler = nil
+            let ok = p.terminationStatus == 0
+            let text = tail.value.joined(separator: "\n")
+            Log.info("setup finished with status \(p.terminationStatus)")
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.process = nil
+                self.onFinish?(ok, text)
+            }
+        }
+        Log.info("setup: running \(script.path)")
+        try process.run()
+        self.process = process
     }
 }

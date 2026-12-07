@@ -91,6 +91,17 @@ final class RemoteControl {
 
     // MARK: Lifecycle
 
+    /// True when the touch helper isn't installed yet (a fresh download): the window then offers the one-time setup.
+    private(set) var helperMissing = false
+    var onHelperMissing: (() -> Void)?
+
+    /// Try again right away, e.g. after the helper was just installed.
+    func retryNow() {
+        guard enabled else { return }
+        stop()
+        start()
+    }
+
     func setEnabled(_ on: Bool, phoneUDID: String?) {
         preferredUDID = phoneUDID
         guard on != enabled else { return }
@@ -169,6 +180,7 @@ final class RemoteControl {
             guard enabled else { helper.stop(); helperStarting = false; return }
             self.helper = helper
             failures = 0
+            helperMissing = false
             state = .ready(iOS: nil)
             onToast?("Control ready: click to tap, drag to swipe, type to type")
         } catch {
@@ -176,7 +188,10 @@ final class RemoteControl {
             helper.stop()
             failures += 1
             Log.error("touch helper failed: \(error.localizedDescription)")
+            let missing = (error as? TouchHelper.HelperError)?.notInstalled ?? false
             if enabled { state = .helperNotRunning(Self.friendly(error.localizedDescription)) }
+            if missing, !helperMissing { helperMissing = true; onHelperMissing?() }
+            if !missing { helperMissing = false }
         }
         helperStarting = false
     }
@@ -478,4 +493,5 @@ final class LockedBox<T>: @unchecked Sendable {
         get { lock.lock(); defer { lock.unlock() }; return stored }
         set { lock.lock(); stored = newValue; lock.unlock() }
     }
+    func modify(_ change: (inout T) -> Void) { lock.lock(); change(&stored); lock.unlock() }
 }

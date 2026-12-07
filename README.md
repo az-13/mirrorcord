@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/az-13/pocketpane/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/az-13/pocketpane?label=download&color=1DB8C8"></a>
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-1DB8C8">
   <img alt="Intel and Apple silicon" src="https://img.shields.io/badge/Intel%20%2B%20Apple%20silicon-supported-4B55D6">
   <img alt="No T2 chip needed" src="https://img.shields.io/badge/T2%20chip-not%20needed-1DB8C8">
@@ -12,6 +13,8 @@
 
 <p align="center"><b>An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.</b><br>
 See and control your iPhone from your Mac over a USB cable: click to tap, drag to swipe, type to type.</p>
+
+<p align="center"><a href="https://github.com/az-13/pocketpane/releases/latest"><b>⬇️ Download Pocketpane for Mac</b></a> (universal, macOS 13 or later)</p>
 
 <p align="center">
   <img src="docs/hero.png" alt="Three Pocketpane windows mirroring an iPhone: the Stopwatch, the Calculator, and this project's page on GitHub" width="100%">
@@ -72,17 +75,31 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
 | Wireless | Not built. See "Wireless?" below. |
-| Signature | Temporary (ad-hoc). See "Building". |
+| Signature | Ad-hoc, not notarized. See "Install" for how to open it the first time. |
+
+## Install
+
+1. Download **Pocketpane-1.0.dmg** from the [latest release](https://github.com/az-13/pocketpane/releases/latest),
+   open it, and drag **Pocketpane** into **Applications**.
+2. The app isn't notarized by Apple, so macOS blocks the first open:
+   - **macOS 13 or 14:** right-click Pocketpane in Applications, choose **Open**, then **Open** again.
+   - **macOS 15 or later:** try to open it once, then go to System Settings > Privacy & Security, scroll down and
+     click **Open Anyway**.
+   - Or in Terminal: `xattr -dr com.apple.quarantine /Applications/Pocketpane.app`
+3. For touch control, turn on **Developer Mode** on the iPhone (Settings > Privacy & Security > Developer Mode), then
+   click the hand button in Pocketpane and choose **Set Up**. See "How control works" for what that installs.
+
+Prefer to build it yourself? See "Building".
 
 ## Using it
 
-1. Build the app with `scripts/build.sh` (see "Building"). For touch control, also set up the helper once: the two
-   commands under "How control works". Viewing works without the helper.
-2. Open `build/Pocketpane.app`. The first time, macOS asks for **Camera** and **Microphone** access. Click OK.
+1. Open Pocketpane. The first time, macOS asks for **Camera** and **Microphone** access. Click OK.
    macOS treats a USB iPhone's screen like a camera and its sound like a microphone. Nothing is recorded or sent
    anywhere.
-3. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
-4. The screen appears in a few seconds. When the hand button at the bottom turns green, you can control the phone.
+2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
+3. The screen appears in a few seconds. Viewing works without any setup.
+4. For control, click the hand button at the bottom. The first time, it offers to set up touch control (one click,
+   a minute or two). When the hand turns green, you can control the phone.
 
 <img src="docs/window.png" alt="The Pocketpane window with the iPhone Calculator and the control strip" width="300" align="right">
 
@@ -184,17 +201,29 @@ To remove the developer image from the phone, run this in the project folder:
 HOME="$PWD/helper/home" helper/.venv/bin/pymobiledevice3 cryptex uninstall com.apple.MobileAsset.DDI
 ```
 
-Setting up the helper on another Mac (Python 3.13 from python.org; about 190 MB):
+**Setting up the helper.** Click the hand button, then **Set Up**. Pocketpane runs its bundled
+`scripts/install-helper.sh`, which:
+
+- finds Python 3.9 or later (python.org, Homebrew, or Apple's Command Line Tools) and tells you where to get it if
+  there is none;
+- creates a private Python environment in `~/Library/Application Support/Pocketpane/helper`;
+- installs `pymobiledevice3==11.70.0` from PyPI into it (about 200 MB, a minute or two).
+
+Nothing else on the Mac changes. To remove it, delete `~/Library/Application Support/Pocketpane`. The helper keeps
+its own files in that folder (`helper/home`), not in your home folder. Nothing needs re-signing every week.
+
+If Developer Mode is missing from the iPhone's Settings, iOS is hiding it until a developer tool has talked to the
+phone. With the helper set up and the phone plugged in and unlocked, this reveals it:
 
 ```bash
-/usr/local/bin/python3 -m venv helper/.venv
+HOME="$HOME/Library/Application Support/Pocketpane/helper/home" "$HOME/Library/Application Support/Pocketpane/helper/.venv/bin/pymobiledevice3" amfi reveal-developer-mode
 ```
+
+When you build from source, Pocketpane uses `helper/.venv` in the project folder instead, if it exists:
 
 ```bash
-helper/.venv/bin/pip install pymobiledevice3==11.70.0
+POCKETPANE_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh
 ```
-
-The helper keeps its own files in `helper/home`, not in your home folder. Nothing needs re-signing every week.
 
 **Optional, WebDriverAgent instead of the helper.** Pocketpane can also drive Appium's WebDriverAgent if you install
 it on the phone yourself: `defaults write app.pocketpane.Pocketpane wdaURL usb`, or an `http://` address for your
@@ -250,5 +279,5 @@ stands on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) by doro
 
 ## License
 
-MIT. pymobiledevice3 is GPL-3.0-or-later and is installed separately into `helper/.venv`; Pocketpane doesn't include it.
+MIT. pymobiledevice3 is GPL-3.0-or-later and is downloaded separately during setup; Pocketpane doesn't include it.
 WebDriverAgent, if you install it, is Appium's and BSD-licensed.

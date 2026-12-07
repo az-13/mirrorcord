@@ -13,8 +13,12 @@ settings:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     CLANG_WARN_UNGUARDED_AVAILABILITY: YES_AGGRESSIVE
-    ONLY_ACTIVE_ARCH: YES
     ALWAYS_SEARCH_USER_PATHS: NO
+  configs:
+    Debug:
+      ONLY_ACTIVE_ARCH: YES
+    Release:
+      ONLY_ACTIVE_ARCH: NO   # universal: Intel and Apple silicon
 targets:
   Pocketpane:
     type: application
@@ -23,6 +27,11 @@ targets:
       - path: Pocketpane
         excludes:
           - "Pocketpane.entitlements"
+      # Shipped inside the app so a downloaded copy can set up touch control on its own.
+      - path: helper/pocketpane_helper.py
+        buildPhase: resources
+      - path: scripts/install-helper.sh
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: Pocketpane
