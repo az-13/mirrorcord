@@ -1,19 +1,44 @@
 # Pocketpane
 
-Pocketpane is a small, open-source Mac app. It shows your iPhone's screen live in a window over a USB cable, and
-lets you **control** the iPhone from that window:
+**An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.**
+
+Pocketpane shows your iPhone's screen live in a window on your Mac, over a USB cable. You can also **control** the
+iPhone from that window:
 
 - a click is a tap
 - a drag or two-finger trackpad swipe is a swipe
 - typing types
 - there are Home, App Switcher, Volume and Lock buttons
 
-It is an independent project. It is not Apple's iPhone Mirroring, contains none of Apple's code, and needs no
-jailbreak.
+## Why I made it
+
+Apple's iPhone Mirroring needs [macOS Sequoia 15 or later **and** a Mac with Apple silicon or the Apple T2 Security
+Chip](https://support.apple.com/120421). The T2 handles the security check that lets the Mac and the iPhone trust each
+other. Software can't add a T2 to a Mac that doesn't have one.
+
+That leaves out every Intel Mac without a T2. That includes the many older Macs kept up to date with
+[OpenCore Legacy Patcher](https://github.com/dortania/OpenCore-Legacy-Patcher) (OCLP). OCLP can install a newer macOS
+on them, but its own documentation says iPhone Mirroring doesn't work on patched Macs because they have no T2. I hit
+exactly that wall on an Early 2015 MacBook Pro running a patched macOS. So I built my own.
+
+| | Apple's iPhone Mirroring | Pocketpane |
+|---|---|---|
+| Mac | Apple silicon, or Intel with a T2 chip | Any Mac that runs macOS 13 or later, Intel or Apple silicon, OCLP-patched Macs included |
+| macOS | Sequoia 15 or later | 13 Ventura or later |
+| iPhone | iOS 18 or later, same Apple Account | Tested on iOS 27.0. The picture uses the same feed as QuickTime Player. |
+| Connection | Wireless | USB cable |
+| iPhone setup | Signed in to the same Apple Account | Trust this Mac, Developer Mode on |
+| Sound on the Mac | Yes | Yes |
+
+To be fair to Apple's version, it's wireless, polished and needs no setup. Pocketpane is wired-only and a small
+independent project, but it works on Macs that Apple left out.
+
+Pocketpane is not affiliated with or endorsed by Apple. iPhone, Mac and iPhone Mirroring are trademarks of Apple Inc.
+Pocketpane contains none of Apple's code and needs no jailbreak.
 
 Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15.2 / Swift 5.9.
 
-## Status (MacBook Pro, Intel i5, macOS 13.7.8, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, 6 Dec 2026)
+## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, 6 Dec 2026)
 
 | Feature | Status |
 |---|---|
@@ -27,11 +52,13 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 
 ## Using it
 
-1. Open `build/Pocketpane.app`. The first time, macOS asks for **Camera** and **Microphone** access. Click OK.
+1. Build the app with `scripts/build.sh` (see "Building"). For touch control, also set up the helper once: the two
+   commands under "How control works". Viewing works without the helper.
+2. Open `build/Pocketpane.app`. The first time, macOS asks for **Camera** and **Microphone** access. Click OK.
    macOS treats a USB iPhone's screen like a camera and its sound like a microphone. Nothing is recorded or sent
    anywhere.
-2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
-3. The screen appears in a few seconds. When the hand button at the bottom turns green, you can control the phone.
+3. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
+4. The screen appears in a few seconds. When the hand button at the bottom turns green, you can control the phone.
 
 Controls:
 
@@ -186,6 +213,12 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
   coordinates using the current rotation.
 
 Logs: `~/Library/Logs/Pocketpane.log` (also in Console.app, subsystem `app.pocketpane`).
+
+## Credits
+
+Made by [az-13](https://github.com/az-13), built together with [Claude Code](https://claude.com/claude-code)
+(Anthropic's AI coding assistant). Claude wrote much of the code and ran the latency measurements. Touch control
+stands on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) by doronz88 and contributors.
 
 ## License
 
