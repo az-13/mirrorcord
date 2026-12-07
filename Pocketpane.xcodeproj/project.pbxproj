@@ -1,0 +1,282 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0BB5AF7C0988E4D0CD915B3E /* TouchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */; };
+		125D4A39B61F1147F7853FAB /* USBMux.swift in Sources */ = {isa = PBXBuildFile; fileRef = B549E65ED72993CCC5045B34 /* USBMux.swift */; };
+		1A8FAC2B9EF23E4345C810D1 /* DirectVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20ECFC59EC487CE31F5F4BFC /* DirectVideo.swift */; };
+		3DAACCA181D601D4F617E5DB /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */; };
+		4362B933D882AE2760C4FD6E /* Latency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1A82C694175E7134905690 /* Latency.swift */; };
+		5787AC2F6D2EE645EB0A3144 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32304FB04E910C9002437476 /* PortForwarder.swift */; };
+		730A84F67AC8BC53DB5AF99D /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */; };
+		9F135B0B3F25982F51FD0E10 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3855BBED6B692999B0FA0EFD /* MirrorView.swift */; };
+		B759357CE2CC35AD47A00567 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E265788A7189D8C5595EF84C /* RemoteControl.swift */; };
+		BCFE36294EBF01134659AAA0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 048BFA4B70EF276135178003 /* Assets.xcassets */; };
+		D4B864022AD2A15CB94875AF /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD61B35170EB8BA1811E73FF /* Log.swift */; };
+		F01A0D1B4027A2542578DBEC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06EFB43B84F86D0A7DEDD1D9 /* AppDelegate.swift */; };
+		FA29E1A094A8210A5C506401 /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05A1334F2476E4F0DEC42829 /* WDAClient.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		048BFA4B70EF276135178003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		05A1334F2476E4F0DEC42829 /* WDAClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDAClient.swift; sourceTree = "<group>"; };
+		06EFB43B84F86D0A7DEDD1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		20ECFC59EC487CE31F5F4BFC /* DirectVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectVideo.swift; sourceTree = "<group>"; };
+		2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHelper.swift; sourceTree = "<group>"; };
+		32304FB04E910C9002437476 /* PortForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortForwarder.swift; sourceTree = "<group>"; };
+		3855BBED6B692999B0FA0EFD /* MirrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorView.swift; sourceTree = "<group>"; };
+		3C1A82C694175E7134905690 /* Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Latency.swift; sourceTree = "<group>"; };
+		B549E65ED72993CCC5045B34 /* USBMux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBMux.swift; sourceTree = "<group>"; };
+		C842B77ABB85072EE9D195EF /* Pocketpane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pocketpane.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD61B35170EB8BA1811E73FF /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		E265788A7189D8C5595EF84C /* RemoteControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControl.swift; sourceTree = "<group>"; };
+		E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindowController.swift; sourceTree = "<group>"; };
+		ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2BB46682754BECE1DF281DD9 /* Pocketpane */ = {
+			isa = PBXGroup;
+			children = (
+				06EFB43B84F86D0A7DEDD1D9 /* AppDelegate.swift */,
+				048BFA4B70EF276135178003 /* Assets.xcassets */,
+				20ECFC59EC487CE31F5F4BFC /* DirectVideo.swift */,
+				CD61B35170EB8BA1811E73FF /* Log.swift */,
+				3855BBED6B692999B0FA0EFD /* MirrorView.swift */,
+				E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */,
+				ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */,
+				FF61F6F10ADD405040B204F8 /* Control */,
+			);
+			path = Pocketpane;
+			sourceTree = "<group>";
+		};
+		6D311FDD625EC0BA83BB85CB = {
+			isa = PBXGroup;
+			children = (
+				2BB46682754BECE1DF281DD9 /* Pocketpane */,
+				CC279AF095DFD5AF57A3FF01 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CC279AF095DFD5AF57A3FF01 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C842B77ABB85072EE9D195EF /* Pocketpane.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FF61F6F10ADD405040B204F8 /* Control */ = {
+			isa = PBXGroup;
+			children = (
+				3C1A82C694175E7134905690 /* Latency.swift */,
+				32304FB04E910C9002437476 /* PortForwarder.swift */,
+				E265788A7189D8C5595EF84C /* RemoteControl.swift */,
+				2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */,
+				B549E65ED72993CCC5045B34 /* USBMux.swift */,
+				05A1334F2476E4F0DEC42829 /* WDAClient.swift */,
+			);
+			path = Control;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5ADCA3C495A3C61B9D73F396 /* Pocketpane */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 14038C1709FEC493D191B6EF /* Build configuration list for PBXNativeTarget "Pocketpane" */;
+			buildPhases = (
+				4769910A2759CC81E02EB2D4 /* Sources */,
+				BD5CCAD681A7619837DE2F14 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Pocketpane;
+			productName = Pocketpane;
+			productReference = C842B77ABB85072EE9D195EF /* Pocketpane.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1D69F9AA313E76620E1FCE31 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1520;
+				TargetAttributes = {
+					5ADCA3C495A3C61B9D73F396 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = BBBA80C754B85AB789FD3F6D /* Build configuration list for PBXProject "Pocketpane" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6D311FDD625EC0BA83BB85CB;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5ADCA3C495A3C61B9D73F396 /* Pocketpane */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BD5CCAD681A7619837DE2F14 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCFE36294EBF01134659AAA0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4769910A2759CC81E02EB2D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F01A0D1B4027A2542578DBEC /* AppDelegate.swift in Sources */,
+				1A8FAC2B9EF23E4345C810D1 /* DirectVideo.swift in Sources */,
+				4362B933D882AE2760C4FD6E /* Latency.swift in Sources */,
+				D4B864022AD2A15CB94875AF /* Log.swift in Sources */,
+				9F135B0B3F25982F51FD0E10 /* MirrorView.swift in Sources */,
+				730A84F67AC8BC53DB5AF99D /* MirrorWindowController.swift in Sources */,
+				5787AC2F6D2EE645EB0A3144 /* PortForwarder.swift in Sources */,
+				B759357CE2CC35AD47A00567 /* RemoteControl.swift in Sources */,
+				3DAACCA181D601D4F617E5DB /* ScreenCapture.swift in Sources */,
+				0BB5AF7C0988E4D0CD915B3E /* TouchHelper.swift in Sources */,
+				125D4A39B61F1147F7853FAB /* USBMux.swift in Sources */,
+				FA29E1A094A8210A5C506401 /* WDAClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		655B18A4505680620D1F1779 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		7831621442BFCB71B4BC9B8F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DC59BDAF74D15ECCE4A056E1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Pocketpane/Pocketpane.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Pocketpane;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pocketpane shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Open source (MIT).";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pocketpane plays your iPhone's sound through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.pocketpane.Pocketpane;
+				PRODUCT_NAME = Pocketpane;
+			};
+			name = Release;
+		};
+		E200DF5D641C69CBF4B1D328 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Pocketpane/Pocketpane.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Pocketpane;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pocketpane shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Open source (MIT).";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pocketpane plays your iPhone's sound through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.pocketpane.Pocketpane;
+				PRODUCT_NAME = Pocketpane;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		14038C1709FEC493D191B6EF /* Build configuration list for PBXNativeTarget "Pocketpane" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E200DF5D641C69CBF4B1D328 /* Debug */,
+				DC59BDAF74D15ECCE4A056E1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BBBA80C754B85AB789FD3F6D /* Build configuration list for PBXProject "Pocketpane" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				655B18A4505680620D1F1779 /* Debug */,
+				7831621442BFCB71B4BC9B8F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1D69F9AA313E76620E1FCE31 /* Project object */;
+}

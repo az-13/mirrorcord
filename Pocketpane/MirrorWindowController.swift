@@ -1,0 +1,304 @@
+import AppKit
+import AVFoundation
+import UniformTypeIdentifiers
+
+/// The one window: live iPhone screen on top, a slim strip of iPhone buttons underneath.
+@MainActor
+final class MirrorWindowController: NSWindowController, NSWindowDelegate {
+    static let stripHeight: CGFloat = 40
+
+    let capture = ScreenCapture()
+    let remote = RemoteControl()
+    private let mirror = MirrorView()
+    private let strip = NSStackView()
+    private var controlButton: NSButton!
+    private var pinButton: NSButton!
+    private var phoneButtons: [NSButton] = []
+    private var displayObservation: NSKeyValueObservation?
+
+    private(set) var keepOnTop = UserDefaults.standard.bool(forKey: "keepOnTop") {
+        didSet { UserDefaults.standard.set(keepOnTop, forKey: "keepOnTop"); applyKeepOnTop() }
+    }
+    private(set) var controlEnabled = UserDefaults.standard.object(forKey: "controlEnabled") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(controlEnabled, forKey: "controlEnabled") }
+    }
+    var soundMuted = UserDefaults.standard.bool(forKey: "soundMuted") {
+        didSet { UserDefaults.standard.set(soundMuted, forKey: "soundMuted"); capture.soundVolume = soundMuted ? 0 : 1 }
+    }
+
+    init() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 640 + Self.stripHeight),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.title = "Pocketpane"
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(calibratedWhite: 0.09, alpha: 1)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 240, height: 240)
+        window.collectionBehavior = [.fullScreenAuxiliary]
+        super.init(window: window)
+        window.delegate = self
+        buildContent()
+        sizeWindow(forVideo: mirror.videoSize, keepLongSide: nil)
+        window.center()
+        window.setFrameAutosaveName("PocketpaneMain")
+        applyKeepOnTop()
+        wire()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    // MARK: Layout
+
+    private func buildContent() {
+        guard let content = window?.contentView else { return }
+        mirror.translatesAutoresizingMaskIntoConstraints = false
+        mirror.remote = remote
+        mirror.previewLayer.session = capture.session
+        content.addSubview(mirror)
+
+        func button(_ symbol: String, _ tip: String, _ action: Selector) -> NSButton {
+            let b = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: tip)!, target: self, action: action)
+            b.isBordered = false
+            b.toolTip = tip
+            b.contentTintColor = NSColor(calibratedWhite: 0.85, alpha: 1)
+            b.symbolConfiguration = .init(pointSize: 15, weight: .regular)
+            b.setButtonType(.momentaryChange)
+            b.widthAnchor.constraint(equalToConstant: 28).isActive = true
+            return b
+        }
+        let home = button("house", "Home (⇧⌘H)", #selector(pressHome))
+        let switcher = button("square.stack", "App Switcher (⌃⇧⌘H)", #selector(openAppSwitcher))
+        let volDown = button("speaker.wave.1", "Volume Down (⌘↓)", #selector(volumeDown))
+        let volUp = button("speaker.wave.3", "Volume Up (⌘↑)", #selector(volumeUp))
+        let lock = button("lock", "Lock iPhone (⌘L)", #selector(lockPhone))
+        phoneButtons = [home, switcher, volDown, volUp, lock]
+        let shot = button("camera", "Save Screenshot to Desktop (⌘S)", #selector(saveScreenshot))
+        pinButton = button("pin", "Keep on Top (⌥⌘T)", #selector(toggleKeepOnTop))
+        controlButton = button("hand.tap", "Control iPhone (⌘K)", #selector(toggleControl))
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        for v in phoneButtons + [spacer, shot, pinButton!, controlButton!] as [NSView] { strip.addArrangedSubview(v) }
+        strip.orientation = .horizontal
+        strip.spacing = 6
+        strip.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        strip.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(strip)
+
+        NSLayoutConstraint.activate([
+            mirror.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            mirror.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            mirror.topAnchor.constraint(equalTo: content.topAnchor),
+            mirror.bottomAnchor.constraint(equalTo: strip.topAnchor),
+            strip.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            strip.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            strip.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            strip.heightAnchor.constraint(equalToConstant: Self.stripHeight),
+        ])
+        refreshControlUI()
+    }
+
+    /// Resizes the window so the iPhone image fills it exactly. When the phone rotates, the long side is kept.
+    private func sizeWindow(forVideo video: CGSize, keepLongSide: CGFloat?) {
+        guard let window, video.width > 0, video.height > 0 else { return }
+        let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let maxW = screen.width - 40, maxH = screen.height - 40 - Self.stripHeight - 28
+        let portrait = video.height >= video.width
+        var long = keepLongSide ?? min(portrait ? screen.height * 0.72 : screen.width * 0.6, 760)
+        var w: CGFloat, h: CGFloat
+        if portrait { h = long; w = long * video.width / video.height } else { w = long; h = long * video.height / video.width }
+        if w > maxW { let k = maxW / w; w *= k; h *= k }
+        if h > maxH { let k = maxH / h; w *= k; h *= k }
+        long = max(w, h)
+        let content = NSSize(width: w.rounded(), height: (h + Self.stripHeight).rounded())
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content))
+        let old = window.frame
+        frame.origin = NSPoint(x: old.midX - frame.width / 2, y: old.maxY - frame.height)   // keep top edge in place
+        frame.origin.x = min(max(frame.origin.x, screen.minX), screen.maxX - frame.width)
+        frame.origin.y = min(max(frame.origin.y, screen.minY), screen.maxY - frame.height)
+        window.setFrame(frame, display: true, animate: window.isVisible)
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        let video = mirror.videoSize
+        guard video.width > 0 else { return frameSize }
+        var content = sender.contentRect(forFrameRect: NSRect(origin: .zero, size: frameSize)).size
+        content.height = (content.width * video.height / video.width + Self.stripHeight).rounded()
+        return sender.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size
+    }
+
+    // MARK: Wiring
+
+    private func wire() {
+        capture.soundVolume = soundMuted ? 0 : 1
+        capture.onStateChange = { [weak self] state in self?.captureStateChanged(state) }
+        capture.onVideoSizeChange = { [weak self] size in
+            guard let self, let window = self.window else { return }
+            let rotated = (size.width > size.height) != (self.mirror.videoSize.width > self.mirror.videoSize.height)
+            let oldContent = window.contentRect(forFrameRect: window.frame).size
+            let oldLong = max(oldContent.width, oldContent.height - Self.stripHeight)
+            self.mirror.videoSize = size
+            self.sizeWindow(forVideo: size, keepLongSide: oldLong)
+            if rotated { self.remote.screenGeometryChanged() }
+        }
+        let probe = remote.probe
+        capture.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
+        let direct = mirror.direct
+        capture.onSampleBuffer = { sampleBuffer in direct.enqueue(sampleBuffer) }
+        UserDefaults.standard.register(defaults: ["directDisplay": true])   // measured: shown ~12 ms after arrival
+        mirror.usesDirectDisplay = UserDefaults.standard.directDisplay
+        let mirrorView = mirror
+        displayObservation = UserDefaults.standard.observe(\.directDisplay, options: [.new]) { _, _ in
+            DispatchQueue.main.async { mirrorView.usesDirectDisplay = UserDefaults.standard.directDisplay }
+        }
+        remote.onStateChange = { [weak self] _ in self?.refreshControlUI() }
+        remote.onToast = { [weak self] text in self?.mirror.toast(text) }
+        captureStateChanged(capture.state)
+        capture.start()
+    }
+
+    private func captureStateChanged(_ state: ScreenCapture.State) {
+        switch state {
+        case .askingPermission:
+            mirror.isLive = false
+            mirror.showEmptyState(symbol: "hand.raised", title: "Allow Camera access",
+                                  detail: "macOS shows a USB iPhone's screen as a camera. Click OK when macOS asks.", busy: true)
+        case .permissionDenied:
+            mirror.isLive = false
+            mirror.showEmptyState(symbol: "video.slash", title: "Camera access is off",
+                                  detail: "Turn on Pocketpane in System Settings > Privacy & Security > Camera, then reopen Pocketpane.",
+                                  button: ("Open Camera Settings", {
+                                      NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
+                                  }))
+        case .waitingForDevice:
+            mirror.isLive = false
+            mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your iPhone",
+                                  detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.", busy: true)
+            window?.title = "Pocketpane"
+            remote.setEnabled(false, phoneUDID: nil)
+        case .waitingForFrames(let name):
+            mirror.isLive = false
+            mirror.showEmptyState(symbol: "iphone", title: "Connecting to \(name)…",
+                                  detail: "Getting the picture. The first time can take about 10 seconds. Keep the iPhone unlocked.",
+                                  busy: true)
+        case .live(let name):
+            mirror.isLive = true
+            window?.title = name
+            window?.makeFirstResponder(mirror)
+            remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
+        case .failed(let message):
+            mirror.isLive = false
+            mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Couldn't show the iPhone",
+                                  detail: message, button: ("Try Again", { [weak self] in self?.capture.reconnect() }))
+        }
+        refreshControlUI()
+    }
+
+    private func refreshControlUI() {
+        guard controlButton != nil else { return }
+        let state = remote.state
+        let (color, tip): (NSColor, String)
+        switch state {
+        case .off: (color, tip) = (NSColor(calibratedWhite: 0.55, alpha: 1), "Control is off. Click to control the iPhone (⌘K).")
+        case .noPhone: (color, tip) = (.systemOrange, "Control: waiting for the iPhone on USB.")
+        case .helperNotRunning(let why): (color, tip) = (.systemOrange, "Control isn't running: \(why). Retrying…")
+        case .connecting: (color, tip) = (.systemYellow, "Control: connecting…")
+        case .ready(let ios): (color, tip) = (.systemGreen, "Control is on\(ios.map { " (iOS \($0))" } ?? ""). Click to turn off (⌘K).")
+        case .failed(let m): (color, tip) = (.systemRed, "Control problem: \(m)")
+        }
+        controlButton.contentTintColor = color
+        controlButton.image = NSImage(systemSymbolName: state == .off ? "hand.tap" : "hand.tap.fill", accessibilityDescription: tip)
+        controlButton.toolTip = tip
+        for b in phoneButtons { b.alphaValue = state.isReady ? 1 : 0.45 }
+        pinButton.image = NSImage(systemSymbolName: keepOnTop ? "pin.fill" : "pin", accessibilityDescription: "Keep on Top")
+        pinButton.contentTintColor = keepOnTop ? .controlAccentColor : NSColor(calibratedWhite: 0.85, alpha: 1)
+    }
+
+    private func applyKeepOnTop() {
+        window?.level = keepOnTop ? .floating : .normal
+        if pinButton != nil { refreshControlUI() }
+    }
+
+    // MARK: Actions (also reached from the menu bar)
+
+    @objc func pressHome() { remote.press(.home) }
+    @objc func openAppSwitcher() { remote.openAppSwitcher() }
+    @objc func volumeUp() { remote.press(.volumeUp) }
+    @objc func volumeDown() { remote.press(.volumeDown) }
+    @objc func lockPhone() { remote.lockPhone() }
+    @objc func reconnect() { capture.reconnect() }
+
+    @objc func toggleKeepOnTop() {
+        keepOnTop.toggle()
+        mirror.toast(keepOnTop ? "Pocketpane stays on top of other windows" : "Pocketpane no longer stays on top")
+    }
+
+    @objc func toggleControl() {
+        controlEnabled.toggle()
+        if case .live = capture.state {
+            remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
+        }
+        if !controlEnabled { mirror.toast("Control off: view only") }
+        refreshControlUI()
+    }
+
+    @objc func toggleShowClicks() {
+        mirror.showsClicks.toggle()
+        mirror.toast(mirror.showsClicks ? "Showing a circle where you click" : "Clicks are no longer shown")
+    }
+
+    @objc func toggleSound() {
+        soundMuted.toggle()
+        mirror.toast(soundMuted ? "iPhone sound muted on the Mac" : "Playing iPhone sound on the Mac")
+    }
+
+    @objc func saveScreenshot() {
+        guard let image = capture.snapshot() else { mirror.toast("No iPhone picture yet."); return }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
+        let url = desktop.appendingPathComponent("iPhone Screenshot \(formatter.string(from: Date())).png")
+        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(dest, image, nil)
+        if CGImageDestinationFinalize(dest) {
+            mirror.flash()
+            mirror.toast("Saved \"\(url.lastPathComponent)\" to your Desktop")
+            Log.info("screenshot saved \(url.path)")
+        } else {
+            mirror.toast("Couldn't save the screenshot.")
+        }
+    }
+
+    @objc func showLatency() {
+        let alert = NSAlert()
+        alert.messageText = "How fast is control?"
+        alert.informativeText = remote.stats.report()
+            + "\n\nTimes are measured on this Mac. \"Tap -> screen changes\" is the full trip: your click goes to the iPhone, "
+            + "the iPhone redraws, and the new picture arrives here."
+        alert.addButton(withTitle: "OK")
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
+    }
+
+    @objc func actualSize() {
+        // 1 Mac point = 1 iPhone point (the iPhone screen at 2x is shown at its natural size).
+        let video = mirror.videoSize
+        sizeWindow(forVideo: video, keepLongSide: max(video.width, video.height) / 2)
+    }
+
+    func validate(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(toggleKeepOnTop): item.state = keepOnTop ? .on : .off
+        case #selector(toggleControl): item.state = controlEnabled ? .on : .off
+        case #selector(toggleSound): item.state = soundMuted ? .on : .off
+        case #selector(toggleShowClicks): item.state = mirror.showsClicks ? .on : .off
+        case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone):
+            return remote.state.isReady
+        case #selector(saveScreenshot), #selector(actualSize):
+            if case .live = capture.state { return true }
+            return false
+        default: break
+        }
+        return true
+    }
+}

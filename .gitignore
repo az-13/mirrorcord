@@ -1,0 +1,13 @@
+# Build output
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Touch helper: Python environment (install it per README) and its working folder,
+# which holds Apple's developer disk image -- never commit that.
+helper/.venv/
+helper/home/
+__pycache__/
+
+.DS_Store
