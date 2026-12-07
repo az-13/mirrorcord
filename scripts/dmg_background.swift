@@ -1,5 +1,5 @@
-// Draws the background of the Pocketpane installer window (the DMG), at 1x and 2x: dark, Liquid Glass panels, a pen-drawn arrow,
-// one line of instructions.
+// Draws the background of the Pocketpane installer window (the DMG), at 1x and 2x: dark, a pen-drawn arrow,
+// a Liquid Glass heading capsule and one line of instructions.
 // Usage: swift scripts/dmg_background.swift <out dir>   -> background.png, background@2x.png
 //
 // Layout, in points from the window's top-left (scripts/make-dmg.sh puts the icons at these spots):
@@ -86,53 +86,37 @@ func gradient(_ stops: [(CGColor, CGFloat)]) -> CGGradient {
     CGGradient(colorsSpace: space, colors: stops.map(\.0) as CFArray, locations: stops.map(\.1))!
 }
 
-/// Dark, clear glass: a soft float shadow, a faint lift of the backdrop, a sheen at the top, and a rim that
-/// catches light at the top-left and bottom-right corners.
-func darkGlass(_ ctx: CGContext, _ r: CGRect, radius: CGFloat) {
+/// A glass capsule the way macOS Tahoe draws one in Dark Mode: barely tinted, a faint lift at the top, and one
+/// hairline edge that catches the light at the top and a little at the bottom. No thick borders, no gloss.
+func glassCapsule(_ ctx: CGContext, _ r: CGRect) {
+    let radius = r.height / 2
     let shape = CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 28, color: black(0.45))
+    ctx.setShadow(offset: CGSize(width: 0, height: 2), blur: 8, color: black(0.22))
     ctx.addPath(shape); ctx.setFillColor(background); ctx.fillPath()
     ctx.restoreGState()
 
     ctx.saveGState()
     ctx.addPath(shape); ctx.clip()
-    ctx.setFillColor(white(0.045)); ctx.fill(r)
-    ctx.drawLinearGradient(gradient([(white(0.09), 0), (white(0.0), 1)]),
-                           start: CGPoint(x: 0, y: r.minY), end: CGPoint(x: 0, y: r.minY + r.height * 0.45), options: [])
-    // lensing: the glass is a little brighter just inside its edge
-    ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 1, dy: 1), cornerWidth: radius - 1, cornerHeight: radius - 1, transform: nil))
-    ctx.setStrokeColor(white(0.035)); ctx.setLineWidth(10); ctx.strokePath()
+    ctx.setFillColor(white(0.065)); ctx.fill(r)
+    ctx.drawLinearGradient(gradient([(white(0.05), 0), (white(0), 1)]),
+                           start: CGPoint(x: 0, y: r.minY), end: CGPoint(x: 0, y: r.midY), options: [])
     ctx.restoreGState()
 
-    rim(ctx, r, radius: radius, stops: [(white(0.60), 0), (white(0.10), 0.35), (white(0.05), 0.6), (white(0.34), 1)])
-}
-
-/// Light, frosted glass for the name pills: bright enough for Finder's black text.
-func lightGlass(_ ctx: CGContext, _ r: CGRect, radius: CGFloat) {
-    let shape = CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    // hairline edge, lit from above
+    let w: CGFloat = 0.75
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: 3), blur: 10, color: black(0.45))
-    ctx.addPath(shape); ctx.setFillColor(CGColor(srgbRed: 0.80, green: 0.80, blue: 0.82, alpha: 1)); ctx.fillPath()
-    ctx.restoreGState()
-
-    ctx.saveGState()
-    ctx.addPath(shape); ctx.clip()
-    ctx.drawLinearGradient(gradient([(white(0.55), 0), (white(0.12), 0.5), (black(0.06), 1)]),
+    ctx.addPath(CGPath(roundedRect: r.insetBy(dx: w / 2, dy: w / 2), cornerWidth: radius - w / 2, cornerHeight: radius - w / 2, transform: nil))
+    ctx.setLineWidth(w); ctx.replacePathWithStrokedPath(); ctx.clip()
+    ctx.drawLinearGradient(gradient([(white(0.38), 0), (white(0.09), 0.45), (white(0.07), 0.7), (white(0.18), 1)]),
                            start: CGPoint(x: 0, y: r.minY), end: CGPoint(x: 0, y: r.maxY), options: [])
     ctx.restoreGState()
-
-    rim(ctx, r, radius: radius, stops: [(white(1.0), 0), (white(0.45), 0.5), (white(0.75), 1)], width: 1.2)
 }
 
-/// A thin edge highlight, brightest where the light hits (gradient runs top-left to bottom-right).
-func rim(_ ctx: CGContext, _ r: CGRect, radius: CGFloat, stops: [(CGColor, CGFloat)], width: CGFloat = 1) {
-    let inset = r.insetBy(dx: width / 2, dy: width / 2)
-    ctx.saveGState()
-    ctx.addPath(CGPath(roundedRect: inset, cornerWidth: radius - width / 2, cornerHeight: radius - width / 2, transform: nil))
-    ctx.setLineWidth(width); ctx.replacePathWithStrokedPath(); ctx.clip()
-    ctx.drawLinearGradient(gradient(stops), start: CGPoint(x: r.minX, y: r.minY), end: CGPoint(x: r.maxX, y: r.maxY), options: [])
-    ctx.restoreGState()
+/// A plain light capsule behind each icon name (Finder writes the name in black).
+func namePill(_ ctx: CGContext, _ r: CGRect) {
+    ctx.addPath(CGPath(roundedRect: r, cornerWidth: r.height / 2, cornerHeight: r.height / 2, transform: nil))
+    ctx.setFillColor(CGColor(srgbRed: 0.86, green: 0.855, blue: 0.84, alpha: 1)); ctx.fillPath()
 }
 
 func rounded(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
@@ -156,19 +140,16 @@ func render(scale s: CGFloat, name: String) {
     ctx.translateBy(x: 0, y: H * s); ctx.scaleBy(x: s, y: -s)   // top-down points from here on
     ctx.setFillColor(background); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
 
-    // A floating glass panel under the icons and the arrow.
-    darkGlass(ctx, CGRect(x: 62, y: 124, width: 576, height: 196), radius: 36)
-
-    // Light glass pills where Finder writes the names (in black).
+    // Light pills where Finder writes the names (in black).
     for icon in icons {
         let w = NSAttributedString(string: icon.name, attributes: [.font: NSFont.systemFont(ofSize: 13)]).size().width + 26
-        lightGlass(ctx, CGRect(x: icon.x - w / 2, y: labelCenterY - 12, width: w, height: 24), radius: 12)
+        namePill(ctx, CGRect(x: icon.x - w / 2, y: labelCenterY - 12, width: w, height: 24))
     }
 
     // The heading sits in a glass capsule, like a Tahoe toolbar.
-    let headingFont = rounded(17, .semibold)
-    let headingWidth = NSAttributedString(string: heading, attributes: [.font: headingFont]).size().width + 44
-    darkGlass(ctx, CGRect(x: 350 - headingWidth / 2, y: 62, width: headingWidth, height: 40), radius: 20)
+    let headingFont = rounded(16, .semibold)
+    let headingWidth = NSAttributedString(string: heading, attributes: [.font: headingFont]).size().width + 40
+    glassCapsule(ctx, CGRect(x: 350 - headingWidth / 2, y: 66, width: headingWidth, height: 36))
 
     var hand = Hand(s: 20261207)
     // The arrow: one loose arc from the app towards Applications, then two quick flicks for the head.
