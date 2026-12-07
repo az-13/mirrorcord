@@ -79,7 +79,7 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 
 ## Install
 
-1. Download **Pocketpane-1.0.dmg** from the [latest release](https://github.com/az-13/pocketpane/releases/latest),
+1. Download the **Pocketpane .dmg** file from the [latest release](https://github.com/az-13/pocketpane/releases/latest),
    open it, and drag **Pocketpane** into **Applications**.
 2. The app isn't notarized by Apple, so macOS blocks the first open:
    - **macOS 13 or 14:** right-click Pocketpane in Applications, choose **Open**, then **Open** again.
@@ -244,6 +244,14 @@ This regenerates the Xcode project from `project.yml` with XcodeGen, builds Rele
 "Apple Development" key. Type your Mac login password and click **Always Allow**. If nobody answers within a minute,
 the script signs ad-hoc instead and tells you so. The app still works, but macOS may ask for Camera and Microphone
 permission again after a rebuild. `SIGN_IDENTITY="-" scripts/build.sh` always signs ad-hoc.
+
+```bash
+scripts/make-dmg.sh
+```
+
+This packs `build/Pocketpane.app` into the installer disk image, `build/Pocketpane-<version>.dmg`. It includes the
+drag-to-Applications background drawn by `scripts/dmg_background.swift`. Finder arranges the window, so the first
+time macOS asks whether your terminal may control Finder.
 
 ```bash
 tools/selftest.sh
