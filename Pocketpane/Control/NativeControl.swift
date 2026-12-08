@@ -63,7 +63,7 @@ final class NativeControl: ControlBackend {
         var ready = false
         defer { if !ready { device.close() } }
         if !device.has(IndigoHID.serviceName) {
-            // The developer disk image isn't loaded: the iPhone restarted, or it's the first time.
+            // The developer disk image isn't loaded: the first time, after an iOS update, or (iOS 17–26) after a restart.
             Log.info("native control: the developer disk image isn't loaded; loading it")
             let started = CACurrentMediaTime()
             try DeveloperImage.mount(device) { [weak self] text in

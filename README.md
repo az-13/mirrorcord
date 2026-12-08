@@ -72,7 +72,7 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | Live iPhone screen in a window (USB) | **Works.** The picture appears 4–9 s after launch, at 750×1334 and about 60 frames a second. |
 | Click / drag / trackpad / buttons -> iPhone | **Works**, built into the app (see "How control works"). Ready in under half a second after you turn it on. No Python or other setup. |
 | Typing | Works for plain English letters, digits and symbols. For other text (accents, emoji), press ⌘V to send it through the iPhone's clipboard. |
-| Loading Apple's developer tools after an iPhone restart | Built into the app. Tested on the phone up to Apple's signature; the final load is tested only with the older Python helper so far. |
+| Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Tested on the phone up to Apple's signature; the final load is tested only with the older Python helper so far. |
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
 | Wireless | Not built. See "Wireless?" below. |
@@ -103,8 +103,8 @@ Prefer to build it yourself? See "Building".
 2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
 3. The screen appears in a few seconds. Viewing works without any setup.
 4. For control, click the hand button at the bottom. When the hand turns green, you can control the phone. The
-   first time after the iPhone restarts, this takes a few seconds longer while Pocketpane loads Apple's developer
-   tools onto the phone (a 17 MB download, only once per iOS version).
+   very first time, and after an iOS update, this takes a few seconds longer while Pocketpane loads Apple's
+   developer tools onto the phone (a 17 MB download, once per iOS version).
 
 <img src="docs/window.png" alt="The Pocketpane window with the iPhone Calculator and the control strip" width="300" align="right">
 
@@ -198,8 +198,9 @@ Since version 1.1, control is built into the app in Swift. Pocketpane talks to t
    - a virtual keyboard for typing
    - the pasteboard service for ⌘V
 
-Nothing is installed on the phone except **Apple's developer disk image**, the same one Xcode loads. iOS removes it
-when the phone restarts, so Pocketpane loads it again when you turn control on. It downloads the image once (about
+Nothing is installed on the phone except **Apple's developer disk image**, the same one Xcode loads. On iOS 27 it
+stays on the phone, through restarts, until the next iOS update; on iOS 17–26 iOS removes it at every restart.
+Whenever it's missing, Pocketpane loads it again when you turn control on. It downloads the image once (about
 17 MB) from the public mirror at github.com/doronz88/DeveloperDiskImage, checks every file against that mirror's
 SHA-384 list, keeps it in `~/Library/Application Support/Pocketpane/DeveloperDiskImage`, and asks Apple's signing
 server to personalize it for your phone, as Xcode does.
