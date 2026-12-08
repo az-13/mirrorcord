@@ -58,6 +58,6 @@ else
   fi
 fi
 codesign --verify --strict --verbose=1 "$OUT/Pocketpane.app"
-codesign -dv "$OUT/Pocketpane.app" 2>&1 | grep -E '^(Authority|Signature)=' | head -1
+codesign -dvv "$OUT/Pocketpane.app" 2>&1 | grep -E '^(Authority|Signature)=' | head -1 || true
 
 echo "Done: $OUT/Pocketpane.app"

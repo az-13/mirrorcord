@@ -67,7 +67,7 @@ final class TouchHelper {
     /// Launches the helper and waits (off the main thread) until it says READY or fails.
     func start(udid: String?) async throws {
         guard let paths = Self.locate() else {
-            throw HelperError(message: "touch control isn't set up yet. Click the hand button to set it up", notInstalled: true)
+            throw HelperError(message: "the Python engine isn't set up yet. Click the hand button to set it up", notInstalled: true)
         }
         try? FileManager.default.createDirectory(at: paths.home, withIntermediateDirectories: true)
         let process = Process()

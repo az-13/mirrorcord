@@ -27,7 +27,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         didSet { UserDefaults.standard.set(soundMuted, forKey: "soundMuted"); capture.soundVolume = soundMuted ? 0 : 1 }
     }
 
-    init() {
+    private var captureStarted = false
+
+    /// `startCapture: false` waits for `startCapture()`: on first launch the welcome screen starts the picture
+    /// once it has explained the Camera prompt.
+    init(startCapture: Bool = true) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 640 + Self.stripHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
@@ -46,6 +50,27 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName("PocketpaneMain")
         applyKeepOnTop()
         wire()
+        if startCapture { self.startCapture() }
+    }
+
+    /// Starts the picture (macOS asks for Camera and Microphone access the first time). Safe to call again.
+    func startCapture() {
+        guard !captureStarted else { return }
+        captureStarted = true
+        capture.start()
+    }
+
+    /// One line about the connection, for the welcome screen.
+    var connectionSummary: (String, NSColor) {
+        guard captureStarted else { return ("Getting ready…", .systemYellow) }
+        switch capture.state {
+        case .askingPermission: return ("Click OK when macOS asks for Camera and Microphone access", .systemYellow)
+        case .permissionDenied: return ("Camera access is off: turn it on in System Settings > Privacy & Security > Camera", .systemRed)
+        case .waitingForDevice: return ("Waiting for your iPhone…", .systemOrange)
+        case .waitingForFrames(let name): return ("Connecting to \(name)…", .systemYellow)
+        case .live(let name): return ("\(name) is connected", .systemGreen)
+        case .failed(let message): return ("Couldn't show the iPhone: \(message)", .systemRed)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -154,10 +179,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             DispatchQueue.main.async { mirrorView.usesDirectDisplay = UserDefaults.standard.directDisplay }
         }
         remote.onStateChange = { [weak self] _ in self?.refreshControlUI() }
-        remote.onHelperMissing = { [weak self] in
-            guard !UserDefaults.standard.bool(forKey: "helperSetupDeclined") else { return }
-            self?.offerHelperSetup(automatic: true)
-        }
+        remote.onHelperMissing = { [weak self] in self?.offerHelperSetup() }
         installer.onFinish = { [weak self] ok, message in self?.helperSetupFinished(ok: ok, message: message) }
         installer.onStep = { [weak self] step in
             guard let self else { return }
@@ -167,7 +189,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         remote.onDeveloperModeOff = { [weak self] in self?.explainDeveloperMode() }
         remote.onToast = { [weak self] text in self?.mirror.toast(text) }
         captureStateChanged(capture.state)
-        capture.start()
     }
 
     private func captureStateChanged(_ state: ScreenCapture.State) {
@@ -216,11 +237,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case .noPhone: (color, tip) = (.systemOrange, "Control: waiting for the iPhone on USB.")
         case .helperNotRunning(let why): (color, tip) = (.systemOrange, "Control isn't running: \(why). Retrying…")
         case .connecting: (color, tip) = (.systemYellow, "Control: connecting…")
-        case .ready(let ios): (color, tip) = (.systemGreen, "Control is on\(ios.map { " (iOS \($0))" } ?? ""). Click to turn off (⌘K).")
+        case .ready(let ios):
+            let engine = RemoteControl.Engine.current.title
+            (color, tip) = (.systemGreen, "Control is on (\(engine) engine\(ios.map { ", iOS \($0)" } ?? "")). Click to turn off (⌘K).")
         case .failed(let m): (color, tip) = (.systemRed, "Control problem: \(m)")
         }
-        if installer.isRunning { (color, tip) = (.systemYellow, "Setting up touch control: \(installer.currentStep ?? "starting…")") }
-        else if remote.helperMissing { tip = "Touch control isn't set up yet. Click to set it up." }
+        if installer.isRunning { (color, tip) = (.systemYellow, "Setting up the Python engine: \(installer.currentStep ?? "starting…")") }
+        else if remote.helperMissing { tip = "The Python engine isn't set up yet. Click to set it up." }
         controlButton.contentTintColor = color
         controlButton.image = NSImage(systemSymbolName: state == .off ? "hand.tap" : "hand.tap.fill", accessibilityDescription: tip)
         controlButton.toolTip = tip
@@ -249,7 +272,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc func toggleControl() {
-        if controlEnabled, remote.helperMissing { offerHelperSetup(automatic: false); return }
+        if controlEnabled, remote.helperMissing { offerHelperSetup(); return }
         controlEnabled.toggle()
         if case .live = capture.state {
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
@@ -258,37 +281,49 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         refreshControlUI()
     }
 
-    // MARK: One-time touch-control setup (fresh downloads)
+    // MARK: Control engine
 
-    private func offerHelperSetup(automatic: Bool) {
-        guard !installer.isRunning, let window, window.attachedSheet == nil, let script = TouchHelper.installerScript else { return }
+    /// Switches between the built-in engine and the Python one, and reconnects right away.
+    func setEngine(_ engine: RemoteControl.Engine) {
+        guard engine != RemoteControl.Engine.current else { return }
+        remote.use(engine)
+        mirror.toast(engine == .native ? "Control engine: Native (built in)" : "Control engine: Python (pymobiledevice3)")
+        refreshControlUI()
+    }
+
+    @objc func useNativeEngine() { setEngine(.native) }
+    @objc func usePythonEngine() { setEngine(.python) }
+
+    // MARK: One-time setup of the Python engine
+
+    private func offerHelperSetup() {
+        guard !installer.isRunning, let window, window.isVisible, window.attachedSheet == nil,
+              let script = TouchHelper.installerScript else { return }
         let alert = NSAlert()
-        alert.messageText = "Set up touch control?"
+        alert.messageText = "Set up the Python engine?"
         alert.informativeText = """
-        The iPhone's screen works already. To tap, swipe and type on it from your Mac, Pocketpane needs a free, \
-        open-source helper (pymobiledevice3). One click sets it up: it downloads about 200 MB, plus Python if your \
-        Mac doesn't have it, and takes a few minutes. Everything stays in Pocketpane's own folder.
+        The Python engine uses pymobiledevice3, a free, open-source tool. One click sets it up: it downloads about \
+        200 MB, plus Python if your Mac doesn't have it, and takes a few minutes. Everything stays in Pocketpane's \
+        own folder.
 
-        On the iPhone, Developer Mode needs to be on (Settings > Privacy & Security > Developer Mode). If it isn't, \
-        Pocketpane will show you how.
+        You don't need this for the Native engine, which is built in and faster.
         """
         alert.addButton(withTitle: "Set Up")
-        alert.addButton(withTitle: automatic ? "Not Now" : "Cancel")
+        alert.addButton(withTitle: "Use Native Instead")
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             if response == .alertFirstButtonReturn {
                 self.runHelperSetup(script: script)
-            } else if automatic {
-                UserDefaults.standard.set(true, forKey: "helperSetupDeclined")
+            } else {
+                self.setEngine(.native)
             }
         }
     }
 
     private func runHelperSetup(script: URL) {
-        UserDefaults.standard.removeObject(forKey: "helperSetupDeclined")
         do {
             try installer.start(script: script)
-            mirror.toast("Setting up touch control… this takes a few minutes.")
+            mirror.toast("Setting up the Python engine… this takes a few minutes.")
         } catch {
             mirror.toast("Couldn't start the setup: \(error.localizedDescription)")
         }
@@ -298,22 +333,24 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func helperSetupFinished(ok: Bool, message: String) {
         refreshControlUI()
         if ok {
-            mirror.toast("Touch control is set up. Connecting…")
+            mirror.toast("The Python engine is set up. Connecting…")
             remote.retryNow()
             return
         }
         guard let window, let script = TouchHelper.installerScript else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Touch control setup didn't finish"
+        alert.messageText = "The Python engine's setup didn't finish"
         alert.informativeText = message
         alert.addButton(withTitle: "Try Again")
-        alert.addButton(withTitle: "Not Now")
+        alert.addButton(withTitle: "Use Native Instead")
         alert.addButton(withTitle: "Show Log File")
         alert.beginSheetModal(for: window) { [weak self] response in
             switch response {
             case .alertFirstButtonReturn:
                 self?.runHelperSetup(script: script)
+            case .alertSecondButtonReturn:
+                self?.setEngine(.native)
             case .alertThirdButtonReturn:
                 let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Pocketpane.log")
                 NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -390,6 +427,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case #selector(toggleControl): item.state = controlEnabled ? .on : .off
         case #selector(toggleSound): item.state = soundMuted ? .on : .off
         case #selector(toggleShowClicks): item.state = mirror.showsClicks ? .on : .off
+        case #selector(useNativeEngine): item.state = RemoteControl.Engine.current == .native ? .on : .off
+        case #selector(usePythonEngine): item.state = RemoteControl.Engine.current == .python ? .on : .off
         case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone):
             return remote.state.isReady
         case #selector(saveScreenshot), #selector(actualSize):

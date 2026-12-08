@@ -31,6 +31,8 @@ demo status bar for screen capture.</sub></p>
 - ⌨️ **Typing** straight into the iPhone, plus ⌘V to send the Mac's clipboard
 - 🔘 **Hardware buttons:** Home, App Switcher, Volume Up/Down and Lock, from the toolbar or with shortcuts
 - 🔊 **iPhone sound on your Mac**, with a mute toggle
+- ⚡ **Two control engines:** the built-in Native engine (fast, nothing to install) or the Python one
+  (pymobiledevice3). Pick one on the welcome screen or in Device > Control Engine
 - 📸 **Extras:** screenshot to Desktop, Keep on Top, follows the phone's rotation, built-in latency meter
 - 💻 **Runs where iPhone Mirroring can't:** macOS 13 Ventura or later, Intel Macs without a T2 chip,
   OpenCore Legacy Patcher Macs
@@ -70,9 +72,10 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | Feature | Status |
 |---|---|
 | Live iPhone screen in a window (USB) | **Works.** The picture appears 4–9 s after launch, at 750×1334 and about 60 frames a second. |
-| Click / drag / trackpad / buttons -> iPhone | **Works**, built into the app (see "How control works"). Ready in under half a second after you turn it on. No Python or other setup. |
+| Click / drag / trackpad / buttons -> iPhone | **Works** with either engine (see "How control works"). In the app, Native (the default) was ready 0.3 s after the picture, Python 6 s. Native needs no setup. |
+| Welcome screen, engine choice | **Works.** Shown on first launch; the engine can be switched any time in Device > Control Engine. |
 | Typing | Works for plain English letters, digits and symbols. For other text (accents, emoji), press ⌘V to send it through the iPhone's clipboard. |
-| Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Tested on the phone up to Apple's signature; the final load is tested only with the older Python helper so far. |
+| Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Tested on the phone up to Apple's signature; the final load is tested only with the Python engine so far. |
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
 | Wireless | Not built. See "Wireless?" below. |
@@ -88,8 +91,9 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
    - Shortcut that sometimes works on macOS 13 and 14: right-click Pocketpane in Applications and choose **Open**.
 3. The picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra setup on the
    phone.
-4. For touch control, click the hand button in Pocketpane. Nothing to install: no Terminal and no Python.
-   Control does need the iPhone's **Developer Mode**, because the input services it uses are part of Apple's
+4. The first time, a short welcome screen walks you through connecting and lets you pick a control engine. Keep
+   **Native** (recommended): nothing to install, no Terminal, no Python. Control does need the iPhone's
+   **Developer Mode**, because the input services it uses are part of Apple's
    developer image, and iOS 16 and later only load that image with Developer Mode on. If it's off, Pocketpane
    unhides the switch and shows you where to turn it on.
 
@@ -97,7 +101,8 @@ Prefer to build it yourself? See "Building".
 
 ## Using it
 
-1. Open Pocketpane. The first time, macOS asks for **Camera** and **Microphone** access. Click OK.
+1. Open Pocketpane. The first time, the welcome screen shows these steps, and macOS asks for **Camera** and
+   **Microphone** access. Click OK.
    macOS treats a USB iPhone's screen like a camera and its sound like a microphone. Nothing is recorded or sent
    anywhere.
 2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
@@ -187,7 +192,7 @@ Touch control could go wireless on its own more easily, but the picture would st
 
 ## How control works
 
-Since version 1.1, control is built into the app in Swift. Pocketpane talks to the iPhone the way Xcode does:
+Since version 1.1, the default Native engine is built into the app in Swift. It talks to the iPhone the way Xcode does:
 
 1. it opens an encrypted connection to the iPhone through macOS's own iPhone service (`usbmuxd`), using the pairing
    you made when you tapped **Trust**;
@@ -205,24 +210,34 @@ Whenever it's missing, Pocketpane loads it again when you turn control on. It do
 SHA-384 list, keeps it in `~/Library/Application Support/Pocketpane/DeveloperDiskImage`, and asks Apple's signing
 server to personalize it for your phone, as Xcode does.
 
-**Native vs. the old Python helper** (measured 8 Dec 2026 on the setup above, same phone, same cable):
+**Two engines.** Device > Control Engine, or the welcome screen, picks which code talks to the iPhone:
 
-| | Native (1.1) | Python helper (1.0) |
+- **Native** (default): the Swift code above, inside the app.
+- **Python**: `helper/pocketpane_helper.py`, a small program built on
+  [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which Pocketpane 1.0 used. Choosing it the first
+  time offers a one-time setup: Pocketpane runs its bundled `scripts/install-helper.sh`, which uses the Mac's Python
+  3.9 or later if there is one, otherwise downloads its own Python 3.13 (about 25 MB, from
+  [python-build-standalone](https://github.com/astral-sh/python-build-standalone), checked against a pinned SHA-256),
+  then installs `pymobiledevice3==11.70.0` from PyPI (about 200 MB) into
+  `~/Library/Application Support/Pocketpane/helper`. Delete that folder to remove it.
+
+Both use the same iPhone services and the same developer disk image, so they feel the same once running. Measured
+8 Dec 2026 on the setup above, same phone, same cable:
+
+| | Native | Python |
 |---|---|---|
 | Control ready after you turn it on | 0.20–0.22 s | 1.5–1.6 s |
 | First key typed (opens the keyboard) | 1.1 s | 1.3–1.4 s |
 | Each further key | about 50 ms | about 50 ms |
 | Memory | about 5 MB | about 74 MB |
-| Setup | none | a one-time install of Python and pymobiledevice3 (about 200 MB) |
+| Setup | none | one-time, about 200 MB |
 
 **Developer Mode.** iOS hides the Developer Mode switch until a developer tool has talked to the phone. If it's off,
 Pocketpane unhides the switch and shows how to turn it on: Settings > Privacy & Security > Developer Mode, then
 restart the phone. It connects by itself afterwards.
 
-**The old Python helper** (`helper/pocketpane_helper.py`, built on
-[pymobiledevice3](https://github.com/doronz88/pymobiledevice3)) is still in the source for comparison. It isn't in
-the app anymore. To try it from a source build: `defaults write app.pocketpane.Pocketpane nativeControl -bool NO`,
-then set it up with `POCKETPANE_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh`.
+From a source build, the Python engine uses `helper/.venv` in the project folder if it exists:
+`POCKETPANE_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh` sets it up.
 
 **Optional, WebDriverAgent instead.** Pocketpane can also drive Appium's WebDriverAgent if you install
 it on the phone yourself: `defaults write app.pocketpane.Pocketpane wdaURL usb`, or an `http://` address for your
@@ -269,10 +284,11 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
   Frames are requested as
   `420v`: the iPhone's "native" format is a muxed audio+video stream (`muxx`), and asking for it gives no frames.
   Every 10 s the log records frame rate, frame age and dropped frames.
+- **Welcome screen:** `Pocketpane/Onboarding.swift`.
 - **Control:** `Pocketpane/Control/`
   - `NativeControl.swift` connects to the phone and sends touches, buttons, keys and the clipboard.
   - `RemoteControl.swift` turns mouse, trackpad and keys into touches, buttons and typing, and tracks the state.
-  - `TouchHelper.swift` runs the old Python helper, only when you switch back to it.
+  - `TouchHelper.swift` runs the Python engine and its one-time setup.
   - `Latency.swift` holds the timing stats. Its probe watches incoming frames for the first change after a click.
   - `USBMux.swift`, `PortForwarder.swift` and `WDAClient.swift` are for the optional WebDriverAgent route.
 - **The phone link:** `Pocketpane/Native/`
@@ -295,6 +311,7 @@ control code follows the protocol work published by [pymobiledevice3](https://gi
 
 ## License
 
-MIT. The app contains no pymobiledevice3 code. The optional Python helper in `helper/` uses pymobiledevice3
-(GPL-3.0-or-later), which its setup script downloads separately. WebDriverAgent, if you install it, is Appium's and
+MIT. The app contains no pymobiledevice3 code. The optional Python engine (`helper/`) uses pymobiledevice3
+(GPL-3.0-or-later), which its setup downloads separately; the same goes for Python, when setup has to fetch it
+(CPython, PSF license, built by python-build-standalone). WebDriverAgent, if you install it, is Appium's and
 BSD-licensed.

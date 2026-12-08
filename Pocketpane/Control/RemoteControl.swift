@@ -5,11 +5,10 @@ import QuartzCore
 /// Turns window input into iPhone input.
 ///
 /// Ways to reach the phone:
-/// - **Native (default):** `NativeControl` talks to the iPhone's own CoreDevice input services (Apple's developer
-///   disk image) from inside the app, and loads that image itself after the iPhone restarts. Nothing to install.
-/// - **Python touch helper (legacy, for development):** `helper/pocketpane_helper.py` (pymobiledevice3) does the same
-///   from a Python process, used only with `defaults write app.pocketpane.Pocketpane nativeControl -bool NO` and a
-///   helper environment set up from a source checkout.
+/// - **Native engine (default):** `NativeControl` talks to the iPhone's own CoreDevice input services (Apple's
+///   developer disk image) from inside the app, and loads that image itself when it's missing. Nothing to install.
+/// - **Python engine (optional):** `helper/pocketpane_helper.py` (pymobiledevice3) does the same from a Python
+///   process. Chosen in Device > Control Engine or on the welcome screen; needs a one-time setup.
 /// - **WebDriverAgent:** used only when a WDA address is configured (`defaults write app.pocketpane.Pocketpane
 ///   wdaURL http://127.0.0.1:8100`) or built-in USB forwarding is chosen with `wdaURL usb`.
 ///
@@ -26,6 +25,26 @@ final class RemoteControl {
         case failed(String)
 
         var isReady: Bool { if case .ready = self { return true }; return false }
+    }
+
+    /// Which code talks to the iPhone. Stored as the `nativeControl` default (true unless the user picked Python).
+    enum Engine: String {
+        case native, python
+
+        static var current: Engine {
+            get { (UserDefaults.standard.object(forKey: "nativeControl") as? Bool ?? true) ? .native : .python }
+            set { UserDefaults.standard.set(newValue == .native, forKey: "nativeControl") }
+        }
+        var title: String { self == .native ? "Native" : "Python" }
+    }
+
+    /// Switches engine and reconnects with it at once.
+    func use(_ engine: Engine) {
+        guard engine != Engine.current else { return }
+        Engine.current = engine
+        Log.info("control engine: \(engine.rawValue)")
+        helperMissing = false
+        retryNow()
     }
 
     enum TouchPhase: String { case down, move, up }
@@ -53,6 +72,8 @@ final class RemoteControl {
     // Native / touch helper backend
     private var helper: ControlBackend?
     private var helperStarting = false
+    /// Bumped by `stop()`, so a start that was still under way when control stopped or switched engine is dropped.
+    private var generation = 0
     private var touchIsDown = false
 
     // WebDriverAgent backend
@@ -143,6 +164,7 @@ final class RemoteControl {
         helper?.onExit = nil
         helper?.stop(); helper = nil
         helperStarting = false
+        generation += 1
         state = .off
     }
 
@@ -172,8 +194,8 @@ final class RemoteControl {
         guard !helperStarting else { return }
         helperStarting = true
         state = .connecting
-        let native = UserDefaults.standard.object(forKey: "nativeControl") as? Bool ?? true
-        var candidates: [ControlBackend] = native ? [NativeControl()] : [TouchHelper()]
+        let startedIn = generation
+        var candidates: [ControlBackend] = Engine.current == .native ? [NativeControl()] : [TouchHelper()]
         while !candidates.isEmpty {
             let helper = candidates.removeFirst()
             helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }
@@ -187,6 +209,7 @@ final class RemoteControl {
             }
             do {
                 try await helper.start(udid: udid)
+                guard generation == startedIn else { helper.stop(); return }   // stopped or switched meanwhile
                 guard enabled else { helper.stop(); helperStarting = false; return }
                 self.helper = helper
                 failures = 0
@@ -200,6 +223,7 @@ final class RemoteControl {
             } catch {
                 helper.onExit = nil
                 helper.stop()
+                guard generation == startedIn else { return }   // stopped or switched meanwhile: not ours to report
                 let final = error.localizedDescription.hasPrefix("DEVMODE")
                     || ((error as? TouchHelper.HelperError)?.notInstalled ?? false)
                 if !candidates.isEmpty, !final, TouchHelper.locate() != nil {

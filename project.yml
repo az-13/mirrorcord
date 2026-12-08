@@ -27,6 +27,12 @@ targets:
       - path: Pocketpane
         excludes:
           - "Pocketpane.entitlements"
+      # The optional Python engine (Device > Control Engine): shipped inside the app so a downloaded copy can set it
+      # up on its own. The default, native engine needs neither.
+      - path: helper/pocketpane_helper.py
+        buildPhase: resources
+      - path: scripts/install-helper.sh
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: Pocketpane

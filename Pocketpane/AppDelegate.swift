@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: MirrorWindowController!
+    private var onboarding: OnboardingWindowController?
 
     static func main() {
         let app = NSApplication.shared
@@ -16,10 +17,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Log.info("Pocketpane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") starting on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        let firstRun = OnboardingWindowController.isNeeded
+        windowController = MirrorWindowController(startCapture: !firstRun)
         NSApp.mainMenu = buildMenu()
-        windowController = MirrorWindowController()
-        windowController.showWindow(nil)
+        if firstRun { showWelcome() } else { windowController.showWindow(nil) }
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// The welcome screen. On first launch it comes alone; the iPhone window appears when it closes.
+    @objc func showWelcome() {
+        if let onboarding { onboarding.window?.makeKeyAndOrderFront(nil); return }
+        let main = windowController!
+        let controller = OnboardingWindowController()
+        controller.phoneStatus = { main.connectionSummary }
+        controller.onConnectPage = { main.startCapture() }
+        controller.onFinish = { [weak self] engine in
+            main.startCapture()
+            main.showWindow(nil)
+            main.setEngine(engine)
+            DispatchQueue.main.async { self?.onboarding = nil }
+        }
+        onboarding = controller
+        controller.window?.center()
+        controller.showWindow(nil)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -73,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Lock", #selector(MirrorWindowController.lockPhone), "l"),
             .separator(),
             item("Control iPhone", #selector(MirrorWindowController.toggleControl), "k"),
+            engineMenu(),
             item("Mute iPhone Sound on Mac", #selector(MirrorWindowController.toggleSound)),
             item("Reconnect", #selector(MirrorWindowController.reconnect), "r"),
             .separator(),
@@ -85,9 +106,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
         ])
         submenu("Help", [
+            item("Welcome to Pocketpane…", #selector(showWelcome), target: self),
+            .separator(),
             item("Show Log File", #selector(showLog), target: self),
         ])
         return main
+    }
+
+    private func engineMenu() -> NSMenuItem {
+        let holder = NSMenuItem(title: "Control Engine", action: nil, keyEquivalent: "")
+        let menu = NSMenu(title: "Control Engine")
+        for (title, action) in [("Native (built in, faster)", #selector(MirrorWindowController.useNativeEngine)),
+                                ("Python (pymobiledevice3)", #selector(MirrorWindowController.usePythonEngine))] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = windowController
+            menu.addItem(item)
+        }
+        holder.submenu = menu
+        return holder
     }
 }
 
