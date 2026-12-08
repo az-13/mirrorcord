@@ -108,8 +108,8 @@ enum USBMux {
 
     private static func send(_ fd: Int32, _ message: [String: Any]) throws {
         var dict = message
-        dict["ClientVersionString"] = "pocketpane-1.0"
-        dict["ProgName"] = "Pocketpane"
+        dict["ClientVersionString"] = "mirrorcord-1.0"
+        dict["ProgName"] = "Mirrorcord"
         dict["kLibUSBMuxVersion"] = 3
         let body = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
         tagLock.lock(); tag &+= 1; let thisTag = tag; tagLock.unlock()

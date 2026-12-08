@@ -35,7 +35,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 640 + Self.stripHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "Pocketpane"
+        window.title = "Mirrorcord"
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(calibratedWhite: 0.09, alpha: 1)
         window.appearance = NSAppearance(named: .darkAqua)
@@ -47,7 +47,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         buildContent()
         sizeWindow(forVideo: mirror.videoSize, keepLongSide: nil)
         window.center()
-        window.setFrameAutosaveName("PocketpaneMain")
+        window.setFrameAutosaveName("MirrorcordMain")
         applyKeepOnTop()
         wire()
         if startCapture { self.startCapture() }
@@ -200,7 +200,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case .permissionDenied:
             mirror.isLive = false
             mirror.showEmptyState(symbol: "video.slash", title: "Camera access is off",
-                                  detail: "Turn on Pocketpane in System Settings > Privacy & Security > Camera, then reopen Pocketpane.",
+                                  detail: "Turn on Mirrorcord in System Settings > Privacy & Security > Camera, then reopen Mirrorcord.",
                                   button: ("Open Camera Settings", {
                                       NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
                                   }))
@@ -208,7 +208,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.isLive = false
             mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your iPhone",
                                   detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.", busy: true)
-            window?.title = "Pocketpane"
+            window?.title = "Mirrorcord"
             remote.setEnabled(false, phoneUDID: nil)
         case .waitingForFrames(let name):
             mirror.isLive = false
@@ -268,7 +268,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func toggleKeepOnTop() {
         keepOnTop.toggle()
-        mirror.toast(keepOnTop ? "Pocketpane stays on top of other windows" : "Pocketpane no longer stays on top")
+        mirror.toast(keepOnTop ? "Mirrorcord stays on top of other windows" : "Mirrorcord no longer stays on top")
     }
 
     @objc func toggleControl() {
@@ -303,7 +303,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         alert.messageText = "Set up the Python engine?"
         alert.informativeText = """
         The Python engine uses pymobiledevice3, a free, open-source tool. One click sets it up: it downloads about \
-        200 MB, plus Python if your Mac doesn't have it, and takes a few minutes. Everything stays in Pocketpane's \
+        200 MB, plus Python if your Mac doesn't have it, and takes a few minutes. Everything stays in Mirrorcord's \
         own folder.
 
         You don't need this for the Native engine, which is built in and faster.
@@ -352,7 +352,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             case .alertSecondButtonReturn:
                 self?.setEngine(.native)
             case .alertThirdButtonReturn:
-                let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Pocketpane.log")
+                let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Mirrorcord.log")
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             default:
                 break
@@ -372,7 +372,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         2. Scroll to the bottom, tap Developer Mode and turn it on.
         3. Tap Restart. After the restart, unlock the iPhone and tap Turn On.
 
-        Pocketpane connects by itself once that's done. The picture keeps working in the meantime.
+        Mirrorcord connects by itself once that's done. The picture keeps working in the meantime.
         """
         alert.addButton(withTitle: "OK")
         alert.beginSheetModal(for: window)

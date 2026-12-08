@@ -72,7 +72,7 @@ final class Lockdown {
 
     func request(_ message: [String: Any]) throws -> [String: Any] {
         var dict = message
-        dict["Label"] = "Pocketpane"
+        dict["Label"] = "Mirrorcord"
         try Self.sendPlist(dict, on: stream)
         return try Self.receivePlist(from: stream)
     }

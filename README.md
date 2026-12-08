@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Pocketpane: your iPhone, live in a window on your Mac" width="100%">
+  <img src="docs/banner.png" alt="Mirrorcord: your iPhone, live in a window on your Mac" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/az-13/pocketpane/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/az-13/pocketpane?label=download&color=1DB8C8"></a>
+  <a href="https://github.com/az-13/mirrorcord/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/az-13/mirrorcord?label=download&color=1DB8C8"></a>
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-1DB8C8">
   <img alt="Intel and Apple silicon" src="https://img.shields.io/badge/Intel%20%2B%20Apple%20silicon-supported-4B55D6">
   <img alt="No T2 chip needed" src="https://img.shields.io/badge/T2%20chip-not%20needed-1DB8C8">
@@ -11,13 +11,16 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-4B55D6"></a>
 </p>
 
-<p align="center"><b>An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.</b><br>
-See and control your iPhone from your Mac over a USB cable: click to tap, drag to swipe, type to type.</p>
+# Mirrorcord: free iPhone mirroring and control for any Mac
 
-<p align="center"><a href="https://github.com/az-13/pocketpane/releases/latest"><b>⬇️ Download Pocketpane for Mac</b></a> (universal, macOS 13 or later)</p>
+<p align="center"><b>An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.</b><br>
+See and control your iPhone from your Mac over a USB cable: click to tap, drag to swipe, type to type.<br>
+Think <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>, but for iPhone. Free, no jailbreak, no account.</p>
+
+<p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ Download Mirrorcord for Mac</b></a> (universal, macOS 13 or later)</p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="Three Pocketpane windows mirroring an iPhone: the Stopwatch, the Calculator, and this project's page on GitHub" width="100%">
+  <img src="docs/hero.png" alt="Three Mirrorcord windows mirroring an iPhone: the Stopwatch, the Calculator, and this project's page on GitHub" width="100%">
 </p>
 
 <p align="center"><sub>Real captures from an iPhone SE (2nd gen) on iOS 27, controlled from an Early 2015 MacBook Pro.
@@ -50,7 +53,7 @@ That leaves out every Intel Mac without a T2. That includes the many older Macs 
 on them, but its own documentation says iPhone Mirroring doesn't work on patched Macs because they have no T2. I hit
 exactly that wall on an Early 2015 MacBook Pro running a patched macOS. So I built my own.
 
-| | Apple's iPhone Mirroring | Pocketpane |
+| | Apple's iPhone Mirroring | Mirrorcord |
 |---|---|---|
 | Mac | Apple silicon, or Intel with a T2 chip | Any Mac that runs macOS 13 or later, Intel or Apple silicon, OCLP-patched Macs included |
 | macOS | Sequoia 15 or later | 13 Ventura or later |
@@ -59,11 +62,13 @@ exactly that wall on an Early 2015 MacBook Pro running a patched macOS. So I bui
 | iPhone setup | Signed in to the same Apple Account | Trust this Mac. Developer Mode on, for control only |
 | Sound on the Mac | Yes | Yes |
 
-To be fair to Apple's version, it's wireless, polished and needs no setup. Pocketpane is wired-only and a small
+To be fair to Apple's version, it's wireless, polished and needs no setup. Mirrorcord is wired-only and a small
 independent project, but it works on Macs that Apple left out.
 
-Pocketpane is not affiliated with or endorsed by Apple. iPhone, Mac and iPhone Mirroring are trademarks of Apple Inc.
-Pocketpane contains none of Apple's code and needs no jailbreak.
+Mirrorcord was called Pocketpane until version 1.1.
+
+Mirrorcord is not affiliated with or endorsed by Apple. iPhone, Mac and iPhone Mirroring are trademarks of Apple Inc.
+Mirrorcord contains none of Apple's code and needs no jailbreak.
 
 Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15.2 / Swift 5.9.
 
@@ -83,35 +88,35 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 
 ## Install
 
-1. Download the **Pocketpane .dmg** file from the [latest release](https://github.com/az-13/pocketpane/releases/latest),
-   open it, and drag **Pocketpane** into **Applications**.
+1. Download the **Mirrorcord .dmg** file from the [latest release](https://github.com/az-13/mirrorcord/releases/latest),
+   open it, and drag **Mirrorcord** into **Applications**.
 2. The app isn't notarized by Apple, so macOS blocks the first open. On any version (13, 14, 15 or later), open
-   Pocketpane once. When macOS says it can't be opened, close that message (not Move to Trash). Then go to
+   Mirrorcord once. When macOS says it can't be opened, close that message (not Move to Trash). Then go to
    System Settings > Privacy & Security, scroll down, click **Open Anyway** and confirm. You only do this once.
-   - Shortcut that sometimes works on macOS 13 and 14: right-click Pocketpane in Applications and choose **Open**.
+   - Shortcut that sometimes works on macOS 13 and 14: right-click Mirrorcord in Applications and choose **Open**.
 3. The picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra setup on the
    phone.
 4. The first time, a short welcome screen walks you through connecting and lets you pick a control engine. Keep
    **Native** (recommended): nothing to install, no Terminal, no Python. Control does need the iPhone's
    **Developer Mode**, because the input services it uses are part of Apple's
-   developer image, and iOS 16 and later only load that image with Developer Mode on. If it's off, Pocketpane
+   developer image, and iOS 16 and later only load that image with Developer Mode on. If it's off, Mirrorcord
    unhides the switch and shows you where to turn it on.
 
 Prefer to build it yourself? See "Building".
 
 ## Using it
 
-1. Open Pocketpane. The first time, the welcome screen shows these steps, and macOS asks for **Camera** and
+1. Open Mirrorcord. The first time, the welcome screen shows these steps, and macOS asks for **Camera** and
    **Microphone** access. Click OK.
    macOS treats a USB iPhone's screen like a camera and its sound like a microphone. Nothing is recorded or sent
    anywhere.
 2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
 3. The screen appears in a few seconds. Viewing works without any setup.
 4. For control, click the hand button at the bottom. When the hand turns green, you can control the phone. The
-   very first time, and after an iOS update, this takes a few seconds longer while Pocketpane loads Apple's
+   very first time, and after an iOS update, this takes a few seconds longer while Mirrorcord loads Apple's
    developer tools onto the phone (a 17 MB download, once per iOS version).
 
-<img src="docs/window.png" alt="The Pocketpane window with the iPhone Calculator and the control strip" width="300" align="right">
+<img src="docs/window.png" alt="The Mirrorcord window with the iPhone Calculator and the control strip" width="300" align="right">
 
 Controls:
 
@@ -122,7 +127,7 @@ Controls:
   setting, like any Mac app.
 - **Typing**: tap a text field on the iPhone first, then type. ⌘V sends the Mac's clipboard. While you type, the
   iPhone shows that its screen is being shared, and its camera and microphone pause (iOS needs a screen stream for
-  the keyboard). Pocketpane ends it 20 s after your last key, or when you quit.
+  the keyboard). Mirrorcord ends it 20 s after your last key, or when you quit.
 - **Window > Show Clicks** draws a circle where you click. It is off unless you turn it on.
 - **Device > Show Latency…** shows measured times.
 
@@ -146,7 +151,7 @@ time and battery are unchanged, and no app can turn this off.
 
 Limits:
 
-- The iPhone must stay **unlocked**. Pocketpane can lock it, but it never enters your passcode.
+- The iPhone must stay **unlocked**. Mirrorcord can lock it, but it never enters your passcode.
 - Secure screens (passcode entry, Apple Pay, some banking or password fields) may ignore remote touches or typing.
   That is iOS protecting you.
 - For control, Developer Mode must stay on (Settings > Privacy & Security > Developer Mode). The picture works without it.
@@ -156,18 +161,18 @@ Limits:
 | Step | Time |
 |---|---|
 | Your click reaches the iPhone | 2–8 ms |
-| Letting go of a click -> the iPhone's changed picture reaches Pocketpane | median about 125 ms (12 clicks; 85–200 ms, rarely up to 450 ms) |
-| Pocketpane receives a frame -> it is on the Mac's screen | median about 12 ms, one screen refresh (measured by watching the screen) |
+| Letting go of a click -> the iPhone's changed picture reaches Mirrorcord | median about 125 ms (12 clicks; 85–200 ms, rarely up to 450 ms) |
+| Mirrorcord receives a frame -> it is on the Mac's screen | median about 12 ms, one screen refresh (measured by watching the screen) |
 | How old each video frame is when it reaches the Mac, by the feed's own timestamps | 10–60 ms, at 30–60 frames/s |
 
 So nearly all of the delay is on the iPhone's side: the app reacting to the tap and starting its animation, then iOS's
 own screen-recording feed (the same one QuickTime Player uses). The Mac adds about one screen refresh. Checked:
 
-- **Drawing:** Pocketpane draws each frame itself as soon as it arrives (`AVSampleBufferDisplayLayer`, "display
+- **Drawing:** Mirrorcord draws each frame itself as soon as it arrives (`AVSampleBufferDisplayLayer`, "display
   immediately"), which measured about 12 ms from arrival to screen. The older preview-layer path is still there and
   uses about the same CPU (13–15% on this Mac):
-  `defaults write app.pocketpane.Pocketpane directDisplay -bool NO` switches to it, live.
-  `defaults delete app.pocketpane.Pocketpane directDisplay` switches back.
+  `defaults write io.github.az-13.Mirrorcord directDisplay -bool NO` switches to it, live.
+  `defaults delete io.github.az-13.Mirrorcord directDisplay` switches back.
 - **Frame rate:** the feed offers no frame-rate setting. It sends up to about 60 frames/s when the screen moves.
 - **Sound:** the picture delay was the same with the iPhone sound on or off. Muting removes the sound path completely.
 - **How it's timed:** the clock starts when you **release** the click, because most iPhone buttons act on release. A
@@ -179,7 +184,7 @@ own screen-recording feed (the same one QuickTime Player uses). The Mac adds abo
 
 Not built. On this Mac it would most likely be **slower**, not faster:
 
-- The video feed Pocketpane uses (QuickTime's) only works over the cable.
+- The video feed Mirrorcord uses (QuickTime's) only works over the cable.
 - iOS 27 has a newer streaming service, the one Xcode 27 uses, and the open-source pymobiledevice3 can receive it
   over Wi-Fi after a one-time wireless pairing. But it sends **HEVC** video, and this Mac's Intel chip has no hardware HEVC
   decoder (checked with VideoToolbox: hardware HEVC decode = false). The Mac would decode every frame in software,
@@ -205,21 +210,21 @@ Since version 1.1, the default Native engine is built into the app in Swift. It 
 
 Nothing is installed on the phone except **Apple's developer disk image**, the same one Xcode loads. On iOS 27 it
 stays on the phone, through restarts, until the next iOS update; on iOS 17–26 iOS removes it at every restart.
-Whenever it's missing, Pocketpane loads it again when you turn control on. It downloads the image once (about
+Whenever it's missing, Mirrorcord loads it again when you turn control on. It downloads the image once (about
 17 MB) from the public mirror at github.com/doronz88/DeveloperDiskImage, checks every file against that mirror's
-SHA-384 list, keeps it in `~/Library/Application Support/Pocketpane/DeveloperDiskImage`, and asks Apple's signing
+SHA-384 list, keeps it in `~/Library/Application Support/Mirrorcord/DeveloperDiskImage`, and asks Apple's signing
 server to personalize it for your phone, as Xcode does.
 
 **Two engines.** Device > Control Engine, or the welcome screen, picks which code talks to the iPhone:
 
 - **Native** (default): the Swift code above, inside the app.
-- **Python**: `helper/pocketpane_helper.py`, a small program built on
-  [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which Pocketpane 1.0 used. Choosing it the first
-  time offers a one-time setup: Pocketpane runs its bundled `scripts/install-helper.sh`, which uses the Mac's Python
+- **Python**: `helper/mirrorcord_helper.py`, a small program built on
+  [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which Mirrorcord 1.0 used. Choosing it the first
+  time offers a one-time setup: Mirrorcord runs its bundled `scripts/install-helper.sh`, which uses the Mac's Python
   3.9 or later if there is one, otherwise downloads its own Python 3.13 (about 25 MB, from
   [python-build-standalone](https://github.com/astral-sh/python-build-standalone), checked against a pinned SHA-256),
   then installs `pymobiledevice3==11.70.0` from PyPI (about 200 MB) into
-  `~/Library/Application Support/Pocketpane/helper`. Delete that folder to remove it.
+  `~/Library/Application Support/Mirrorcord/helper`. Delete that folder to remove it.
 
 Both use the same iPhone services and the same developer disk image, so they feel the same once running. Measured
 8 Dec 2026 on the setup above, same phone, same cable:
@@ -233,15 +238,15 @@ Both use the same iPhone services and the same developer disk image, so they fee
 | Setup | none | one-time, about 200 MB |
 
 **Developer Mode.** iOS hides the Developer Mode switch until a developer tool has talked to the phone. If it's off,
-Pocketpane unhides the switch and shows how to turn it on: Settings > Privacy & Security > Developer Mode, then
+Mirrorcord unhides the switch and shows how to turn it on: Settings > Privacy & Security > Developer Mode, then
 restart the phone. It connects by itself afterwards.
 
 From a source build, the Python engine uses `helper/.venv` in the project folder if it exists:
-`POCKETPANE_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh` sets it up.
+`MIRRORCORD_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh` sets it up.
 
-**Optional, WebDriverAgent instead.** Pocketpane can also drive Appium's WebDriverAgent if you install
-it on the phone yourself: `defaults write app.pocketpane.Pocketpane wdaURL usb`, or an `http://` address for your
-own forwarding. To go back, run `defaults delete app.pocketpane.Pocketpane wdaURL`. WebDriverAgent
+**Optional, WebDriverAgent instead.** Mirrorcord can also drive Appium's WebDriverAgent if you install
+it on the phone yourself: `defaults write io.github.az-13.Mirrorcord wdaURL usb`, or an `http://` address for your
+own forwarding. To go back, run `defaults delete io.github.az-13.Mirrorcord wdaURL`. WebDriverAgent
 can't be installed on iOS 27 with this Mac's Xcode 15.2.
 
 ## Building
@@ -251,8 +256,8 @@ scripts/build.sh
 ```
 
 This regenerates the Xcode project from `project.yml` with XcodeGen, builds Release, and signs with your first
-"Apple Development" certificate, or ad-hoc if you have none. The result is `build/Pocketpane.app`. You can also open
-`Pocketpane.xcodeproj` in Xcode 15.2.
+"Apple Development" certificate, or ad-hoc if you have none. The result is `build/Mirrorcord.app`. You can also open
+`Mirrorcord.xcodeproj` in Xcode 15.2.
 
 **First time with your certificate:** macOS shows a keychain window asking whether `codesign` may use your
 "Apple Development" key. Type your Mac login password and click **Always Allow**. If nobody answers within a minute,
@@ -263,7 +268,7 @@ permission again after a rebuild. `SIGN_IDENTITY="-" scripts/build.sh` always si
 scripts/make-dmg.sh
 ```
 
-This packs `build/Pocketpane.app` into the installer disk image, `build/Pocketpane-<version>.dmg`. It includes the
+This packs `build/Mirrorcord.app` into the installer disk image, `build/Mirrorcord-<version>.dmg`. It includes the
 drag-to-Applications background drawn by `scripts/dmg_background.swift`. Finder arranges the window, so the first
 time macOS asks whether your terminal may control Finder.
 
@@ -277,21 +282,21 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
 
 ## How it works
 
-- **Video:** `Pocketpane/ScreenCapture.swift` turns on CoreMediaIO's "allow screen capture devices" setting. The
+- **Video:** `Mirrorcord/ScreenCapture.swift` turns on CoreMediaIO's "allow screen capture devices" setting. The
   iPhone then appears as an `AVCaptureDevice` (model "iOS Device"). An `AVCaptureSession` hands each frame to
-  `Pocketpane/DirectVideo.swift`, which shows it at once with `AVSampleBufferDisplayLayer` (an
+  `Mirrorcord/DirectVideo.swift`, which shows it at once with `AVSampleBufferDisplayLayer` (an
   `AVCaptureVideoPreviewLayer` stays available as an option). Sound plays through `AVCaptureAudioPreviewOutput`.
   Frames are requested as
   `420v`: the iPhone's "native" format is a muxed audio+video stream (`muxx`), and asking for it gives no frames.
   Every 10 s the log records frame rate, frame age and dropped frames.
-- **Welcome screen:** `Pocketpane/Onboarding.swift`.
-- **Control:** `Pocketpane/Control/`
+- **Welcome screen:** `Mirrorcord/Onboarding.swift`.
+- **Control:** `Mirrorcord/Control/`
   - `NativeControl.swift` connects to the phone and sends touches, buttons, keys and the clipboard.
   - `RemoteControl.swift` turns mouse, trackpad and keys into touches, buttons and typing, and tracks the state.
   - `TouchHelper.swift` runs the Python engine and its one-time setup.
   - `Latency.swift` holds the timing stats. Its probe watches incoming frames for the first change after a click.
   - `USBMux.swift`, `PortForwarder.swift` and `WDAClient.swift` are for the optional WebDriverAgent route.
-- **The phone link:** `Pocketpane/Native/`
+- **The phone link:** `Mirrorcord/Native/`
   - `Lockdown.swift` and `TLSStream.swift`: the paired, encrypted connection through `usbmuxd`.
   - `UserTunnel.swift`: the developer tunnel, with a small TCP stack of its own.
   - `RemoteXPC.swift` and `XPC.swift`: Apple's RemoteXPC messages over HTTP/2.
@@ -300,7 +305,7 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
 - Touch positions are sent as 0–1 on the picture as shown, then turned into the phone's portrait panel coordinates
   using the current rotation.
 
-Logs: `~/Library/Logs/Pocketpane.log` (also in Console.app, subsystem `app.pocketpane`).
+Logs: `~/Library/Logs/Mirrorcord.log` (also in Console.app, subsystem `io.github.az-13.mirrorcord`).
 
 ## Credits
 

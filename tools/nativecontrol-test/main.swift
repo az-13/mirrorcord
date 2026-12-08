@@ -1,6 +1,6 @@
 // Drives the app's control backend with the same JSON messages the window sends, and times each one.
-// Build: swiftc -O -parse-as-library tools/nativecontrol-test/main.swift Pocketpane/Log.swift Pocketpane/Control/*.swift \
-//          Pocketpane/Native/*.swift -o build/nativecontrol-test
+// Build: swiftc -O -parse-as-library tools/nativecontrol-test/main.swift Mirrorcord/Log.swift Mirrorcord/Control/*.swift \
+//          Mirrorcord/Native/*.swift -o build/nativecontrol-test
 // Usage: nativecontrol-test [--python] STEP...
 //   --python               use the Python touch helper instead (finds it like the app; `-helperDir DIR` picks one)
 // Steps, run in order on one connection:

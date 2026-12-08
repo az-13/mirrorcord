@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Pocketpane touch helper.
+"""Mirrorcord touch helper.
 
 Keeps ONE connection open to the iPhone's CoreDevice input services (the ones Xcode uses, shipped in Apple's
-iOS developer disk image) and relays touches, hardware buttons and typing from Pocketpane.
+iOS developer disk image) and relays touches, hardware buttons and typing from Mirrorcord.
 
 Transport: the no-root userspace USB tunnel from pymobiledevice3. Nothing here pairs, unlocks or bypasses
 anything: the phone must already trust this Mac and have Developer Mode on.
 
-Protocol (JSON lines on 127.0.0.1, one client = Pocketpane):
+Protocol (JSON lines on 127.0.0.1, one client = Mirrorcord):
   -> {"id": 7, "op": "down"|"move"|"up", "x": 0.5, "y": 0.5}   x/y: 0..1 on the picture as shown (any rotation)
   -> {"id": 8, "op": "path", "points": [[x, y, seconds], ...]} a whole swipe with its timing
   -> {"id": 9, "op": "button", "name": "home"|"lock"|"volumeUp"|"volumeDown"}
   -> {"op": "doubleHome"} / {"op": "type", "text": "hi"} / {"op": "key", "name": "backspace"}
   -> {"op": "copy", "text": "..."} / {"op": "display"} / {"op": "ping"}
   <- {"id": 7, "ok": true, "ms": 1.3} or {"id": 7, "ok": false, "error": "..."}
-Prints "READY <port>" on stdout once connected; exits when stdin closes (Pocketpane quit).
+Prints "READY <port>" on stdout once connected; exits when stdin closes (Mirrorcord quit).
 """
 import argparse
 import asyncio
@@ -51,7 +51,7 @@ from pymobiledevice3.remote.core_device.pasteboard_service import GENERAL_PASTEB
 from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
 from pymobiledevice3.services.amfi import AmfiService
 
-log = logging.getLogger("pocketpane-helper")
+log = logging.getLogger("mirrorcord-helper")
 
 # (usage page, usage code, hold seconds) -- Consumer page, as Xcode sends them.
 BUTTONS = {
@@ -163,7 +163,7 @@ class Helper:
             return
         stack = contextlib.AsyncExitStack()
         service = await stack.enter_async_context(touch_session(self.rsd))
-        self.keyboard_id = await service.create_keyboard_service(product="Pocketpane keyboard", manufacturer="Pocketpane")
+        self.keyboard_id = await service.create_keyboard_service(product="Mirrorcord keyboard", manufacturer="Mirrorcord")
         self.keyboard, self.keyboard_stack = service, stack
 
     async def press_key(self, usages):
@@ -288,7 +288,7 @@ async def main():
     port = server.sockets[0].getsockname()[1]
     print(f"READY {port}", flush=True)
 
-    # Exit when Pocketpane goes away (it holds our stdin open).
+    # Exit when Mirrorcord goes away (it holds our stdin open).
     await asyncio.get_running_loop().run_in_executor(None, sys.stdin.read)
     log.info("stdin closed, exiting")
     server.close()

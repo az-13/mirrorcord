@@ -1,4 +1,4 @@
-// Checks Pocketpane's control code without an iPhone: gesture maths, the W3C actions it sends,
+// Checks Mirrorcord's control code without an iPhone: gesture maths, the W3C actions it sends,
 // the HTTP conversation with a WebDriverAgent stand-in (tools/mock_wda.py), and that macOS's usbmuxd answers.
 // Run with: tools/selftest.sh
 import AppKit

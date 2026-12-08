@@ -2,7 +2,7 @@ import Foundation
 import QuartzCore
 
 /// What RemoteControl needs from a way of driving the iPhone: the native one below, or the Python touch helper.
-/// Messages are the helper's JSON protocol (see helper/pocketpane_helper.py).
+/// Messages are the helper's JSON protocol (see helper/mirrorcord_helper.py).
 protocol ControlBackend: AnyObject {
     /// Called on the main queue when the backend stops working, with the reason.
     var onExit: ((String) -> Void)? { get set }
@@ -20,7 +20,7 @@ extension ControlBackend {
 
 extension TouchHelper: ControlBackend {}
 
-/// Drives the iPhone from inside Pocketpane, no helper process: see Pocketpane/Native.
+/// Drives the iPhone from inside Mirrorcord, no helper process: see Mirrorcord/Native.
 ///
 /// Everything is native: touches, swipes, buttons, typing, rotation, the clipboard, and loading Apple's developer disk
 /// image after the iPhone restarts.
@@ -31,7 +31,7 @@ final class NativeControl: ControlBackend {
     var onStatus: ((String) -> Void)?
     private(set) var isRunning = false
 
-    private let queue = DispatchQueue(label: "app.pocketpane.native", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "io.github.az-13.mirrorcord.native", qos: .userInteractive)
     private let lock = NSLock()
     private var device: NativeDevice?
     private var hid: IndigoHID?
@@ -47,7 +47,7 @@ final class NativeControl: ControlBackend {
     private var keyboardGeneration = 0
     /// The keyboard's connections, opened ahead of time on `warmQueue` so they never hold up touches.
     private var spareKeyboard: VirtualKeyboard.Connections?
-    private let warmQueue = DispatchQueue(label: "app.pocketpane.native.keyboard-prep", qos: .userInitiated)
+    private let warmQueue = DispatchQueue(label: "io.github.az-13.mirrorcord.native.keyboard-prep", qos: .userInitiated)
     private var quitObserver: NSObjectProtocol?
 
     func start(udid: String?) async throws {

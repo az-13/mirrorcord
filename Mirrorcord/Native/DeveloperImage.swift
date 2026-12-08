@@ -241,7 +241,7 @@ enum DeveloperImage {
 
     static var cacheRoot: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Pocketpane/DeveloperDiskImage", isDirectory: true)
+            .appendingPathComponent("Mirrorcord/DeveloperDiskImage", isDirectory: true)
     }
 
     /// The image's files, downloaded when missing or when the mirror has a newer build, each checked against its

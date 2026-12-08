@@ -1,18 +1,18 @@
 #!/bin/bash
-# Pocketpane: one-time setup for touch control. Pocketpane runs this when you click "Set Up".
+# Mirrorcord: one-time setup for touch control. Mirrorcord runs this when you click "Set Up".
 #
-# Puts everything in ~/Library/Application Support/Pocketpane (nothing else on the Mac changes; delete that
+# Puts everything in ~/Library/Application Support/Mirrorcord (nothing else on the Mac changes; delete that
 # folder to undo):
 #   helper/.venv   a private Python environment with pymobiledevice3 (open source, from PyPI)
 #   python/        only if this Mac has no usable Python: a self-contained Python 3.13 from
 #                  python-build-standalone (github.com/astral-sh/python-build-standalone), checked by SHA-256
 #
 # Lines starting with "STEP " are shown in the app; "FAIL " is the message shown if setup stops.
-# For testing: POCKETPANE_HELPER_DIR=<dir>/helper puts everything under <dir>; POCKETPANE_PYTHON=download
+# For testing: MIRRORCORD_HELPER_DIR=<dir>/helper puts everything under <dir>; MIRRORCORD_PYTHON=download
 # skips any Python already on the Mac.
 set -uo pipefail
 PMD_VERSION="11.70.0"
-DEST="${POCKETPANE_HELPER_DIR:-$HOME/Library/Application Support/Pocketpane/helper}"
+DEST="${MIRRORCORD_HELPER_DIR:-$HOME/Library/Application Support/Mirrorcord/helper}"
 BASE="$(dirname "$DEST")"
 OWN_PYTHON="$BASE/python"
 
@@ -28,7 +28,7 @@ fail() { echo "FAIL $*"; exit 1; }
 python_ok() { "$1" -c 'import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; }
 
 find_python() {
-  [ "${POCKETPANE_PYTHON:-}" = "download" ] && return 1
+  [ "${MIRRORCORD_PYTHON:-}" = "download" ] && return 1
   local c
   for c in "$OWN_PYTHON/bin/python3" \
            /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
@@ -78,7 +78,7 @@ step "Getting ready…"
 if find_python; then
   if ! install_with; then
     [ "$PY" = "$OWN_PYTHON/bin/python3" ] && fail "Setup couldn't download everything it needs. Check the internet connection and try again."
-    echo "That Python didn't work for this; using Pocketpane's own copy instead."
+    echo "That Python didn't work for this; using Mirrorcord's own copy instead."
     download_python
     install_with || fail "Setup couldn't download everything it needs. Check the internet connection and try again."
   fi

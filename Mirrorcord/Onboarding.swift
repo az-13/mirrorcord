@@ -1,7 +1,7 @@
 import AppKit
 
 /// The welcome window: connecting the iPhone, then choosing the control engine. Shown on first launch, and again from
-/// Help > Welcome to Pocketpane…
+/// Help > Welcome to Mirrorcord…
 @MainActor
 final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     static let currentVersion = 1
@@ -32,7 +32,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 440),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Welcome to Pocketpane"
+        window.title = "Welcome to Mirrorcord"
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -52,7 +52,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private func build() {
         guard let content = window?.contentView else { return }
 
-        // A real Pocketpane window, so you can see what you're setting up.
+        // A real Mirrorcord window, so you can see what you're setting up.
         let picture = NSImageView()
         picture.image = Bundle.main.image(forResource: "WelcomeWindow")
         picture.imageScaling = .scaleProportionallyDown
@@ -116,7 +116,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         steps.spacing = 10
 
         return column([
-            title("Welcome to Pocketpane"),
+            title("Welcome to Mirrorcord"),
             body("See and control your iPhone from this Mac. Click to tap, drag or swipe with two fingers to scroll, "
                  + "and type to type."),
             steps,
@@ -132,15 +132,15 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
         return column([
             title("Choose how to control the iPhone"),
-            body("Pocketpane can send your clicks and typing to the iPhone in two ways. You can change this later in "
+            body("Mirrorcord can send your clicks and typing to the iPhone in two ways. You can change this later in "
                  + "Device > Control Engine."),
             nativeRadio,
-            detail("Built into Pocketpane. Ready in under half a second, with nothing to install."),
+            detail("Built into Mirrorcord. Ready in under half a second, with nothing to install."),
             pythonRadio,
             detail("Uses the open-source pymobiledevice3. Takes a few seconds to start, and downloads about 200 MB "
                    + "the first time."),
             body("Either way, Developer Mode needs to be on in the iPhone's Settings, under Privacy & Security. If it "
-                 + "isn't, Pocketpane shows you how.", secondary: true),
+                 + "isn't, Mirrorcord shows you how.", secondary: true),
         ], gaps: [8, 18, 3, 12, 3, 20])
     }
 

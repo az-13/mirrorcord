@@ -46,7 +46,7 @@ final class RemoteXPCConnection {
                      XPCWrapper(flags: [.alwaysSet, .initHandshake], messageID: 0, payload: nil).encoded())
 
         let thread = Thread { [weak self] in self?.readLoop() }
-        thread.name = "Pocketpane RemoteXPC"
+        thread.name = "Mirrorcord RemoteXPC"
         thread.qualityOfService = .userInteractive
         thread.start()
 

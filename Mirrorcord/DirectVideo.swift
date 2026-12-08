@@ -3,7 +3,7 @@ import QuartzCore
 
 extension UserDefaults {
     /// Draw the iPhone picture with `DirectVideo` (default) instead of the capture preview layer.
-    /// `defaults write app.pocketpane.Pocketpane directDisplay -bool NO` switches to the preview layer, live.
+    /// `defaults write io.github.az-13.Mirrorcord directDisplay -bool NO` switches to the preview layer, live.
     @objc dynamic var directDisplay: Bool { bool(forKey: "directDisplay") }
 }
 

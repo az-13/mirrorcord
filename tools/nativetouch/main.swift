@@ -1,5 +1,5 @@
-// Test tool for Pocketpane's native touch path (no Python). Build:
-//   swiftc -O tools/nativetouch/main.swift Pocketpane/Native/*.swift Pocketpane/Control/USBMux.swift -o build/nativetouch
+// Test tool for Mirrorcord's native touch path (no Python). Build:
+//   swiftc -O tools/nativetouch/main.swift Mirrorcord/Native/*.swift Mirrorcord/Control/USBMux.swift -o build/nativetouch
 // Usage:
 //   nativetouch selftest     offline checks of the encoders (no iPhone needed)
 //   nativetouch probe        connect over USB and list what the iPhone offers; sends no input
@@ -13,7 +13,7 @@
 import CryptoKit
 import Foundation
 
-/// The app's logger writes to ~/Library/Logs/Pocketpane.log; this tool prints instead.
+/// The app's logger writes to ~/Library/Logs/Mirrorcord.log; this tool prints instead.
 enum Log {
     static func info(_ message: String) { print("log: \(message)") }
     static func error(_ message: String) { print("log: ERROR \(message)") }

@@ -37,8 +37,8 @@ final class ScreenCapture: NSObject {
         didSet { let v = soundVolume; sessionQueue.async { self.applySound(volume: v) } }
     }
 
-    private let sessionQueue = DispatchQueue(label: "app.pocketpane.session")
-    private let frameQueue = DispatchQueue(label: "app.pocketpane.frames", qos: .userInteractive)
+    private let sessionQueue = DispatchQueue(label: "io.github.az-13.mirrorcord.session")
+    private let frameQueue = DispatchQueue(label: "io.github.az-13.mirrorcord.frames", qos: .userInteractive)
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioPreviewOutput()
     private var currentDevice: AVCaptureDevice?
@@ -181,8 +181,8 @@ final class ScreenCapture: NSObject {
             for output in session.outputs { session.removeOutput(output) }
             do {
                 let input = try AVCaptureDeviceInput(device: device)
-                guard session.canAddInput(input) else { throw NSError(domain: "Pocketpane", code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "macOS would not let Pocketpane open the iPhone screen."]) }
+                guard session.canAddInput(input) else { throw NSError(domain: "Mirrorcord", code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "macOS would not let Mirrorcord open the iPhone screen."]) }
                 session.addInput(input)
                 self.videoOutput.alwaysDiscardsLateVideoFrames = true
                 self.videoOutput.setSampleBufferDelegate(self, queue: self.frameQueue)
@@ -293,7 +293,7 @@ final class ScreenCapture: NSObject {
         }
     }
 
-    /// Frames per second, how old frames are when they reach Pocketpane (from their capture timestamp), and drops.
+    /// Frames per second, how old frames are when they reach Mirrorcord (from their capture timestamp), and drops.
     private func noteFrame(_ sampleBuffer: CMSampleBuffer, now: CFTimeInterval) {
         if windowStart == 0 { windowStart = now }
         windowFrames += 1

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirrorcord: free iPhone mirroring for any Mac (Intel, no T2, OCLP)</title>
+<meta name="description" content="Mirrorcord is a free, open-source alternative to Apple's iPhone Mirroring. See and control your iPhone from any Mac running macOS 13 or later over a USB cable, including Intel Macs without a T2 chip and OpenCore Legacy Patcher Macs.">
+<link rel="canonical" href="https://az-13.github.io/mirrorcord/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mirrorcord: free iPhone mirroring for any Mac">
+<meta property="og:description" content="See and control your iPhone from your Mac over USB. Works on Intel Macs without a T2 chip and OpenCore Legacy Patcher Macs. Free and open source.">
+<meta property="og:url" content="https://az-13.github.io/mirrorcord/">
+<meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mirrorcord: free iPhone mirroring for any Mac">
+<meta name="twitter:description" content="See and control your iPhone from your Mac over USB. No T2 chip needed. Free and open source.">
+<meta name="twitter:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<link rel="icon" href="icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mirrorcord",
+  "alternateName": "Pocketpane",
+  "description": "Free, open-source alternative to Apple's iPhone Mirroring for Macs without a T2 chip. Mirror and control a USB-connected iPhone.",
+  "operatingSystem": "macOS 13 or later",
+  "applicationCategory": "UtilitiesApplication",
+  "softwareVersion": "1.1",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://az-13.github.io/mirrorcord/",
+  "downloadUrl": "https://github.com/az-13/mirrorcord/releases/latest",
+  "codeRepository": "https://github.com/az-13/mirrorcord",
+  "image": "https://az-13.github.io/mirrorcord/banner.png",
+  "screenshot": "https://az-13.github.io/mirrorcord/hero.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "az-13", "url": "https://github.com/az-13" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Can I use iPhone Mirroring on a Mac without a T2 chip?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Apple's iPhone Mirroring needs Apple silicon or a T2 chip, so it doesn't run on older Intel Macs. Mirrorcord is a free alternative that does: it shows and controls your iPhone over a USB cable on any Mac with macOS 13 or later." } },
+    { "@type": "Question", "name": "Does it work on OpenCore Legacy Patcher (OCLP) Macs?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It was built on an Early 2015 MacBook Pro running macOS 13 Ventura through OpenCore Legacy Patcher." } },
+    { "@type": "Question", "name": "Is there something like scrcpy for iPhone?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Mirrorcord is the closest thing for iPhone on a Mac: a free, open-source app that shows the iPhone's screen live and lets you tap, swipe and type on it with your mouse, trackpad and keyboard." } },
+    { "@type": "Question", "name": "Do I need to jailbreak my iPhone?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. The picture uses the same USB feed QuickTime Player uses. Control uses the iPhone's developer input services, the ones Xcode uses, so Developer Mode has to be on." } },
+    { "@type": "Question", "name": "Is it free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Mirrorcord is free and open source under the MIT license. There's no account and nothing is sent anywhere." } }
+  ]
+}
+</script>
+<style>
+  :root { color-scheme: light dark; --text: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #fff; --link: #0066cc; }
+  @media (prefers-color-scheme: dark) { :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; --bg: #111; --link: #4ea1ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 22px 64px; }
+  header { display: flex; align-items: center; gap: 16px; }
+  header img { width: 64px; height: 64px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+  .lead { font-size: 21px; margin: 22px 0 8px; }
+  .muted { color: var(--muted); }
+  a { color: var(--link); }
+  .download { display: inline-block; margin: 18px 0 6px; padding: 11px 22px; border-radius: 8px; background: #0071e3; color: #fff; text-decoration: none; font-weight: 600; }
+  .download:hover { background: #0077ed; }
+  figure { margin: 36px 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  h2 { font-size: 24px; margin: 44px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 22px 0 4px; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  footer { margin-top: 48px; font-size: 14px; color: var(--muted); }
+  code { font: 14px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="Mirrorcord icon" width="64" height="64">
+    <h1>Mirrorcord</h1>
+  </header>
+
+  <p class="lead">Free iPhone mirroring for any Mac. See your iPhone in a window and control it with your mouse,
+  trackpad and keyboard, over a USB cable.</p>
+  <p class="muted">For Macs that can't run Apple's iPhone Mirroring: Intel Macs without a T2 chip, OpenCore Legacy
+  Patcher Macs, and anything on macOS 13 Ventura or later. Free and open source, no jailbreak, no account.</p>
+
+  <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download for Mac</a>
+  <p class="muted" style="margin:0">Version 1.1 · macOS 13 or later · Intel and Apple silicon ·
+  <a href="https://github.com/az-13/mirrorcord">Source code on GitHub</a></p>
+
+  <figure>
+    <img src="hero.png" alt="Three Mirrorcord windows on a Mac showing a live iPhone: the Stopwatch, the Calculator and a web page" width="1760" height="1120">
+    <figcaption>Real captures from an iPhone SE on iOS 27, controlled from an Early 2015 MacBook Pro.</figcaption>
+  </figure>
+
+  <h2>What it does</h2>
+  <ul>
+    <li><b>Live screen</b> at up to 60 frames a second, on your Mac's screen about 12 ms after it arrives.</li>
+    <li><b>Control:</b> click to tap, drag or swipe two fingers on the trackpad to scroll, right-click for a long
+      press, and type straight into the iPhone. ⌘V sends your Mac's clipboard.</li>
+    <li><b>Buttons:</b> Home, App Switcher, volume and lock, from the window or with shortcuts.</li>
+    <li><b>Sound:</b> the iPhone's audio plays through your Mac.</li>
+    <li><b>Extras:</b> screenshots to the Desktop, keep on top, follows rotation.</li>
+  </ul>
+
+  <h2>Mirrorcord vs. Apple's iPhone Mirroring</h2>
+  <table>
+    <tr><th></th><th>iPhone Mirroring</th><th>Mirrorcord</th></tr>
+    <tr><td>Mac</td><td>Apple silicon, or Intel with a T2 chip</td><td>Any Mac with macOS 13 or later, including OCLP Macs</td></tr>
+    <tr><td>macOS</td><td>Sequoia 15 or later</td><td>13 Ventura or later</td></tr>
+    <tr><td>Connection</td><td>Wireless</td><td>USB cable</td></tr>
+    <tr><td>Price</td><td>Built in</td><td>Free, open source (MIT)</td></tr>
+  </table>
+
+  <h2>Get started</h2>
+  <ol>
+    <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Download the .dmg</a>, open it and drag
+      Mirrorcord into Applications.</li>
+    <li>The app isn't notarized, so the first time macOS blocks it: open System Settings &gt; Privacy &amp;
+      Security, click <b>Open Anyway</b> and confirm.</li>
+    <li>Plug in your iPhone, unlock it and tap <b>Trust</b>. Click OK when macOS asks for Camera and Microphone
+      access (that's how macOS sees a connected iPhone's screen and sound).</li>
+    <li>For control, turn on Developer Mode on the iPhone (Settings &gt; Privacy &amp; Security). Mirrorcord shows
+      you how if it's off.</li>
+  </ol>
+
+  <h2>Questions</h2>
+  <h3>Can I use iPhone Mirroring on a Mac without a T2 chip?</h3>
+  <p>Apple's iPhone Mirroring needs Apple silicon or a T2 chip, so older Intel Macs can't run it, even with a newer
+  macOS through OpenCore Legacy Patcher. Mirrorcord works on them over a USB cable.</p>
+  <h3>Is there something like scrcpy for iPhone?</h3>
+  <p>Mirrorcord is the closest thing for an iPhone and a Mac: a free, open-source app that shows the iPhone's screen
+  live and lets you control it from the computer.</p>
+  <h3>Do I need to jailbreak my iPhone?</h3>
+  <p>No. The picture is the same USB feed QuickTime Player uses. Control uses the iPhone's developer input
+  services, the ones Xcode uses, so Developer Mode needs to be on.</p>
+  <h3>Does it work wirelessly?</h3>
+  <p>Not yet. It's USB only, which keeps it fast.</p>
+  <h3>How fast is control?</h3>
+  <p>A click reaches the iPhone in a few milliseconds. Control is ready about 0.3 s after the picture appears, and
+  typing starts in about 0.3 s.</p>
+
+  <footer>
+    Mirrorcord (formerly Pocketpane) is made by <a href="https://github.com/az-13">az-13</a> and is not affiliated
+    with Apple. iPhone, Mac and iPhone Mirroring are trademarks of Apple Inc.
+    <a href="https://github.com/az-13/mirrorcord">GitHub</a> ·
+    <a href="https://github.com/az-13/mirrorcord/issues">Report a problem</a>
+  </footer>
+</main>
+</body>
+</html>

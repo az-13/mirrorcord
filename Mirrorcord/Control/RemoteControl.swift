@@ -7,9 +7,9 @@ import QuartzCore
 /// Ways to reach the phone:
 /// - **Native engine (default):** `NativeControl` talks to the iPhone's own CoreDevice input services (Apple's
 ///   developer disk image) from inside the app, and loads that image itself when it's missing. Nothing to install.
-/// - **Python engine (optional):** `helper/pocketpane_helper.py` (pymobiledevice3) does the same from a Python
+/// - **Python engine (optional):** `helper/mirrorcord_helper.py` (pymobiledevice3) does the same from a Python
 ///   process. Chosen in Device > Control Engine or on the welcome screen; needs a one-time setup.
-/// - **WebDriverAgent:** used only when a WDA address is configured (`defaults write app.pocketpane.Pocketpane
+/// - **WebDriverAgent:** used only when a WDA address is configured (`defaults write io.github.az-13.Mirrorcord
 ///   wdaURL http://127.0.0.1:8100`) or built-in USB forwarding is chosen with `wdaURL usb`.
 ///
 /// Lives on the main thread; callbacks come back on the main thread.

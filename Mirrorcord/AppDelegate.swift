@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Log.info("Pocketpane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") starting on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        Log.info("Mirrorcord \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") starting on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         let firstRun = OnboardingWindowController.isNeeded
         windowController = MirrorWindowController(startCapture: !firstRun)
         NSApp.mainMenu = buildMenu()
@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     @objc func showLog() {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Pocketpane.log")
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Mirrorcord.log")
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
@@ -68,14 +68,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
         let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
 
-        submenu("Pocketpane", [
-            item("About Pocketpane", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        submenu("Mirrorcord", [
+            item("About Mirrorcord", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("Hide Pocketpane", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Mirrorcord", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),
-            item("Quit Pocketpane", #selector(NSApplication.terminate(_:)), "q"),
+            item("Quit Mirrorcord", #selector(NSApplication.terminate(_:)), "q"),
         ])
         submenu("File", [
             item("Save Screenshot to Desktop", #selector(MirrorWindowController.saveScreenshot), "s"),
@@ -106,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
         ])
         submenu("Help", [
-            item("Welcome to Pocketpane…", #selector(showWelcome), target: self),
+            item("Welcome to Mirrorcord…", #selector(showWelcome), target: self),
             .separator(),
             item("Show Log File", #selector(showLog), target: self),
         ])

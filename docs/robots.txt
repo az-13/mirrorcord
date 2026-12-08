@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://az-13.github.io/mirrorcord/sitemap.xml

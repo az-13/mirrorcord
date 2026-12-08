@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import QuartzCore
 
-/// Starts `helper/pocketpane_helper.py` (built on the open-source pymobiledevice3) and talks to it over a
+/// Starts `helper/mirrorcord_helper.py` (built on the open-source pymobiledevice3) and talks to it over a
 /// loopback socket. The helper relays touches, buttons and typing to the iPhone's own CoreDevice input
 /// services, the same ones Xcode uses, so no app has to be installed on the phone.
 final class TouchHelper {
@@ -15,13 +15,13 @@ final class TouchHelper {
     /// Where the one-time setup (`install-helper.sh`) puts the helper's Python environment for an installed app.
     static var installDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Pocketpane/helper", isDirectory: true)
+            .appendingPathComponent("Mirrorcord/helper", isDirectory: true)
     }
 
     /// The setup script shipped inside the app.
     static var installerScript: URL? { Bundle.main.url(forResource: "install-helper", withExtension: "sh") }
 
-    /// Finds a helper environment: the remembered folder, a source checkout (`<project>/build/Pocketpane.app` ->
+    /// Finds a helper environment: the remembered folder, a source checkout (`<project>/build/Mirrorcord.app` ->
     /// `<project>/helper`), or the installed one in Application Support. The script comes from that folder if it has
     /// one, otherwise from inside the app.
     static func locate() -> Paths? {
@@ -31,11 +31,14 @@ final class TouchHelper {
         candidates.append(Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("helper", isDirectory: true))
         candidates.append(installDir)
-        let bundled = Bundle.main.url(forResource: "pocketpane_helper", withExtension: "py")
+        // Set up before the app was renamed (Pocketpane 1.0).
+        candidates.append(installDir.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Pocketpane/helper", isDirectory: true))
+        let bundled = Bundle.main.url(forResource: "mirrorcord_helper", withExtension: "py")
         for dir in candidates {
             let python = dir.appendingPathComponent(".venv/bin/python")
             guard fm.isExecutableFile(atPath: python.path) else { continue }
-            let local = dir.appendingPathComponent("pocketpane_helper.py")
+            let local = dir.appendingPathComponent("mirrorcord_helper.py")
             guard let script = fm.fileExists(atPath: local.path) ? local : bundled else { continue }
             UserDefaults.standard.set(dir.path, forKey: "helperDir")
             return Paths(python: python, script: script, home: dir.appendingPathComponent("home", isDirectory: true))
@@ -57,7 +60,7 @@ final class TouchHelper {
     private var process: Process?
     private var stdinPipe: Pipe?
     private var socketFD: Int32 = -1
-    private let writeQueue = DispatchQueue(label: "app.pocketpane.helper.write", qos: .userInteractive)
+    private let writeQueue = DispatchQueue(label: "io.github.az-13.mirrorcord.helper.write", qos: .userInteractive)
     private let lock = NSLock()
     private var nextID = 1
     private var pending: [Int: (kind: String, start: CFTimeInterval)] = [:]
@@ -179,7 +182,7 @@ final class TouchHelper {
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         socketFD = fd
         let thread = Thread { [weak self] in self?.readReplies(fd) }
-        thread.name = "Pocketpane helper replies"
+        thread.name = "Mirrorcord helper replies"
         thread.start()
     }
 

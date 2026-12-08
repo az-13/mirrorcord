@@ -58,7 +58,7 @@ final class UserTunnel {
         mtu = client["mtu"] as? Int ?? 1280
 
         let thread = Thread { [weak self] in self?.readLoop() }
-        thread.name = "Pocketpane tunnel"
+        thread.name = "Mirrorcord tunnel"
         thread.qualityOfService = .userInteractive
         thread.start()
 

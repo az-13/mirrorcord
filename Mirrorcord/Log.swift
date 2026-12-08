@@ -1,15 +1,15 @@
 import Foundation
 import os
 
-/// Tiny logger: unified log (Console.app, subsystem "app.pocketpane") plus ~/Library/Logs/Pocketpane.log,
+/// Tiny logger: unified log (Console.app, subsystem "io.github.az-13.mirrorcord") plus ~/Library/Logs/Mirrorcord.log,
 /// so a non-technical user can attach one file when something goes wrong.
 enum Log {
-    private static let logger = Logger(subsystem: "app.pocketpane", category: "app")
-    private static let queue = DispatchQueue(label: "app.pocketpane.log")
+    private static let logger = Logger(subsystem: "io.github.az-13.mirrorcord", category: "app")
+    private static let queue = DispatchQueue(label: "io.github.az-13.mirrorcord.log")
     private static let fileURL: URL = {
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("Pocketpane.log")
+        return dir.appendingPathComponent("Mirrorcord.log")
     }()
     private static let stamp: DateFormatter = {
         let f = DateFormatter()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""A stand-in for WebDriverAgent, for testing Pocketpane's control code without an iPhone.
+"""A stand-in for WebDriverAgent, for testing Mirrorcord's control code without an iPhone.
 
-Answers the handful of WDA routes Pocketpane uses, records every request as one JSON line in the log file,
+Answers the handful of WDA routes Mirrorcord uses, records every request as one JSON line in the log file,
 and pretends to be an iPhone SE (375x667 points). Usage:  python3 tools/mock_wda.py PORT LOGFILE
 """
 import json

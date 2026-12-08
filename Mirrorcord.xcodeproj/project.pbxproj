@@ -1,0 +1,358 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A741A8E56EE8FAC2B9D1854F /* RemoteXPC.swift */; };
+		03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */; };
+		11B6B2144B914039285EC4B4 /* WelcomeWindow.png in Resources */ = {isa = PBXBuildFile; fileRef = 2211E34570353B46684BC0B6 /* WelcomeWindow.png */; };
+		166E8C0371A37BB519D86E7A /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA0D8980F86DBB334648DAB /* Log.swift */; };
+		306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */; };
+		457275ACC0CBC805AAFADA22 /* Lockdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7586D70D0661E96740FA1EF /* Lockdown.swift */; };
+		47B1360EDF504A2B6AB67394 /* TouchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */; };
+		5613166E32D2BF1AA18025AF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */; };
+		591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E07BFECD3B9D9E9E129CAAC /* NativeTouch.swift */; };
+		659CFDD6398D4D9B4183A504 /* USBMux.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8B81409029A6E85705AD59 /* USBMux.swift */; };
+		6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */; };
+		7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F691001DF2EE5C00FABEEA /* DirectVideo.swift */; };
+		81EC617D5D1FC9B281F1EA6D /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */; };
+		898EFB2A828D43D27FDF9B75 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80166F59940B0EC726A8E32 /* MirrorView.swift */; };
+		953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */; };
+		9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */; };
+		9E14D3BA080B8C1F8A2FF431 /* install-helper.sh in Resources */ = {isa = PBXBuildFile; fileRef = AF5A1D72E8D00D8DE43EC989 /* install-helper.sh */; };
+		A1CF2B322927890FB68B3080 /* mirrorcord_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = F07FED160B50BEABA43F9DFE /* mirrorcord_helper.py */; };
+		AD7994D630210336D0A060BC /* XPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0827B37B31435D85AFE3169 /* XPC.swift */; };
+		B49F87A96668FAE4AD51852B /* NativeControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */; };
+		C8B88E450912253DF78C7FA8 /* UserTunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC47164494685C6619C772A /* UserTunnel.swift */; };
+		E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2624E248581658D4598338E /* TLSStream.swift */; };
+		EA04D2D1F6B1BBC1429CCEC4 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */; };
+		F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D1C0747650803D6236CD7D /* Onboarding.swift */; };
+		F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6995D537D45E9058A26FF0D0 /* AppDelegate.swift */; };
+		F85EE2338E2B36CC5854896C /* Latency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0333A5ADD7D925CABDB51349 /* Latency.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0333A5ADD7D925CABDB51349 /* Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Latency.swift; sourceTree = "<group>"; };
+		04D1C0747650803D6236CD7D /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
+		18F691001DF2EE5C00FABEEA /* DirectVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectVideo.swift; sourceTree = "<group>"; };
+		1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1F8B81409029A6E85705AD59 /* USBMux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBMux.swift; sourceTree = "<group>"; };
+		2211E34570353B46684BC0B6 /* WelcomeWindow.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = WelcomeWindow.png; sourceTree = "<group>"; };
+		29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
+		2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControl.swift; sourceTree = "<group>"; };
+		4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperImage.swift; sourceTree = "<group>"; };
+		4EC47164494685C6619C772A /* UserTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserTunnel.swift; sourceTree = "<group>"; };
+		5E07BFECD3B9D9E9E129CAAC /* NativeTouch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouch.swift; sourceTree = "<group>"; };
+		6995D537D45E9058A26FF0D0 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		6AA0D8980F86DBB334648DAB /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		9CE52099EA03F2D1587A0670 /* Mirrorcord.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mirrorcord.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDAClient.swift; sourceTree = "<group>"; };
+		A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
+		A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortForwarder.swift; sourceTree = "<group>"; };
+		A741A8E56EE8FAC2B9D1854F /* RemoteXPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteXPC.swift; sourceTree = "<group>"; };
+		A7586D70D0661E96740FA1EF /* Lockdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lockdown.swift; sourceTree = "<group>"; };
+		AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHelper.swift; sourceTree = "<group>"; };
+		AF5A1D72E8D00D8DE43EC989 /* install-helper.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "install-helper.sh"; sourceTree = "<group>"; };
+		C80166F59940B0EC726A8E32 /* MirrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorView.swift; sourceTree = "<group>"; };
+		D0827B37B31435D85AFE3169 /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
+		D2624E248581658D4598338E /* TLSStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSStream.swift; sourceTree = "<group>"; };
+		E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindowController.swift; sourceTree = "<group>"; };
+		F07FED160B50BEABA43F9DFE /* mirrorcord_helper.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = mirrorcord_helper.py; sourceTree = "<group>"; };
+		FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControl.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		153663034BA20A9F00ACCA20 /* helper */ = {
+			isa = PBXGroup;
+			children = (
+				F07FED160B50BEABA43F9DFE /* mirrorcord_helper.py */,
+			);
+			path = helper;
+			sourceTree = "<group>";
+		};
+		299F5315595B4369F71A863F = {
+			isa = PBXGroup;
+			children = (
+				153663034BA20A9F00ACCA20 /* helper */,
+				811225F540251B9947955A3A /* Mirrorcord */,
+				8753EDC0BC18860479C653BB /* scripts */,
+				3C32725CD7691501F473CC75 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		3C32725CD7691501F473CC75 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9CE52099EA03F2D1587A0670 /* Mirrorcord.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		759E9AF34B1E333F1A493348 /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */,
+				29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */,
+				A7586D70D0661E96740FA1EF /* Lockdown.swift */,
+				5E07BFECD3B9D9E9E129CAAC /* NativeTouch.swift */,
+				A741A8E56EE8FAC2B9D1854F /* RemoteXPC.swift */,
+				D2624E248581658D4598338E /* TLSStream.swift */,
+				4EC47164494685C6619C772A /* UserTunnel.swift */,
+				D0827B37B31435D85AFE3169 /* XPC.swift */,
+			);
+			path = Native;
+			sourceTree = "<group>";
+		};
+		7C0DFA4B1E304612E0E60C52 /* Control */ = {
+			isa = PBXGroup;
+			children = (
+				0333A5ADD7D925CABDB51349 /* Latency.swift */,
+				2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */,
+				A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */,
+				FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */,
+				AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */,
+				1F8B81409029A6E85705AD59 /* USBMux.swift */,
+				9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */,
+			);
+			path = Control;
+			sourceTree = "<group>";
+		};
+		811225F540251B9947955A3A /* Mirrorcord */ = {
+			isa = PBXGroup;
+			children = (
+				6995D537D45E9058A26FF0D0 /* AppDelegate.swift */,
+				1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */,
+				18F691001DF2EE5C00FABEEA /* DirectVideo.swift */,
+				6AA0D8980F86DBB334648DAB /* Log.swift */,
+				C80166F59940B0EC726A8E32 /* MirrorView.swift */,
+				E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */,
+				04D1C0747650803D6236CD7D /* Onboarding.swift */,
+				A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */,
+				2211E34570353B46684BC0B6 /* WelcomeWindow.png */,
+				7C0DFA4B1E304612E0E60C52 /* Control */,
+				759E9AF34B1E333F1A493348 /* Native */,
+			);
+			path = Mirrorcord;
+			sourceTree = "<group>";
+		};
+		8753EDC0BC18860479C653BB /* scripts */ = {
+			isa = PBXGroup;
+			children = (
+				AF5A1D72E8D00D8DE43EC989 /* install-helper.sh */,
+			);
+			path = scripts;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		62DE6B0D422DECC31DC16E83 /* Mirrorcord */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CEF86D9E588C67921A340D35 /* Build configuration list for PBXNativeTarget "Mirrorcord" */;
+			buildPhases = (
+				9619794F4ED14D21A30317B3 /* Sources */,
+				E01DBC0F72E1EE9104A893C7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Mirrorcord;
+			productName = Mirrorcord;
+			productReference = 9CE52099EA03F2D1587A0670 /* Mirrorcord.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		55950EAFBABF687C04D8E412 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1520;
+				TargetAttributes = {
+					62DE6B0D422DECC31DC16E83 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 09C32375E1AF95CDCC9B5D69 /* Build configuration list for PBXProject "Mirrorcord" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 299F5315595B4369F71A863F;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				62DE6B0D422DECC31DC16E83 /* Mirrorcord */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E01DBC0F72E1EE9104A893C7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5613166E32D2BF1AA18025AF /* Assets.xcassets in Resources */,
+				11B6B2144B914039285EC4B4 /* WelcomeWindow.png in Resources */,
+				9E14D3BA080B8C1F8A2FF431 /* install-helper.sh in Resources */,
+				A1CF2B322927890FB68B3080 /* mirrorcord_helper.py in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9619794F4ED14D21A30317B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */,
+				306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */,
+				7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */,
+				9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */,
+				F85EE2338E2B36CC5854896C /* Latency.swift in Sources */,
+				457275ACC0CBC805AAFADA22 /* Lockdown.swift in Sources */,
+				166E8C0371A37BB519D86E7A /* Log.swift in Sources */,
+				898EFB2A828D43D27FDF9B75 /* MirrorView.swift in Sources */,
+				03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */,
+				B49F87A96668FAE4AD51852B /* NativeControl.swift in Sources */,
+				591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */,
+				F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */,
+				953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */,
+				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
+				0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */,
+				EA04D2D1F6B1BBC1429CCEC4 /* ScreenCapture.swift in Sources */,
+				E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */,
+				47B1360EDF504A2B6AB67394 /* TouchHelper.swift in Sources */,
+				659CFDD6398D4D9B4183A504 /* USBMux.swift in Sources */,
+				C8B88E450912253DF78C7FA8 /* UserTunnel.swift in Sources */,
+				81EC617D5D1FC9B281F1EA6D /* WDAClient.swift in Sources */,
+				AD7994D630210336D0A060BC /* XPC.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		07668B19BC3C8AF6D106A778 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		720D1FFF591722243972187A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Mirrorcord/Mirrorcord.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Mirrorcord;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Open source (MIT).";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mirrorcord plays your iPhone's sound through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
+				PRODUCT_NAME = Mirrorcord;
+			};
+			name = Release;
+		};
+		877D54E86A2A7A7275B27DBE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		BC879A80D3B1CAC6F91A75E8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Mirrorcord/Mirrorcord.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Mirrorcord;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Open source (MIT).";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mirrorcord plays your iPhone's sound through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
+				PRODUCT_NAME = Mirrorcord;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		09C32375E1AF95CDCC9B5D69 /* Build configuration list for PBXProject "Mirrorcord" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				07668B19BC3C8AF6D106A778 /* Debug */,
+				877D54E86A2A7A7275B27DBE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CEF86D9E588C67921A340D35 /* Build configuration list for PBXNativeTarget "Mirrorcord" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC879A80D3B1CAC6F91A75E8 /* Debug */,
+				720D1FFF591722243972187A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 55950EAFBABF687C04D8E412 /* Project object */;
+}

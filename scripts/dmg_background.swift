@@ -1,16 +1,16 @@
-// Draws the background of the Pocketpane installer window (the DMG), at 1x and 2x: dark, a pen-drawn arrow,
+// Draws the background of the Mirrorcord installer window (the DMG), at 1x and 2x: dark, a pen-drawn arrow,
 // a Liquid Glass heading capsule and one line of instructions.
 // Usage: swift scripts/dmg_background.swift <out dir>   -> background.png, background@2x.png
 //
 // Layout, in points from the window's top-left (scripts/make-dmg.sh puts the icons at these spots):
-//   window 700 x 440, Pocketpane.app centred at (180, 205), Applications at (520, 205), icons 128 pt.
+//   window 700 x 440, Mirrorcord.app centred at (180, 205), Applications at (520, 205), icons 128 pt.
 // Finder draws icon names in black on any window with a background picture, even in Dark Mode, so each name
 // gets a light pill behind it (measured: names sit at y 284-294 in 13 pt system font).
 import AppKit
 import CoreGraphics
 
 let W: CGFloat = 700, H: CGFloat = 440
-let icons: [(name: String, x: CGFloat)] = [("Pocketpane", 180), ("Applications", 520)]
+let icons: [(name: String, x: CGFloat)] = [("Mirrorcord", 180), ("Applications", 520)]
 let labelCenterY: CGFloat = 289.5
 let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 let space = CGColorSpace(name: CGColorSpace.sRGB)!

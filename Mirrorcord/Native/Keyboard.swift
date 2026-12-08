@@ -158,10 +158,10 @@ final class VirtualKeyboard {
     /// createService, shaped like a Universal Control keyboard. Values inside `_CoreDevice_codablePropertyStorage` are
     /// wrapped in Swift-Codable type envelopes, or dtuhidd rejects them.
     static func createServiceRequest() -> XPC {
-        let product = "Pocketpane keyboard"
+        let product = "Mirrorcord keyboard"
         let pair: XPC = .dict([("DeviceUsage", .int64(6)), ("DeviceUsagePage", .int64(1))])
         let storage: XPC = .dict([
-            ("Manufacturer", .dict([("string", .string("Pocketpane"))])),
+            ("Manufacturer", .dict([("string", .string("Mirrorcord"))])),
             ("Product", .dict([("string", .string(product))])),
             ("ProductID", .dict([("int", .int64(0x0250))])),
             ("VendorID", .dict([("int", .int64(0x05AC))])),

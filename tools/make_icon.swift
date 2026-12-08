@@ -1,5 +1,5 @@
-// Draws Pocketpane's original app icon (a pane of glass with a small phone peeking through and a tap ripple).
-// Usage: swift tools/make_icon.swift Pocketpane/Assets.xcassets/AppIcon.appiconset
+// Draws Mirrorcord's original app icon (a pane of glass with a small phone peeking through and a tap ripple).
+// Usage: swift tools/make_icon.swift Mirrorcord/Assets.xcassets/AppIcon.appiconset
 import AppKit
 
 let outDir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")

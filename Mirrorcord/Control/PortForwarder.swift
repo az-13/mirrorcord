@@ -51,7 +51,7 @@ final class PortForwarder {
         localPort = UInt16(bigEndian: bound.sin_port)
         running = true
         let thread = Thread { [weak self] in self?.acceptLoop(fd) }
-        thread.name = "Pocketpane forwarder :\(localPort)"
+        thread.name = "Mirrorcord forwarder :\(localPort)"
         thread.start()
         Log.info("forwarding 127.0.0.1:\(localPort) -> iPhone:\(remotePort)")
         return localPort
