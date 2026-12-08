@@ -18,7 +18,13 @@ struct NativeControlTest {
         var args = Array(CommandLine.arguments.dropFirst())
         let python = args.first == "--python"
         if python { args.removeFirst() }
-        args = args.filter { !$0.hasPrefix("-helperDir") && !$0.hasPrefix("/") }   // UserDefaults reads -helperDir DIR itself
+        // `-name value` pairs are settings, which UserDefaults reads itself (e.g. -helperDir DIR, -keyboardStreamSettle 0.1).
+        var steps: [String] = []
+        var i = 0
+        while i < args.count {
+            if args[i].hasPrefix("-") { i += 2 } else { steps.append(args[i]); i += 1 }
+        }
+        args = steps
         let control: ControlBackend = python ? TouchHelper() : NativeControl()
         let replies = AsyncStream<(String, Double, [String: Any])> { continuation in
             control.onReply = { kind, ms, reply in continuation.yield((kind, ms, reply)) }

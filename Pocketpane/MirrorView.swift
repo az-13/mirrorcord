@@ -49,6 +49,8 @@ final class MirrorView: NSView {
     private var scrollStartTimestamp: TimeInterval = 0
     private var scrollOrigin: CGPoint = .zero
     private var scrollOffset: CGPoint = .zero
+    /// True once a trackpad swipe has put its finger down on the iPhone (it's then streamed live, like a drag).
+    private var scrollFingerDown = false
     private var wheelTimer: Timer?
 
     override init(frame: NSRect) {
@@ -208,14 +210,32 @@ final class MirrorView: NSView {
         let r = videoRect
         guard r.width > 0, normalized(p) != nil || !scrollPath.isEmpty else { return }
         if event.hasPreciseScrollingDeltas, !event.phase.isEmpty {
-            if event.phase.contains(.began) || scrollPath.isEmpty {
+            if event.phase.contains(.began) || event.phase.contains(.mayBegin) || scrollPath.isEmpty {
+                liftScrollFinger()   // a gesture that never ended (focus lost mid-swipe) mustn't leave a finger down
                 beginScroll(at: p, timestamp: event.timestamp)
             }
             // Trackpad: the iPhone finger moves the way your fingers move (fingers down = swipe down, e.g. Search),
             // whatever the Mac's "natural scrolling" setting. With it off, macOS reports the opposite direction.
             let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
             addScroll(dx: event.scrollingDeltaX * sign, dy: event.scrollingDeltaY * sign, timestamp: event.timestamp)
-            if event.phase.contains(.ended) || event.phase.contains(.cancelled) { endScroll() }
+            // Live, like a mouse drag: the finger goes down once your fingers have moved a few points (so resting
+            // them on the trackpad never taps), then follows every event, and lifts when they leave the trackpad.
+            if !scrollFingerDown, hypot(scrollOffset.x, scrollOffset.y) >= 3, let start = scrollPath.first {
+                scrollFingerDown = true
+                remote?.liveTouch(.down, atNormalized: CGPoint(x: start.x, y: start.y))
+            }
+            if scrollFingerDown, let last = scrollPath.last {
+                remote?.liveTouch(.move, atNormalized: CGPoint(x: last.x, y: last.y))
+            }
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+                let path = scrollPath
+                liftScrollFinger()
+                // WebDriverAgent can't stream a finger, so it gets the whole swipe once it's over.
+                if path.count >= 2, hypot(scrollOffset.x, scrollOffset.y) > 4 {
+                    remote?.mouseGestureEnded(.drag(path: RemoteControl.simplify(path)))
+                }
+                scrollPath = []
+            }
         } else {
             // Classic mouse wheel: each notch moves the finger ~40 points; send once the wheel stops.
             if scrollPath.isEmpty { beginScroll(at: p, timestamp: event.timestamp) }
@@ -224,6 +244,13 @@ final class MirrorView: NSView {
             wheelTimer?.invalidate()
             wheelTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { [weak self] _ in self?.endScroll() }
         }
+    }
+
+    /// Ends a live trackpad swipe on the iPhone where the finger is now.
+    private func liftScrollFinger() {
+        guard scrollFingerDown else { return }
+        scrollFingerDown = false
+        if let last = scrollPath.last { remote?.liveTouch(.up, atNormalized: CGPoint(x: last.x, y: last.y)) }
     }
 
     private func beginScroll(at p: CGPoint, timestamp: TimeInterval) {

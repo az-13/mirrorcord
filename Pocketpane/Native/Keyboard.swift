@@ -27,14 +27,38 @@ final class VirtualKeyboard {
     /// Seconds per step of the last open, for the log.
     private(set) var timings: [(String, Double)] = []
 
-    init(device: NativeDevice) throws {
+    /// The two service connections a keyboard needs. Opening them takes a few tenths of a second, so NativeControl
+    /// opens a pair ahead of time and the first key only waits for the stream to start.
+    struct Connections {
+        let display: RemoteXPCConnection
+        let hid: RemoteXPCConnection
+
+        /// One after the other: opened side by side they were slower.
+        static func open(_ device: NativeDevice) throws -> Connections {
+            let display = try device.open(VirtualKeyboard.displayServiceName)
+            do { return Connections(display: display, hid: try device.open(VirtualKeyboard.serviceName)) }
+            catch { display.close(); throw error }
+        }
+        var isOpen: Bool { display.isOpen && hid.isOpen }
+        func close() { hid.close(); display.close() }
+    }
+
+    /// `connections`: a pair opened earlier, used if still open (otherwise new ones are opened).
+    init(device: NativeDevice, connections spare: Connections? = nil) throws {
         var t = Date(), steps: [(String, Double)] = []
         func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
-        // Both connections first: opening one while the stream pours video into the tunnel is slower. (One after the
-        // other: opened side by side they were slower still.)
-        display = try device.open(Self.displayServiceName)
-        do { hid = try device.open(Self.serviceName) } catch { display.close(); throw error }
-        mark("connect")
+        // Both connections before the stream: opening one while the stream pours video into the tunnel is slower.
+        if let spare, spare.isOpen {
+            display = spare.display
+            hid = spare.hid
+            mark("ready connections")
+        } else {
+            spare?.close()
+            let fresh = try Connections.open(device)
+            display = fresh.display
+            hid = fresh.hid
+            mark("connect")
+        }
         do {
             UserDefaults.standard.set(true, forKey: Self.streamFlag)
             _ = try CoreDevice.invoke(display, feature: "com.apple.coredevice.feature.startmediastream",
@@ -42,7 +66,8 @@ final class VirtualKeyboard {
                                       input: MediaStream.videoRequest(tunnel: device.tunnel), timeout: 15)
             mark("stream start")
             // backboardd re-checks the HID surfaces against the stream asynchronously; nothing reports when.
-            Thread.sleep(forTimeInterval: 0.5)
+            // pymobiledevice3 waits 0.5 s here; on an iPhone SE (iOS 27) keys landed with no wait at all.
+            Thread.sleep(forTimeInterval: Self.settle("keyboardStreamSettle", 0.05))
             let reply = try hid.request(Self.createServiceRequest(), timeout: 10)
             serviceID = reply["serviceID"]?.uint ?? Self.requestedServiceID
             mark("create keyboard")
@@ -53,13 +78,19 @@ final class VirtualKeyboard {
             throw error
         }
         // A Shift pressed while the new keyboard is still attaching stays latched: give it a moment.
-        Thread.sleep(forTimeInterval: 0.3)
+        // (pymobiledevice3: 0.3 s; keys landed with none on the test phone.)
+        Thread.sleep(forTimeInterval: Self.settle("keyboardCreateSettle", 0.05))
         timings = steps
     }
 
     var isOpen: Bool { lock.lock(); defer { lock.unlock() }; return !closed && hid.isOpen && display.isOpen }
 
     /// Every report carries the full set of keys held down; an empty set releases them all.
+    /// A pause the iPhone needs between setup steps; a default can override it while measuring.
+    static func settle(_ key: String, _ standard: Double) -> Double {
+        UserDefaults.standard.object(forKey: key) == nil ? standard : max(0, min(UserDefaults.standard.double(forKey: key), 2))
+    }
+
     func send(_ usages: [UInt8]) throws {
         try hid.send(.dict([
             ("featureIdentifier", .string(Self.feature)),

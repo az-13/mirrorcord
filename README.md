@@ -117,7 +117,7 @@ Controls:
 
 - **Click** = tap. **Hold** the mouse button = long press. **Right-click** = long press.
 - **Drag** = swipe, live, as you move.
-- **Two fingers on the trackpad** = swipe in the same direction your fingers move. For example, fingers down on the
+- **Two fingers on the trackpad** = swipe, live, in the same direction your fingers move. For example, fingers down on the
   Home Screen opens Search. This doesn't depend on your Mac's "natural scrolling" setting. A mouse wheel follows that
   setting, like any Mac app.
 - **Typing**: tap a text field on the iPhone first, then type. ⌘V sends the Mac's clipboard. While you type, the
@@ -227,7 +227,7 @@ Both use the same iPhone services and the same developer disk image, so they fee
 | | Native | Python |
 |---|---|---|
 | Control ready after you turn it on | 0.20–0.22 s | 1.5–1.6 s |
-| First key typed (opens the keyboard) | 1.1 s | 1.3–1.4 s |
+| First key typed (opens the keyboard) | 0.25–0.35 s | 1.3–1.4 s |
 | Each further key | about 50 ms | about 50 ms |
 | Memory | about 5 MB | about 74 MB |
 | Setup | none | one-time, about 200 MB |

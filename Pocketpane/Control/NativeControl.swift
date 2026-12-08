@@ -45,6 +45,9 @@ final class NativeControl: ControlBackend {
     static let keyboardIdleSeconds: TimeInterval = 20
     private var keyboard: VirtualKeyboard?
     private var keyboardGeneration = 0
+    /// The keyboard's connections, opened ahead of time on `warmQueue` so they never hold up touches.
+    private var spareKeyboard: VirtualKeyboard.Connections?
+    private let warmQueue = DispatchQueue(label: "app.pocketpane.native.keyboard-prep", qos: .userInitiated)
     private var quitObserver: NSObjectProtocol?
 
     func start(udid: String?) async throws {
@@ -93,18 +96,39 @@ final class NativeControl: ControlBackend {
         lock.unlock()
         ready = true
         device.tunnel.onClose { [weak self] reason in self?.lost("the iPhone disconnected (\(reason))") }
+        prepareKeyboard(device)
+    }
+
+    /// Opens the keyboard's two connections in the background, so the first key waits only for the iPhone.
+    private func prepareKeyboard(_ device: NativeDevice) {
+        warmQueue.async { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            let wanted = self.device === device && !self.stopped && !(self.spareKeyboard?.isOpen ?? false)
+            self.lock.unlock()
+            guard wanted, let spare = try? VirtualKeyboard.Connections.open(device) else { return }
+            self.lock.lock()
+            let keep = self.device === device && !self.stopped
+            let old = keep ? self.spareKeyboard : nil
+            if keep { self.spareKeyboard = spare }
+            self.lock.unlock()
+            old?.close()
+            if !keep { spare.close() }
+        }
     }
 
     func stop() {
         lock.lock()
         stopped = true
         let device = self.device, hid = self.hid, pasteboard = self.pasteboard, keyboard = self.keyboard
-        self.device = nil; self.hid = nil; self.pasteboard = nil; self.keyboard = nil
+        let spare = self.spareKeyboard
+        self.device = nil; self.hid = nil; self.pasteboard = nil; self.keyboard = nil; self.spareKeyboard = nil
         lock.unlock()
         isRunning = false
         if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
         queue.async {
             keyboard?.close()
+            spare?.close()
             hid?.close()
             pasteboard?.close()
             device?.close()
@@ -286,9 +310,10 @@ final class NativeControl: ControlBackend {
         if keyboard == nil || !keyboard!.isOpen {
             keyboard?.close()
             let started = CACurrentMediaTime()
-            keyboard = try VirtualKeyboard(device: device)
+            lock.lock(); let spare = spareKeyboard; spareKeyboard = nil; lock.unlock()
+            keyboard = try VirtualKeyboard(device: device, connections: spare)
             let steps = keyboard!.timings.map { String(format: "%@ %.2f", $0.0, $0.1) }.joined(separator: ", ")
-            Log.info(String(format: "native keyboard ready in %.2fs (%@, plus 0.3 settling)", CACurrentMediaTime() - started, steps))
+            Log.info(String(format: "native keyboard ready in %.2fs (%@, then settling)", CACurrentMediaTime() - started, steps))
             lock.lock(); self.keyboard = keyboard; lock.unlock()
         }
         lock.lock(); keyboardGeneration += 1; let generation = keyboardGeneration; lock.unlock()
@@ -298,7 +323,11 @@ final class NativeControl: ControlBackend {
             let idle = self.keyboardGeneration == generation ? self.keyboard : nil
             if idle != nil { self.keyboard = nil }
             self.lock.unlock()
-            if let idle { idle.close(); Log.info("native keyboard closed after \(Int(Self.keyboardIdleSeconds))s without typing") }
+            if let idle {
+                idle.close()
+                Log.info("native keyboard closed after \(Int(Self.keyboardIdleSeconds))s without typing")
+                self.prepareKeyboard(device)
+            }
         }
         return keyboard!
     }

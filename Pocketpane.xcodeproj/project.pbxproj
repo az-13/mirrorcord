@@ -28,6 +28,7 @@
 		BCFE36294EBF01134659AAA0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 048BFA4B70EF276135178003 /* Assets.xcassets */; };
 		C964A120CD70D31A8D917D8F /* Lockdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB09415E4272AADEAEEE1033 /* Lockdown.swift */; };
 		D4B864022AD2A15CB94875AF /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD61B35170EB8BA1811E73FF /* Log.swift */; };
+		E220D32F4126F8FA1EFAFF71 /* WelcomeWindow.png in Resources */ = {isa = PBXBuildFile; fileRef = E1E1461A3906BB81690A8BAC /* WelcomeWindow.png */; };
 		F01A0D1B4027A2542578DBEC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06EFB43B84F86D0A7DEDD1D9 /* AppDelegate.swift */; };
 		F7B5F9594CB3117DB7C8C2F1 /* XPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963B4404744427F7C76D7DEE /* XPC.swift */; };
 		FA29E1A094A8210A5C506401 /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05A1334F2476E4F0DEC42829 /* WDAClient.swift */; };
@@ -57,6 +58,7 @@
 		C842B77ABB85072EE9D195EF /* Pocketpane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pocketpane.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB09415E4272AADEAEEE1033 /* Lockdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lockdown.swift; sourceTree = "<group>"; };
 		CD61B35170EB8BA1811E73FF /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		E1E1461A3906BB81690A8BAC /* WelcomeWindow.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = WelcomeWindow.png; sourceTree = "<group>"; };
 		E265788A7189D8C5595EF84C /* RemoteControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControl.swift; sourceTree = "<group>"; };
 		E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindowController.swift; sourceTree = "<group>"; };
 		ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
@@ -83,6 +85,7 @@
 				E7477722F1C3E1425A42C3F9 /* MirrorWindowController.swift */,
 				64B37C46A06467403BBF7125 /* Onboarding.swift */,
 				ECD1331C76AADDDD86267CA2 /* ScreenCapture.swift */,
+				E1E1461A3906BB81690A8BAC /* WelcomeWindow.png */,
 				FF61F6F10ADD405040B204F8 /* Control */,
 				82900BA2D7EE027ED60395AB /* Native */,
 			);
@@ -201,6 +204,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				BCFE36294EBF01134659AAA0 /* Assets.xcassets in Resources */,
+				E220D32F4126F8FA1EFAFF71 /* WelcomeWindow.png in Resources */,
 				0BA59F56CBDDC0E500FC3719 /* install-helper.sh in Resources */,
 				9BDE31D513986B6DFF095902 /* pocketpane_helper.py in Resources */,
 			);
