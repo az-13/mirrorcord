@@ -184,6 +184,18 @@ case "button":
     } catch { fail("button: \(error)") }
     device.close()
     print("PASS button")
+case "stream-status":
+    // Whether the iPhone has a media stream running (the keyboard's, or anyone's). Read-only.
+    let device = probe()
+    do {
+        let connection = try device.open(VirtualKeyboard.displayServiceName)
+        let status = try CoreDevice.invoke(connection, feature: "com.apple.coredevice.feature.getmediastreamserverstatus",
+                                           action: "com.apple.coredevice.action.mediastreamstatus")
+        print("media stream server: \(status)")
+        connection.close()
+    } catch { fail("stream-status: \(error)") }
+    device.close()
+    print("PASS stream-status")
 case "ddi-status":
     let device = probe()
     do {

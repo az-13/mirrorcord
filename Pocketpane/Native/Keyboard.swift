@@ -24,24 +24,28 @@ final class VirtualKeyboard {
     private var closed = false
     private let lock = NSLock()
 
+    /// Seconds per step of the last open, for the log.
+    private(set) var timings: [(String, Double)] = []
+
     init(device: NativeDevice) throws {
+        var t = Date(), steps: [(String, Double)] = []
+        func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
+        // Both connections first: opening one while the stream pours video into the tunnel is slower. (One after the
+        // other: opened side by side they were slower still.)
         display = try device.open(Self.displayServiceName)
+        do { hid = try device.open(Self.serviceName) } catch { display.close(); throw error }
+        mark("connect")
         do {
             UserDefaults.standard.set(true, forKey: Self.streamFlag)
             _ = try CoreDevice.invoke(display, feature: "com.apple.coredevice.feature.startmediastream",
                                       action: "com.apple.coredevice.action.mediastreamstart",
                                       input: MediaStream.videoRequest(tunnel: device.tunnel), timeout: 15)
+            mark("stream start")
             // backboardd re-checks the HID surfaces against the stream asynchronously; nothing reports when.
             Thread.sleep(forTimeInterval: 0.5)
-            hid = try device.open(Self.serviceName)
-        } catch {
-            Self.stopStream(on: display)
-            display.close()
-            throw error
-        }
-        do {
             let reply = try hid.request(Self.createServiceRequest(), timeout: 10)
             serviceID = reply["serviceID"]?.uint ?? Self.requestedServiceID
+            mark("create keyboard")
         } catch {
             hid.close()
             Self.stopStream(on: display)
@@ -50,6 +54,7 @@ final class VirtualKeyboard {
         }
         // A Shift pressed while the new keyboard is still attaching stays latched: give it a moment.
         Thread.sleep(forTimeInterval: 0.3)
+        timings = steps
     }
 
     var isOpen: Bool { lock.lock(); defer { lock.unlock() }; return !closed && hid.isOpen && display.isOpen }

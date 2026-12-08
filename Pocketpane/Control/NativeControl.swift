@@ -22,9 +22,8 @@ extension TouchHelper: ControlBackend {}
 
 /// Drives the iPhone from inside Pocketpane, no helper process: see Pocketpane/Native.
 ///
-/// Touches, swipes, buttons, rotation, the clipboard and loading Apple's developer disk image after the iPhone restarts
-/// are native. Typing still leans on the optional Python helper when it is installed (its keyboard needs a screen
-/// stream that isn't native yet).
+/// Everything is native: touches, swipes, buttons, typing, rotation, the clipboard, and loading Apple's developer disk
+/// image after the iPhone restarts.
 final class NativeControl: ControlBackend {
     var onExit: ((String) -> Void)?
     var onReply: ((String, Double, [String: Any]) -> Void)?
@@ -41,18 +40,22 @@ final class NativeControl: ControlBackend {
     private var pendingMove: [String: Any]?
     private var stopped = false
 
-    // Typing, through the Python helper until the keyboard is native.
-    private var typist: TouchHelper?
-    private var typistStarting = false
-    private var typingBacklog: [([String: Any], String?, CFTimeInterval)] = []
-    private var udid: String?
+    /// The keyboard needs a screen stream running on the iPhone (it shows as screen sharing and blocks the phone's
+    /// camera and microphone), so it is opened on the first key and closed this long after the last one.
+    static let keyboardIdleSeconds: TimeInterval = 20
+    private var keyboard: VirtualKeyboard?
+    private var keyboardGeneration = 0
+    private var quitObserver: NSObjectProtocol?
 
     func start(udid: String?) async throws {
-        self.udid = udid
         let started = CACurrentMediaTime()
         try await Task.detached(priority: .userInitiated) { [self] in try self.connect(udid: udid) }.value
         Log.info(String(format: "native control ready in %.2fs (%@)", CACurrentMediaTime() - started, orientation))
         isRunning = true
+        // On quit, stop the keyboard's screen stream before the process goes (a stream left running keeps the iPhone
+        // "shared" until the next connection stops it).
+        quitObserver = NotificationCenter.default.addObserver(forName: Notification.Name("NSApplicationWillTerminateNotification"),
+                                                              object: nil, queue: nil) { [weak self] _ in self?.closeKeyboardNow() }
     }
 
     private func connect(udid: String?) throws {
@@ -80,6 +83,7 @@ final class NativeControl: ControlBackend {
                 Thread.sleep(forTimeInterval: 1)
             }
         }
+        VirtualKeyboard.stopLeftoverStream(device)
         let hid = try IndigoHID(device: device)
         let orientation = (try? CoreDevice.orientation(device)) ?? "rot0"
         lock.lock()
@@ -94,17 +98,23 @@ final class NativeControl: ControlBackend {
     func stop() {
         lock.lock()
         stopped = true
-        let device = self.device, hid = self.hid, pasteboard = self.pasteboard, typist = self.typist
-        self.device = nil; self.hid = nil; self.pasteboard = nil; self.typist = nil
+        let device = self.device, hid = self.hid, pasteboard = self.pasteboard, keyboard = self.keyboard
+        self.device = nil; self.hid = nil; self.pasteboard = nil; self.keyboard = nil
         lock.unlock()
         isRunning = false
-        typist?.onExit = nil
-        typist?.stop()
+        if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
         queue.async {
+            keyboard?.close()
             hid?.close()
             pasteboard?.close()
             device?.close()
         }
+    }
+
+    /// Blocking: for app quit, when there is no time to queue.
+    private func closeKeyboardNow() {
+        lock.lock(); let keyboard = self.keyboard; self.keyboard = nil; lock.unlock()
+        keyboard?.close()
     }
 
     private func lost(_ reason: String) {
@@ -116,8 +126,6 @@ final class NativeControl: ControlBackend {
         Log.info("native control stopped: \(reason)")
         DispatchQueue.main.async {
             self.isRunning = false
-            self.typist?.onExit = nil
-            self.typist?.stop()
             self.onExit?(reason)
         }
     }
@@ -127,7 +135,6 @@ final class NativeControl: ControlBackend {
     func send(_ message: [String: Any], kind: String? = nil) {
         let op = message["op"] as? String ?? ""
         let sent = CACurrentMediaTime()
-        if op == "type" || op == "key" { type(message, kind: kind, sent: sent); return }
         if op == "move" && kind == nil {
             // A fast drag must never build a backlog: only the newest waiting move is sent.
             lock.lock()
@@ -215,6 +222,23 @@ final class NativeControl: ControlBackend {
                 lock.lock(); self.pasteboard = pasteboard; lock.unlock()
             }
             try pasteboard!.setText(message["text"] as? String ?? "")
+        case "type":
+            let keyboard = try openKeyboard(device)
+            var skipped = ""
+            for character in message["text"] as? String ?? "" {
+                guard let (usage, shift) = VirtualKeyboard.usage(for: character) else { skipped.append(character); continue }
+                if shift {
+                    try keyboard.send([VirtualKeyboard.leftShift])
+                    Thread.sleep(forTimeInterval: 0.03)
+                    try keyboard.press([VirtualKeyboard.leftShift, usage])
+                } else {
+                    try keyboard.press([usage])
+                }
+            }
+            if !skipped.isEmpty { return ["skipped": skipped] }
+        case "key":
+            guard let usage = VirtualKeyboard.namedKeys[message["name"] as? String ?? ""] else { throw NativeError("unknown key") }
+            try openKeyboard(device).press([usage])
         case "display":
             let now = try CoreDevice.orientation(device)
             lock.lock(); orientation = now; lock.unlock()
@@ -254,40 +278,28 @@ final class NativeControl: ControlBackend {
         }
     }
 
-    // MARK: Typing through the Python helper (for now)
+    // MARK: Keyboard
 
-    private func type(_ message: [String: Any], kind: String?, sent: CFTimeInterval) {
-        DispatchQueue.main.async { [self] in
-            if let typist, typist.isRunning { typist.send(message, kind: kind); return }
-            guard TouchHelper.locate() != nil else {
-                if let kind {
-                    onReply?(kind, 0, ["ok": false, "error": "typing still needs the one-time setup (hand button > Set Up). Taps, swipes and buttons work without it"])
-                }
-                return
-            }
-            typingBacklog.append((message, kind, sent))
-            guard !typistStarting else { return }
-            typistStarting = true
-            let helper = TouchHelper()
-            helper.onReply = { [weak self] kind, ms, reply in self?.onReply?(kind, ms, reply) }
-            helper.onExit = { [weak self] reason in
-                guard let self, self.typist === helper else { return }
-                self.typist = nil
-                Log.info("typing helper stopped: \(reason)")
-            }
-            Task { @MainActor in
-                do {
-                    try await helper.start(udid: self.udid)
-                    self.typist = helper
-                    for (m, k, _) in self.typingBacklog { helper.send(m, kind: k) }
-                } catch {
-                    for (_, k, _) in self.typingBacklog {
-                        if let k { self.onReply?(k, 0, ["ok": false, "error": "typing isn't available: \(error.localizedDescription)"]) }
-                    }
-                }
-                self.typingBacklog.removeAll()
-                self.typistStarting = false
-            }
+    /// The open keyboard, opening one if needed, and (re)arms the idle close. Runs on `queue`.
+    private func openKeyboard(_ device: NativeDevice) throws -> VirtualKeyboard {
+        lock.lock(); var keyboard = self.keyboard; lock.unlock()
+        if keyboard == nil || !keyboard!.isOpen {
+            keyboard?.close()
+            let started = CACurrentMediaTime()
+            keyboard = try VirtualKeyboard(device: device)
+            let steps = keyboard!.timings.map { String(format: "%@ %.2f", $0.0, $0.1) }.joined(separator: ", ")
+            Log.info(String(format: "native keyboard ready in %.2fs (%@, plus 0.3 settling)", CACurrentMediaTime() - started, steps))
+            lock.lock(); self.keyboard = keyboard; lock.unlock()
         }
+        lock.lock(); keyboardGeneration += 1; let generation = keyboardGeneration; lock.unlock()
+        queue.asyncAfter(deadline: .now() + Self.keyboardIdleSeconds) { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            let idle = self.keyboardGeneration == generation ? self.keyboard : nil
+            if idle != nil { self.keyboard = nil }
+            self.lock.unlock()
+            if let idle { idle.close(); Log.info("native keyboard closed after \(Int(Self.keyboardIdleSeconds))s without typing") }
+        }
+        return keyboard!
     }
 }
