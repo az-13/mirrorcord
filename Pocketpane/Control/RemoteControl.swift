@@ -4,12 +4,12 @@ import QuartzCore
 
 /// Turns window input into iPhone input.
 ///
-/// Two ways to reach the phone:
+/// Ways to reach the phone:
 /// - **Native (default):** `NativeControl` talks to the iPhone's own CoreDevice input services (Apple's developer
-///   disk image) from inside the app. Nothing is installed on the phone.
-/// - **Touch helper:** `helper/pocketpane_helper.py` (pymobiledevice3) does the same from a Python process. Used for
-///   typing and for loading the developer disk image, and in place of native control if that fails
-///   (`defaults write app.pocketpane.Pocketpane nativeControl -bool NO` makes it the only path).
+///   disk image) from inside the app, and loads that image itself after the iPhone restarts. Nothing to install.
+/// - **Python touch helper (legacy, for development):** `helper/pocketpane_helper.py` (pymobiledevice3) does the same
+///   from a Python process, used only with `defaults write app.pocketpane.Pocketpane nativeControl -bool NO` and a
+///   helper environment set up from a source checkout.
 /// - **WebDriverAgent:** used only when a WDA address is configured (`defaults write app.pocketpane.Pocketpane
 ///   wdaURL http://127.0.0.1:8100`) or built-in USB forwarding is chosen with `wdaURL usb`.
 ///
@@ -173,7 +173,7 @@ final class RemoteControl {
         helperStarting = true
         state = .connecting
         let native = UserDefaults.standard.object(forKey: "nativeControl") as? Bool ?? true
-        var candidates: [ControlBackend] = native ? [NativeControl(), TouchHelper()] : [TouchHelper()]
+        var candidates: [ControlBackend] = native ? [NativeControl()] : [TouchHelper()]
         while !candidates.isEmpty {
             let helper = candidates.removeFirst()
             helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }

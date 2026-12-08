@@ -27,17 +27,12 @@ targets:
       - path: Pocketpane
         excludes:
           - "Pocketpane.entitlements"
-      # Shipped inside the app so a downloaded copy can set up touch control on its own.
-      - path: helper/pocketpane_helper.py
-        buildPhase: resources
-      - path: scripts/install-helper.sh
-        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: Pocketpane
         PRODUCT_BUNDLE_IDENTIFIER: app.pocketpane.Pocketpane
-        MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "4"
         ARCHS: "$(ARCHS_STANDARD)"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Pocketpane/Pocketpane.entitlements

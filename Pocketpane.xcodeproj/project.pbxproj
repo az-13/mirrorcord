@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0BA59F56CBDDC0E500FC3719 /* install-helper.sh in Resources */ = {isa = PBXBuildFile; fileRef = 7E79FC2965E74700FA0DA582 /* install-helper.sh */; };
 		0BB5AF7C0988E4D0CD915B3E /* TouchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */; };
 		125D4A39B61F1147F7853FAB /* USBMux.swift in Sources */ = {isa = PBXBuildFile; fileRef = B549E65ED72993CCC5045B34 /* USBMux.swift */; };
 		1A27F2707501CBBD48BC9033 /* UserTunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 463116EEF0511434761B0578 /* UserTunnel.swift */; };
@@ -20,7 +19,6 @@
 		73BD8902E3E79DA861377C7C /* NativeControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E8EA0EE24EA820BBDEE705 /* NativeControl.swift */; };
 		95B2BE8000C452E336D93844 /* TLSStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2FDC38C3A2F8CFF86D1E78B /* TLSStream.swift */; };
 		9A6C101CD687B718E0F2C290 /* RemoteXPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63BF433D587FBE007F5E777 /* RemoteXPC.swift */; };
-		9BDE31D513986B6DFF095902 /* pocketpane_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = 06FF77D705A444B2FA514C88 /* pocketpane_helper.py */; };
 		9F135B0B3F25982F51FD0E10 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3855BBED6B692999B0FA0EFD /* MirrorView.swift */; };
 		A5FE978EE191E50F86D42343 /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F119C3E80F47929A0D732DB /* Keyboard.swift */; };
 		B759357CE2CC35AD47A00567 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E265788A7189D8C5595EF84C /* RemoteControl.swift */; };
@@ -37,7 +35,6 @@
 		048BFA4B70EF276135178003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		05A1334F2476E4F0DEC42829 /* WDAClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDAClient.swift; sourceTree = "<group>"; };
 		06EFB43B84F86D0A7DEDD1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		06FF77D705A444B2FA514C88 /* pocketpane_helper.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = pocketpane_helper.py; sourceTree = "<group>"; };
 		2099C84242BF1A0D6E47CFCA /* DeveloperImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperImage.swift; sourceTree = "<group>"; };
 		20ECFC59EC487CE31F5F4BFC /* DirectVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectVideo.swift; sourceTree = "<group>"; };
 		2AAD7D44EC16A12A58042C2A /* TouchHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHelper.swift; sourceTree = "<group>"; };
@@ -46,7 +43,6 @@
 		3A839F22BF0B5F2DBFB953FA /* NativeTouch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouch.swift; sourceTree = "<group>"; };
 		3C1A82C694175E7134905690 /* Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Latency.swift; sourceTree = "<group>"; };
 		463116EEF0511434761B0578 /* UserTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserTunnel.swift; sourceTree = "<group>"; };
-		7E79FC2965E74700FA0DA582 /* install-helper.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "install-helper.sh"; sourceTree = "<group>"; };
 		963B4404744427F7C76D7DEE /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
 		9F119C3E80F47929A0D732DB /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
 		A4E8EA0EE24EA820BBDEE705 /* NativeControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControl.swift; sourceTree = "<group>"; };
@@ -62,14 +58,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
-		085AC5BA48C3F524B8E5990C /* scripts */ = {
-			isa = PBXGroup;
-			children = (
-				7E79FC2965E74700FA0DA582 /* install-helper.sh */,
-			);
-			path = scripts;
-			sourceTree = "<group>";
-		};
 		2BB46682754BECE1DF281DD9 /* Pocketpane */ = {
 			isa = PBXGroup;
 			children = (
@@ -86,20 +74,10 @@
 			path = Pocketpane;
 			sourceTree = "<group>";
 		};
-		405727823835A3391EF463E0 /* helper */ = {
-			isa = PBXGroup;
-			children = (
-				06FF77D705A444B2FA514C88 /* pocketpane_helper.py */,
-			);
-			path = helper;
-			sourceTree = "<group>";
-		};
 		6D311FDD625EC0BA83BB85CB = {
 			isa = PBXGroup;
 			children = (
-				405727823835A3391EF463E0 /* helper */,
 				2BB46682754BECE1DF281DD9 /* Pocketpane */,
-				085AC5BA48C3F524B8E5990C /* scripts */,
 				CC279AF095DFD5AF57A3FF01 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -198,8 +176,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				BCFE36294EBF01134659AAA0 /* Assets.xcassets in Resources */,
-				0BA59F56CBDDC0E500FC3719 /* install-helper.sh in Resources */,
-				9BDE31D513986B6DFF095902 /* pocketpane_helper.py in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -272,7 +248,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -287,7 +263,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.pocketpane.Pocketpane;
 				PRODUCT_NAME = Pocketpane;
 			};
@@ -302,7 +278,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -317,7 +293,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.pocketpane.Pocketpane;
 				PRODUCT_NAME = Pocketpane;
 			};

@@ -65,13 +65,14 @@ Pocketpane contains none of Apple's code and needs no jailbreak.
 
 Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15.2 / Swift 5.9.
 
-## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, 6 Dec 2026)
+## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, 8 Dec 2026)
 
 | Feature | Status |
 |---|---|
 | Live iPhone screen in a window (USB) | **Works.** The picture appears 4–9 s after launch, at 750×1334 and about 60 frames a second. |
-| Click / drag / trackpad / buttons -> iPhone | **Works**, through the touch helper (see "How control works"). Ready a few seconds after the picture. |
+| Click / drag / trackpad / buttons -> iPhone | **Works**, built into the app (see "How control works"). Ready in under half a second after you turn it on. No Python or other setup. |
 | Typing | Works for plain English letters, digits and symbols. For other text (accents, emoji), press ⌘V to send it through the iPhone's clipboard. |
+| Loading Apple's developer tools after an iPhone restart | Built into the app. Tested on the phone up to Apple's signature; the final load is tested only with the older Python helper so far. |
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
 | Wireless | Not built. See "Wireless?" below. |
@@ -87,11 +88,10 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
    - Shortcut that sometimes works on macOS 13 and 14: right-click Pocketpane in Applications and choose **Open**.
 3. The picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra setup on the
    phone.
-4. For touch control, click the hand button in Pocketpane and choose **Set Up**. That's it: no Terminal, and you
-   don't need Python already. Control does need the iPhone's **Developer Mode**, because the input services it
-   uses are part of Apple's developer image, and iOS 16 and later only load that image with Developer Mode on. If
-   it's off, Pocketpane unhides the switch and shows you where to turn it on. See "How control works" for what
-   setup installs.
+4. For touch control, click the hand button in Pocketpane. Nothing to install: no Terminal and no Python.
+   Control does need the iPhone's **Developer Mode**, because the input services it uses are part of Apple's
+   developer image, and iOS 16 and later only load that image with Developer Mode on. If it's off, Pocketpane
+   unhides the switch and shows you where to turn it on.
 
 Prefer to build it yourself? See "Building".
 
@@ -102,8 +102,9 @@ Prefer to build it yourself? See "Building".
    anywhere.
 2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
 3. The screen appears in a few seconds. Viewing works without any setup.
-4. For control, click the hand button at the bottom. The first time, it offers to set up touch control (one click,
-   a minute or two). When the hand turns green, you can control the phone.
+4. For control, click the hand button at the bottom. When the hand turns green, you can control the phone. The
+   first time after the iPhone restarts, this takes a few seconds longer while Pocketpane loads Apple's developer
+   tools onto the phone (a 17 MB download, only once per iOS version).
 
 <img src="docs/window.png" alt="The Pocketpane window with the iPhone Calculator and the control strip" width="300" align="right">
 
@@ -114,7 +115,9 @@ Controls:
 - **Two fingers on the trackpad** = swipe in the same direction your fingers move. For example, fingers down on the
   Home Screen opens Search. This doesn't depend on your Mac's "natural scrolling" setting. A mouse wheel follows that
   setting, like any Mac app.
-- **Typing**: tap a text field on the iPhone first, then type. ⌘V sends the Mac's clipboard.
+- **Typing**: tap a text field on the iPhone first, then type. ⌘V sends the Mac's clipboard. While you type, the
+  iPhone shows that its screen is being shared, and its camera and microphone pause (iOS needs a screen stream for
+  the keyboard). Pocketpane ends it 20 s after your last key, or when you quit.
 - **Window > Show Clicks** draws a circle where you click. It is off unless you turn it on.
 - **Device > Show Latency…** shows measured times.
 
@@ -122,7 +125,7 @@ The strip under the screen, left to right: Home, App Switcher, Volume Down, Volu
 a PNG to your Desktop), Keep on Top (pin), and Control on/off (hand). The hand's colour shows the state:
 
 - grey: off
-- orange: waiting for the phone or the helper
+- orange: waiting for the phone
 - yellow: connecting
 - green: ready
 - red: failed
@@ -172,67 +175,57 @@ own screen-recording feed (the same one QuickTime Player uses). The Mac adds abo
 Not built. On this Mac it would most likely be **slower**, not faster:
 
 - The video feed Pocketpane uses (QuickTime's) only works over the cable.
-- iOS 27 has a newer streaming service, the one Xcode 27 uses, and the open-source helper can receive it over Wi-Fi
-  after a one-time wireless pairing. But it sends **HEVC** video, and this Mac's Intel chip has no hardware HEVC
+- iOS 27 has a newer streaming service, the one Xcode 27 uses, and the open-source pymobiledevice3 can receive it
+  over Wi-Fi after a one-time wireless pairing. But it sends **HEVC** video, and this Mac's Intel chip has no hardware HEVC
   decoder (checked with VideoToolbox: hardware HEVC decode = false). The Mac would decode every frame in software,
   which means more delay, a busy fan and a hot laptop.
 - Wi-Fi adds its own delay and hiccups.
-- The helper's authors document a smearing glitch in that stream during fast motion.
+- pymobiledevice3's authors document a smearing glitch in that stream during fast motion.
 - It would be a whole new video path: several hours of work, and experimental.
 
 Touch control could go wireless on its own more easily, but the picture would still need the cable.
 
 ## How control works
 
-Pocketpane starts `helper/pocketpane_helper.py`, a small Python program built on
-[pymobiledevice3](https://github.com/doronz88/pymobiledevice3) (open source, from PyPI). The helper:
+Since version 1.1, control is built into the app in Swift. Pocketpane talks to the iPhone the way Xcode does:
 
-1. opens a no-admin tunnel to the iPhone over USB (no `sudo`);
-2. connects to the iPhone's own developer input services, the ones Xcode uses, from Apple's developer disk image:
+1. it opens an encrypted connection to the iPhone through macOS's own iPhone service (`usbmuxd`), using the pairing
+   you made when you tapped **Trust**;
+2. it starts the iPhone's developer tunnel over USB, inside the app: no `sudo`, no network settings, no extra
+   process;
+3. it connects to the iPhone's own developer input services, the ones Xcode uses, from Apple's developer disk image:
    - `com.apple.coredevice.hid.indigo` for touches and buttons
    - a virtual keyboard for typing
    - the pasteboard service for ⌘V
-3. keeps that connection open and passes along each mouse event from Pocketpane over a local socket (127.0.0.1 only).
 
-Nothing is installed on the phone except **Apple's iOS 27 developer disk image**, the same one Xcode mounts.
-pymobiledevice3 downloaded it from its project's mirror (github.com/doronz88/DeveloperDiskImage), and Apple's signing
-server personalized it for this phone. It stays mounted until the next iOS update. If it's missing (for example after
-an update), the helper mounts it again by itself, which takes about 30 s the first time.
+Nothing is installed on the phone except **Apple's developer disk image**, the same one Xcode loads. iOS removes it
+when the phone restarts, so Pocketpane loads it again when you turn control on. It downloads the image once (about
+17 MB) from the public mirror at github.com/doronz88/DeveloperDiskImage, checks every file against that mirror's
+SHA-384 list, keeps it in `~/Library/Application Support/Pocketpane/DeveloperDiskImage`, and asks Apple's signing
+server to personalize it for your phone, as Xcode does.
 
-To remove the developer image from the phone, run this in the project folder:
+**Native vs. the old Python helper** (measured 8 Dec 2026 on the setup above, same phone, same cable):
 
-```bash
-HOME="$PWD/helper/home" helper/.venv/bin/pymobiledevice3 cryptex uninstall com.apple.MobileAsset.DDI
-```
+| | Native (1.1) | Python helper (1.0) |
+|---|---|---|
+| Control ready after you turn it on | 0.20–0.22 s | 1.5–1.6 s |
+| First key typed (opens the keyboard) | 1.1 s | 1.3–1.4 s |
+| Each further key | about 50 ms | about 50 ms |
+| Memory | about 5 MB | about 74 MB |
+| Setup | none | a one-time install of Python and pymobiledevice3 (about 200 MB) |
 
-**Setting up the helper.** Click the hand button, then **Set Up**. Pocketpane runs its bundled
-`scripts/install-helper.sh`, which:
+**Developer Mode.** iOS hides the Developer Mode switch until a developer tool has talked to the phone. If it's off,
+Pocketpane unhides the switch and shows how to turn it on: Settings > Privacy & Security > Developer Mode, then
+restart the phone. It connects by itself afterwards.
 
-- uses Python 3.9 or later if the Mac already has one (python.org, Homebrew, or Apple's Command Line Tools);
-- otherwise downloads its own Python 3.13 (about 25 MB, a self-contained build from
-  [python-build-standalone](https://github.com/astral-sh/python-build-standalone)) and checks it against a pinned
-  SHA-256. It does the same if the Mac's Python doesn't work for this;
-- creates a private Python environment in `~/Library/Application Support/Pocketpane/helper`;
-- installs `pymobiledevice3==11.70.0` from PyPI into it (about 200 MB), using only ready-made packages, so no
-  compilers or developer tools are needed. A Mac without Python takes about 80 s in total.
+**The old Python helper** (`helper/pocketpane_helper.py`, built on
+[pymobiledevice3](https://github.com/doronz88/pymobiledevice3)) is still in the source for comparison. It isn't in
+the app anymore. To try it from a source build: `defaults write app.pocketpane.Pocketpane nativeControl -bool NO`,
+then set it up with `POCKETPANE_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh`.
 
-The app shows each step as it runs. If something fails, it says what happened and offers **Try Again**. Nothing else
-on the Mac changes. To remove it, delete `~/Library/Application Support/Pocketpane`. The helper keeps its own files
-in that folder (`helper/home`), not in your home folder. Nothing needs re-signing every week.
-
-**Developer Mode.** iOS hides the Developer Mode switch until a developer tool has talked to the phone. Each time
-the helper starts, it checks Developer Mode. If it's off, the helper unhides the switch, and Pocketpane shows how to
-turn it on: Settings > Privacy & Security > Developer Mode, then restart the phone. It connects by itself afterwards.
-
-When you build from source, Pocketpane uses `helper/.venv` in the project folder instead, if it exists:
-
-```bash
-POCKETPANE_HELPER_DIR="$PWD/helper" bash scripts/install-helper.sh
-```
-
-**Optional, WebDriverAgent instead of the helper.** Pocketpane can also drive Appium's WebDriverAgent if you install
+**Optional, WebDriverAgent instead.** Pocketpane can also drive Appium's WebDriverAgent if you install
 it on the phone yourself: `defaults write app.pocketpane.Pocketpane wdaURL usb`, or an `http://` address for your
-own forwarding. To go back to the helper, run `defaults delete app.pocketpane.Pocketpane wdaURL`. WebDriverAgent
+own forwarding. To go back, run `defaults delete app.pocketpane.Pocketpane wdaURL`. WebDriverAgent
 can't be installed on iOS 27 with this Mac's Xcode 15.2.
 
 ## Building
@@ -263,7 +256,8 @@ tools/selftest.sh
 ```
 
 This runs 16 checks of the control code without an iPhone: gesture maths, the exact requests sent, recovery when a
-session expires, the USB link to macOS's iPhone service, and the port forwarder.
+session expires, the USB link to macOS's iPhone service, and the port forwarder. The native code has its own checks:
+`tools/nativetouch` (see the top of `tools/nativetouch/main.swift`).
 
 ## How it works
 
@@ -275,23 +269,31 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
   `420v`: the iPhone's "native" format is a muxed audio+video stream (`muxx`), and asking for it gives no frames.
   Every 10 s the log records frame rate, frame age and dropped frames.
 - **Control:** `Pocketpane/Control/`
-  - `TouchHelper.swift` starts the helper and talks to it.
+  - `NativeControl.swift` connects to the phone and sends touches, buttons, keys and the clipboard.
   - `RemoteControl.swift` turns mouse, trackpad and keys into touches, buttons and typing, and tracks the state.
+  - `TouchHelper.swift` runs the old Python helper, only when you switch back to it.
   - `Latency.swift` holds the timing stats. Its probe watches incoming frames for the first change after a click.
   - `USBMux.swift`, `PortForwarder.swift` and `WDAClient.swift` are for the optional WebDriverAgent route.
-- Touch positions are sent as 0–1 on the picture as shown. The helper turns them into the phone's portrait panel
-  coordinates using the current rotation.
+- **The phone link:** `Pocketpane/Native/`
+  - `Lockdown.swift` and `TLSStream.swift`: the paired, encrypted connection through `usbmuxd`.
+  - `UserTunnel.swift`: the developer tunnel, with a small TCP stack of its own.
+  - `RemoteXPC.swift` and `XPC.swift`: Apple's RemoteXPC messages over HTTP/2.
+  - `NativeTouch.swift`, `Keyboard.swift`: touches, buttons, clipboard and the virtual keyboard.
+  - `DeveloperImage.swift`: downloads, signs and loads Apple's developer disk image.
+- Touch positions are sent as 0–1 on the picture as shown, then turned into the phone's portrait panel coordinates
+  using the current rotation.
 
 Logs: `~/Library/Logs/Pocketpane.log` (also in Console.app, subsystem `app.pocketpane`).
 
 ## Credits
 
 Made by [az-13](https://github.com/az-13), built together with [Claude Code](https://claude.com/claude-code)
-(Anthropic's AI coding assistant). Claude wrote much of the code and ran the latency measurements. Touch control
-stands on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) by doronz88 and contributors.
+(Anthropic's AI coding assistant). Claude wrote much of the code and ran the latency measurements. The native
+control code follows the protocol work published by [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)
+(doronz88 and contributors), which 1.0 used directly.
 
 ## License
 
-MIT. pymobiledevice3 is GPL-3.0-or-later and is downloaded separately during setup; Pocketpane doesn't include it.
-The same goes for Python, when setup has to fetch it: that's CPython (PSF license), built by python-build-standalone.
-WebDriverAgent, if you install it, is Appium's and BSD-licensed.
+MIT. The app contains no pymobiledevice3 code. The optional Python helper in `helper/` uses pymobiledevice3
+(GPL-3.0-or-later), which its setup script downloads separately. WebDriverAgent, if you install it, is Appium's and
+BSD-licensed.

@@ -8,7 +8,7 @@ python3 tools/mock_wda.py "$PORT" "$TMP/requests.jsonl" &
 MOCK=$!
 trap 'kill $MOCK 2>/dev/null; rm -rf "$TMP"' EXIT
 swiftc -O -parse-as-library -target x86_64-apple-macos13.0 -o "$TMP/selftest" \
-  tools/selftest.swift Pocketpane/Log.swift Pocketpane/Control/*.swift
+  tools/selftest.swift Pocketpane/Log.swift Pocketpane/Control/*.swift Pocketpane/Native/*.swift
 sleep 0.5
 "$TMP/selftest" "$PORT"
 echo "--- requests the mock iPhone received ---"
