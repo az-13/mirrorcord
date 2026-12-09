@@ -29,6 +29,13 @@ Tried it? <a href="https://github.com/az-13/mirrorcord/discussions/1">Tell me ho
 The phone's name in the window titles was replaced with "iPhone". The 9:41 clock and full battery are iOS's own
 demo status bar for screen capture.</sub></p>
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Mirrorcord in action: clicking Calculator buttons on the iPhone from the Mac, typing digits on the Mac keyboard, a long press that opens Copy, and the screenshot button" width="375">
+</p>
+
+<p align="center"><sub>A real recording at normal speed. Clicks become taps (the white circle is Window > Show Clicks),
+the Mac keyboard types into the iPhone, a long press opens Copy, and the camera button saves a screenshot.</sub></p>
+
 ## Features
 
 - 📱 **Live screen** over USB at up to 60 frames a second, drawn about 12 ms after it reaches the Mac
@@ -92,6 +99,13 @@ So far this is tested on one iPhone and one Mac. If you try it on yours, please 
 whether it worked or not.
 
 ## Install
+
+<p align="center">
+  <img src="docs/setup.gif" alt="Installing Mirrorcord: opening the disk image, dragging Mirrorcord into Applications, then the welcome screen with the Native engine picked" width="600">
+</p>
+
+<p align="center"><sub>Opening the .dmg, dragging Mirrorcord to Applications, and the first-run welcome screen (sped up).
+The phone's name on the welcome screen is hidden.</sub></p>
 
 1. Download the **Mirrorcord .dmg** file from the [latest release](https://github.com/az-13/mirrorcord/releases/latest),
    open it, and drag **Mirrorcord** into **Applications**.
