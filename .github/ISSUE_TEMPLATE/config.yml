@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: It works (or it doesn't), tell me how it went
+    url: https://github.com/az-13/mirrorcord/discussions/1
+    about: Share which Mac and iPhone you tried it on. Every report helps.

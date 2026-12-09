@@ -150,6 +150,13 @@ a PNG to your Desktop), Keep on Top (pin), and Control on/off (hand). The hand's
 Shortcuts: Screenshot ⌘S · Keep on Top ⌥⌘T · Home ⇧⌘H · App Switcher ⌃⇧⌘H · Volume ⌘↑ / ⌘↓ · Lock ⌘L ·
 Control on/off ⌘K · Reconnect ⌘R · Actual size ⌘0 · Paste to iPhone ⌘V.
 
+**Updates and feedback.** Mirrorcord checks GitHub for a newer version once a day and asks before downloading
+anything (Mirrorcord > Check for Updates… checks right away). It only reads the public release list: GitHub sees
+the Mirrorcord version and, like any web request, your IP address, and nothing about your Mac or iPhone. To turn the daily check off:
+`defaults write io.github.az-13.Mirrorcord checkForUpdates -bool NO`. **Help > Send Feedback…** opens the
+[how did it go?](https://github.com/az-13/mirrorcord/discussions/1) thread, and **Help > Report a Problem…** opens
+the bug report form.
+
 **Why the mirrored iPhone shows 9:41 and a full battery.** iOS does this itself whenever its screen is captured over
 USB, the same as with QuickTime Player. It shows a tidy "demo" status bar so recordings look clean. The phone's real
 time and battery are unchanged, and no app can turn this off.

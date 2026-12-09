@@ -22,6 +22,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = buildMenu()
         if firstRun { showWelcome() } else { windowController.showWindow(nil) }
         NSApp.activate(ignoringOtherApps: true)
+        UpdateChecker.checkInBackground()
+    }
+
+    @objc func checkForUpdates() { UpdateChecker.checkNow() }
+
+    /// The pinned "does it work on your device?" thread.
+    @objc func sendFeedback() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/az-13/mirrorcord/discussions/1")!)
+    }
+
+    /// The bug report form, which asks for the Mac, macOS, iPhone and iOS versions.
+    @objc func reportProblem() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/az-13/mirrorcord/issues/new?template=bug_report.yml")!)
     }
 
     /// The welcome screen. On first launch it comes alone; the iPhone window appears when it closes.
@@ -70,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         submenu("Mirrorcord", [
             item("About Mirrorcord", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Check for Updates…", #selector(checkForUpdates), target: self),
             .separator(),
             item("Hide Mirrorcord", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -107,6 +121,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         submenu("Help", [
             item("Welcome to Mirrorcord…", #selector(showWelcome), target: self),
+            .separator(),
+            item("Send Feedback…", #selector(sendFeedback), target: self),
+            item("Report a Problem…", #selector(reportProblem), target: self),
             .separator(),
             item("Show Log File", #selector(showLog), target: self),
         ])

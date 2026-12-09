@@ -1,0 +1,77 @@
+name: Something doesn't work
+description: Tell me what went wrong with Mirrorcord, and on which Mac and iPhone.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. The details below help me find the problem without a lot of back and forth.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead?
+      placeholder: "The picture shows up, but clicking doesn't tap anything."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What doesn't work?
+      multiple: true
+      options:
+        - The picture (iPhone screen)
+        - Sound
+        - Clicking, swiping or long press
+        - Typing or pasting
+        - Buttons (Home, volume, lock)
+        - Loading Apple's developer tools onto the iPhone
+        - Installing or opening the app
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model and year
+      placeholder: "MacBook Pro (Early 2015), Mac mini (M2, 2023)…"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu > About This Mac. Say so if you use OpenCore Legacy Patcher.
+      placeholder: "macOS 13.7.8 (OCLP)"
+    validations:
+      required: true
+  - type: input
+    id: iphone
+    attributes:
+      label: iPhone model and iOS version
+      placeholder: "iPhone SE (2nd gen), iOS 27.0"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mirrorcord version
+      description: Mirrorcord menu > About Mirrorcord.
+      placeholder: "1.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Control engine
+      description: Device > Control Engine.
+      options:
+        - Native (the default)
+        - Python (pymobiledevice3)
+        - Not sure
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional, but very helpful)
+      description: Help > Show Log File, then paste the last 50 or so lines. Your iPhone's name can appear in it, so replace it with "iPhone" if you like.
+      render: text
