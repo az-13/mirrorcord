@@ -37,13 +37,32 @@ final class TouchHelper {
         let bundled = Bundle.main.url(forResource: "mirrorcord_helper", withExtension: "py")
         for dir in candidates {
             let python = dir.appendingPathComponent(".venv/bin/python")
-            guard fm.isExecutableFile(atPath: python.path) else { continue }
+            guard fm.isExecutableFile(atPath: python.path), hasPymobiledevice3(dir.appendingPathComponent(".venv"))
+            else { continue }
             let local = dir.appendingPathComponent("mirrorcord_helper.py")
             guard let script = fm.fileExists(atPath: local.path) ? local : bundled else { continue }
             UserDefaults.standard.set(dir.path, forKey: "helperDir")
             return Paths(python: python, script: script, home: dir.appendingPathComponent("home", isDirectory: true))
         }
         return nil
+    }
+
+    /// Setup creates the environment's python first and installs pymobiledevice3 last, so a setup that's still
+    /// running, or was stopped midway, leaves a python that can't run the helper. pip writes a package's RECORD file
+    /// after all of its other files.
+    private static func hasPymobiledevice3(_ venv: URL) -> Bool {
+        let lib = venv.appendingPathComponent("lib")
+        let fm = FileManager.default
+        for version in (try? fm.contentsOfDirectory(atPath: lib.path)) ?? [] where version.hasPrefix("python") {
+            let packages = lib.appendingPathComponent(version).appendingPathComponent("site-packages")
+            for name in (try? fm.contentsOfDirectory(atPath: packages.path)) ?? []
+            where name.hasPrefix("pymobiledevice3-") && name.hasSuffix(".dist-info") {
+                if fm.fileExists(atPath: packages.appendingPathComponent(name).appendingPathComponent("RECORD").path) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     struct HelperError: LocalizedError {

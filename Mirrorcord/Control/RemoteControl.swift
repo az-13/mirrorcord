@@ -118,6 +118,8 @@ final class RemoteControl {
     /// True when the touch helper isn't installed yet (a fresh download): the window then offers the one-time setup.
     private(set) var helperMissing = false
     var onHelperMissing: (() -> Void)?
+    /// The Python engine's one-time setup is running: don't start the helper until it ends (`retryNow` then).
+    var setupRunning = false
     /// Called once (until the helper next connects) when the iPhone's Developer Mode is off.
     var onDeveloperModeOff: (() -> Void)?
     private var toldAboutDeveloperMode = false
@@ -192,6 +194,7 @@ final class RemoteControl {
     private func checkHelper(udid: String) async {
         if let helper, helper.isRunning { if !state.isReady { state = .ready(iOS: nil) }; return }
         guard !helperStarting else { return }
+        if setupRunning, Engine.current == .python { return }
         helperStarting = true
         state = .connecting
         let startedIn = generation

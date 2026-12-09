@@ -323,6 +323,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func runHelperSetup(script: URL) {
         do {
             try installer.start(script: script)
+            remote.setupRunning = true
             mirror.toast("Setting up the Python engine… this takes a few minutes.")
         } catch {
             mirror.toast("Couldn't start the setup: \(error.localizedDescription)")
@@ -331,6 +332,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func helperSetupFinished(ok: Bool, message: String) {
+        remote.setupRunning = false
         refreshControlUI()
         if ok {
             mirror.toast("The Python engine is set up. Connecting…")
