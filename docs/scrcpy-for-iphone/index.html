@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is there a scrcpy for iPhone? Mirror and control an iPhone from a Mac</title>
+<meta name="description" content="scrcpy only works with Android. Here's the closest thing for iPhone on a Mac: free, open source, over USB, with mouse and keyboard control and no jailbreak.">
+<link rel="canonical" href="https://az-13.github.io/mirrorcord/scrcpy-for-iphone/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Is there a scrcpy for iPhone?">
+<meta property="og:description" content="The closest thing to scrcpy for an iPhone on a Mac: free, open source, USB, mouse and keyboard control.">
+<meta property="og:url" content="https://az-13.github.io/mirrorcord/scrcpy-for-iphone/">
+<meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../guide.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Is there a scrcpy for iPhone? Mirror and control an iPhone from a Mac",
+  "datePublished": "2026-12-09",
+  "author": { "@type": "Person", "name": "az-13", "url": "https://github.com/az-13" },
+  "image": "https://az-13.github.io/mirrorcord/banner.png",
+  "mainEntityOfPage": "https://az-13.github.io/mirrorcord/scrcpy-for-iphone/"
+}
+</script>
+</head>
+<body>
+<main>
+  <nav><a href="../"><img src="../icon.png" alt="">Mirrorcord</a></nav>
+
+  <h1>Is there a scrcpy for iPhone?</h1>
+  <p class="lead">Not scrcpy itself: it only works with Android. But on a Mac, you can get very close.</p>
+
+  <h2>Why scrcpy doesn't support iPhone</h2>
+  <p><a href="https://github.com/Genymobile/scrcpy">scrcpy</a> talks to Android phones through ADB, Android's
+  debugging bridge, which lets a computer both read the screen and inject touches. iPhones have no ADB. People have
+  been asking scrcpy for iOS support for years, and the answer is still no.</p>
+  <p>iPhones do have two pieces that can do the same job over a cable: the USB screen feed that QuickTime Player uses,
+  and the developer input services that Xcode uses for testing. Put together, they give you a scrcpy-style window.</p>
+
+  <h2>Mirrorcord: scrcpy-style mirroring for iPhone on a Mac</h2>
+  <p><a href="../">Mirrorcord</a> is a free, open-source Mac app that does this. Plug in your iPhone, and it shows up
+  live in a window that you control with the mouse, trackpad and keyboard.</p>
+  <table>
+    <tr><th></th><th>scrcpy (Android)</th><th>Mirrorcord (iPhone)</th></tr>
+    <tr><td>Phones</td><td>Android</td><td>iPhone</td></tr>
+    <tr><td>Computer</td><td>Windows, macOS, Linux</td><td>macOS 13 or later only</td></tr>
+    <tr><td>Connection</td><td>USB or Wi-Fi</td><td>USB</td></tr>
+    <tr><td>Control</td><td>Mouse and keyboard</td><td>Mouse, trackpad swipes and keyboard</td></tr>
+    <tr><td>Sound</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Phone setup</td><td>USB debugging on</td><td>Developer Mode on (only for control)</td></tr>
+    <tr><td>Root or jailbreak</td><td>Not needed</td><td>Not needed</td></tr>
+    <tr><td>Price</td><td>Free, open source</td><td>Free, open source</td></tr>
+  </table>
+  <p>Control is quick: a click reaches the iPhone in a few milliseconds, and control is ready about half a second after
+  the picture appears. You also get Home, App Switcher, volume and lock buttons, screenshots, keep-on-top and ⌘V to
+  paste your Mac's clipboard into the phone.</p>
+
+  <figure>
+    <img src="../hero.png" alt="Mirrorcord windows on a Mac showing a live iPhone" width="1760" height="1120" loading="lazy">
+    <figcaption>Mirrorcord with an iPhone SE on iOS 27.</figcaption>
+  </figure>
+
+  <h2>Other options</h2>
+  <ul>
+    <li><b>Apple's iPhone Mirroring</b>: wireless and built in, but only on Macs with Apple silicon or a T2 chip,
+      running macOS Sequoia or later. See <a href="../iphone-mirroring-intel-mac/">iPhone Mirroring on an Intel Mac</a>.</li>
+    <li><b>QuickTime Player</b>: shows the iPhone's screen over USB, but you can't control it.</li>
+    <li><b>AirPlay receiver apps</b>: show the screen wirelessly, usually paid, also without control.</li>
+  </ul>
+
+  <h2>Try it</h2>
+  <ol>
+    <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a> and drag it into Applications.</li>
+    <li>Open it from System Settings &gt; Privacy &amp; Security &gt; <b>Open Anyway</b> the first time (it isn't notarized).</li>
+    <li>Plug in and unlock your iPhone, tap Trust, and allow Camera and Microphone access.</li>
+    <li>Turn on Developer Mode on the iPhone for control.</li>
+  </ol>
+  <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>
+
+  <footer>
+    More: <a href="../iphone-mirroring-intel-mac/">iPhone Mirroring on an Intel Mac without a T2 chip</a> ·
+    <a href="../mirror-iphone-to-mac-usb/">Mirror an iPhone to a Mac with a USB cable</a> ·
+    <a href="https://github.com/az-13/mirrorcord">Source on GitHub</a><br>
+    Mirrorcord isn't affiliated with Apple or with scrcpy. iPhone and Mac are trademarks of Apple Inc.
+  </footer>
+</main>
+</body>
+</html>

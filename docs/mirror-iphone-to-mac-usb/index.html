@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to mirror your iPhone to your Mac with a USB cable (free)</title>
+<meta name="description" content="Two free ways to show your iPhone's screen on a Mac over a USB cable: QuickTime Player to watch, and Mirrorcord to watch and control it with your mouse and keyboard.">
+<link rel="canonical" href="https://az-13.github.io/mirrorcord/mirror-iphone-to-mac-usb/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How to mirror your iPhone to your Mac with a USB cable">
+<meta property="og:description" content="Two free ways: QuickTime Player to watch, Mirrorcord to watch and control.">
+<meta property="og:url" content="https://az-13.github.io/mirrorcord/mirror-iphone-to-mac-usb/">
+<meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../guide.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How to mirror your iPhone to your Mac with a USB cable (free)",
+  "datePublished": "2026-12-09",
+  "author": { "@type": "Person", "name": "az-13", "url": "https://github.com/az-13" },
+  "image": "https://az-13.github.io/mirrorcord/banner.png",
+  "mainEntityOfPage": "https://az-13.github.io/mirrorcord/mirror-iphone-to-mac-usb/"
+}
+</script>
+</head>
+<body>
+<main>
+  <nav><a href="../"><img src="../icon.png" alt="">Mirrorcord</a></nav>
+
+  <h1>How to mirror your iPhone to your Mac with a USB cable</h1>
+  <p class="lead">A cable is the most reliable way to get your iPhone's screen onto a Mac: no Wi-Fi lag, no dropped
+  connection, and it works on Macs too old for Apple's wireless iPhone Mirroring.</p>
+  <p class="muted">You need a Lightning or USB-C cable that carries data (some cheap charging cables don't).</p>
+
+  <h2>Way 1: QuickTime Player (to watch)</h2>
+  <p>Every Mac already has this. It shows the screen but you can't tap anything.</p>
+  <ol>
+    <li>Plug in your iPhone and unlock it. If it asks, tap <b>Trust</b> and enter your passcode.</li>
+    <li>Open <b>QuickTime Player</b> (in Applications).</li>
+    <li>Choose <b>File &gt; New Movie Recording</b>.</li>
+    <li>Click the small arrow next to the red record button and pick your iPhone under <b>Camera</b> (and under
+      <b>Microphone</b> if you want its sound).</li>
+  </ol>
+  <p>The iPhone's screen appears in the window. You can record it from there, too.</p>
+
+  <h2>Way 2: Mirrorcord (to watch and control)</h2>
+  <p><a href="../">Mirrorcord</a> is a free, open-source app that uses the same USB picture and lets you use the
+  iPhone from the Mac: click to tap, swipe with two fingers on the trackpad, type with your keyboard, and press Home,
+  volume or lock from the window.</p>
+  <ol>
+    <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>, open the .dmg and drag
+      it into Applications.</li>
+    <li>Open it. The first time, macOS blocks it because it isn't notarized: go to System Settings &gt; Privacy &amp;
+      Security and click <b>Open Anyway</b>.</li>
+    <li>Plug in and unlock your iPhone. Allow Camera and Microphone access when macOS asks.</li>
+    <li>To control it, turn on <b>Developer Mode</b> on the iPhone (Settings &gt; Privacy &amp; Security). The
+      picture works without it.</li>
+  </ol>
+
+  <figure>
+    <img src="../hero.png" alt="Mirrorcord windows on a Mac showing a live iPhone" width="1760" height="1120" loading="lazy">
+    <figcaption>Mirrorcord showing an iPhone over USB.</figcaption>
+  </figure>
+
+  <h2>If your iPhone doesn't show up</h2>
+  <ul>
+    <li><b>Unlock the iPhone</b> and look for the "Trust This Computer?" prompt.</li>
+    <li><b>Try another cable or port.</b> Charge-only cables and some hubs don't pass data.</li>
+    <li><b>Quit other apps using the iPhone's screen</b>, like a QuickTime recording, then reconnect.</li>
+    <li><b>Allow Camera access</b> in System Settings &gt; Privacy &amp; Security &gt; Camera. macOS treats a
+      connected iPhone's screen like a camera.</li>
+  </ul>
+
+  <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>
+
+  <footer>
+    More: <a href="../iphone-mirroring-intel-mac/">iPhone Mirroring on an Intel Mac without a T2 chip</a> ·
+    <a href="../scrcpy-for-iphone/">Is there a scrcpy for iPhone?</a> ·
+    <a href="https://github.com/az-13/mirrorcord">Source on GitHub</a><br>
+    Mirrorcord isn't affiliated with Apple. iPhone, Mac and QuickTime are trademarks of Apple Inc.
+  </footer>
+</main>
+</body>
+</html>

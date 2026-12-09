@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Mirroring on an Intel Mac without a T2 chip: what works</title>
+<meta name="description" content="Apple's iPhone Mirroring needs Apple silicon or a T2 chip, even with OpenCore Legacy Patcher. Here's why it's missing on older Intel Macs and how to see and control your iPhone on them anyway.">
+<link rel="canonical" href="https://az-13.github.io/mirrorcord/iphone-mirroring-intel-mac/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="iPhone Mirroring on an Intel Mac without a T2 chip">
+<meta property="og:description" content="Why iPhone Mirroring is missing on older Intel Macs, and how to see and control your iPhone on them anyway.">
+<meta property="og:url" content="https://az-13.github.io/mirrorcord/iphone-mirroring-intel-mac/">
+<meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../guide.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "iPhone Mirroring on an Intel Mac without a T2 chip: what works",
+  "datePublished": "2026-12-09",
+  "author": { "@type": "Person", "name": "az-13", "url": "https://github.com/az-13" },
+  "image": "https://az-13.github.io/mirrorcord/banner.png",
+  "mainEntityOfPage": "https://az-13.github.io/mirrorcord/iphone-mirroring-intel-mac/"
+}
+</script>
+</head>
+<body>
+<main>
+  <nav><a href="../"><img src="../icon.png" alt="">Mirrorcord</a></nav>
+
+  <h1>iPhone Mirroring on an Intel Mac without a T2 chip</h1>
+  <p class="lead">If iPhone Mirroring doesn't show up on your Mac, the chip is almost always why. Here's what's going
+  on, and what still works.</p>
+
+  <h2>Why iPhone Mirroring is missing</h2>
+  <p>Apple's iPhone Mirroring app needs all of these:</p>
+  <ul>
+    <li>A Mac with <b>Apple silicon</b> (M1 or later), or an Intel Mac with Apple's <b>T2 security chip</b></li>
+    <li>macOS Sequoia 15 or later</li>
+    <li>An iPhone on iOS 18 or later, signed in to the same Apple Account</li>
+    <li>Not being in the European Union, where Apple hasn't turned it on</li>
+  </ul>
+  <p>The T2 chip only shipped in Intel Macs from about 2018 to 2020: the MacBook Pro and MacBook Air from 2018 on,
+  the 2018 Mac mini, the iMac Pro, the 2019 Mac Pro and the 2020 27-inch iMac. Anything older, like a 2015 MacBook
+  Pro, can't run it.</p>
+
+  <h3>Does OpenCore Legacy Patcher fix it?</h3>
+  <p>No. OpenCore Legacy Patcher (OCLP) lets older Macs install newer versions of macOS, but it can't add a T2 chip.
+  iPhone Mirroring stays unavailable on a patched Mac even on Sequoia or later.</p>
+
+  <h2>What you can do instead</h2>
+  <table>
+    <tr><th>Option</th><th>See the screen</th><th>Control it</th><th>Cost</th></tr>
+    <tr><td>QuickTime Player (built in)</td><td>Yes, over USB</td><td>No</td><td>Free</td></tr>
+    <tr><td>AirPlay receiver apps</td><td>Yes, over Wi-Fi</td><td>No</td><td>Usually paid</td></tr>
+    <tr><td><a href="../">Mirrorcord</a></td><td>Yes, over USB</td><td>Yes: mouse, trackpad, keyboard</td><td>Free, open source</td></tr>
+  </table>
+  <p><b>QuickTime Player</b> is fine if you only need to look: open it, choose File &gt; New Movie Recording, click
+  the arrow next to the record button and pick your iPhone. You can't tap anything, though.</p>
+  <p><b>Mirrorcord</b> is a free app I made for exactly this situation, on a 2015 MacBook Pro. It uses the same USB
+  picture as QuickTime and adds control: click to tap, swipe with two fingers on the trackpad, type with the Mac
+  keyboard, and use Home, volume and lock from the window. The iPhone's sound plays through the Mac. It runs on
+  macOS 13 Ventura or later, Intel or Apple silicon, OCLP Macs included.</p>
+
+  <figure>
+    <img src="../hero.png" alt="Mirrorcord windows on a Mac showing a live iPhone" width="1760" height="1120" loading="lazy">
+    <figcaption>Mirrorcord on an Early 2015 MacBook Pro with an iPhone SE.</figcaption>
+  </figure>
+
+  <h2>Set it up in a few minutes</h2>
+  <ol>
+    <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>, open the .dmg and drag
+      it into Applications.</li>
+    <li>The first time, macOS blocks it because it isn't notarized: open System Settings &gt; Privacy &amp; Security
+      and click <b>Open Anyway</b>.</li>
+    <li>Plug in your iPhone with a cable, unlock it and tap <b>Trust</b>. Allow Camera and Microphone access when
+      macOS asks; that's how macOS hands over a connected iPhone's screen and sound.</li>
+    <li>The picture appears. For control, turn on Developer Mode on the iPhone (Settings &gt; Privacy &amp; Security
+      &gt; Developer Mode). Mirrorcord shows the steps if it's off.</li>
+  </ol>
+
+  <div class="box">
+    <b>Good to know:</b> it's USB only, there's no jailbreak, and nothing is sent anywhere. Typing works for plain
+    letters, numbers and symbols; for emoji or accented text, copy it on the Mac and press ⌘V.
+  </div>
+
+  <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>
+
+  <footer>
+    More: <a href="../scrcpy-for-iphone/">Is there a scrcpy for iPhone?</a> ·
+    <a href="../mirror-iphone-to-mac-usb/">Mirror an iPhone to a Mac with a USB cable</a> ·
+    <a href="https://github.com/az-13/mirrorcord">Source on GitHub</a><br>
+    Mirrorcord isn't affiliated with Apple. iPhone, Mac and iPhone Mirroring are trademarks of Apple Inc.
+  </footer>
+</main>
+</body>
+</html>
