@@ -101,10 +101,10 @@ whether it worked or not.
 ## Install
 
 <p align="center">
-  <img src="docs/setup.gif" alt="Installing Mirrorcord: opening the disk image, dragging Mirrorcord into Applications, then the welcome screen with the Native engine picked" width="600">
+  <img src="docs/setup.gif" alt="Installing Mirrorcord: opening the disk image, dragging Mirrorcord into Applications, then the welcome screen with the Native engine picked" width="740">
 </p>
 
-<p align="center"><sub>Opening the .dmg, dragging Mirrorcord to Applications, and the first-run welcome screen (sped up).
+<p align="center"><sub>Opening the .dmg, dragging Mirrorcord to Applications, and the first-run welcome screen, at normal speed.
 The phone's name on the welcome screen is hidden.</sub></p>
 
 1. Download the **Mirrorcord .dmg** file from the [latest release](https://github.com/az-13/mirrorcord/releases/latest),
