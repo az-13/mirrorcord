@@ -44,7 +44,7 @@
   "@type": "FAQPage",
   "mainEntity": [
     { "@type": "Question", "name": "Can I use iPhone Mirroring on a Mac without a T2 chip?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Apple's iPhone Mirroring needs Apple silicon or a T2 chip, so it doesn't run on older Intel Macs. Mirrorcord is a free alternative that does: it shows and controls your iPhone over a USB cable on any Mac with macOS 13 or later." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Apple's iPhone Mirroring needs Apple silicon or a T2 chip, so it doesn't work on older Intel Macs, even when the app shows up. Mirrorcord is a free alternative that does: it shows and controls your iPhone over a USB cable on any Mac with macOS 13 or later." } },
     { "@type": "Question", "name": "Does it work on OpenCore Legacy Patcher (OCLP) Macs?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. It was built on an Early 2015 MacBook Pro running macOS 13 Ventura through OpenCore Legacy Patcher." } },
     { "@type": "Question", "name": "Is there something like scrcpy for iPhone?",
@@ -138,8 +138,8 @@
 
   <h2>Questions</h2>
   <h3>Can I use iPhone Mirroring on a Mac without a T2 chip?</h3>
-  <p>Apple's iPhone Mirroring needs Apple silicon or a T2 chip, so older Intel Macs can't run it, even with a newer
-  macOS through OpenCore Legacy Patcher. Mirrorcord works on them over a USB cable.</p>
+  <p>Apple's iPhone Mirroring needs Apple silicon or a T2 chip. On older Intel Macs the app can still show up, for
+  example on a newer macOS through OpenCore Legacy Patcher, but it doesn't work. Mirrorcord works on them over a USB cable.</p>
   <h3>Is there something like scrcpy for iPhone?</h3>
   <p>Mirrorcord is the closest thing for an iPhone and a Mac: a free, open-source app that shows the iPhone's screen
   live and lets you control it from the computer.</p>

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>iPhone Mirroring on an Intel Mac without a T2 chip: what works</title>
-<meta name="description" content="Apple's iPhone Mirroring needs Apple silicon or a T2 chip, even with OpenCore Legacy Patcher. Here's why it's missing on older Intel Macs and how to see and control your iPhone on them anyway.">
+<title>iPhone Mirroring not working on an Intel Mac without a T2 chip: what works</title>
+<meta name="description" content="On older Intel Macs, including OpenCore Legacy Patcher Macs, the iPhone Mirroring app can be there but never connects: it needs Apple silicon or a T2 chip. Here's how to see and control your iPhone on them anyway.">
 <link rel="canonical" href="https://az-13.github.io/mirrorcord/iphone-mirroring-intel-mac/">
 <meta property="og:type" content="article">
 <meta property="og:title" content="iPhone Mirroring on an Intel Mac without a T2 chip">
-<meta property="og:description" content="Why iPhone Mirroring is missing on older Intel Macs, and how to see and control your iPhone on them anyway.">
+<meta property="og:description" content="Why iPhone Mirroring opens but doesn't work on older Intel Macs, and how to see and control your iPhone on them anyway.">
 <meta property="og:url" content="https://az-13.github.io/mirrorcord/iphone-mirroring-intel-mac/">
 <meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +18,7 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "iPhone Mirroring on an Intel Mac without a T2 chip: what works",
+  "headline": "iPhone Mirroring not working on an Intel Mac without a T2 chip: what works",
   "datePublished": "2026-12-09",
   "author": { "@type": "Person", "name": "az-13", "url": "https://github.com/az-13" },
   "image": "https://az-13.github.io/mirrorcord/banner.png",
@@ -31,10 +31,10 @@
   <nav><a href="../"><img src="../icon.png" alt="">Mirrorcord</a></nav>
 
   <h1>iPhone Mirroring on an Intel Mac without a T2 chip</h1>
-  <p class="lead">If iPhone Mirroring doesn't show up on your Mac, the chip is almost always why. Here's what's going
-  on, and what still works.</p>
+  <p class="lead">On an older Intel Mac, the iPhone Mirroring app can be right there in Applications and still never
+  work. The chip is almost always why. Here's what's going on, and what does work.</p>
 
-  <h2>Why iPhone Mirroring is missing</h2>
+  <h2>Why iPhone Mirroring doesn't work</h2>
   <p>Apple's iPhone Mirroring app needs all of these:</p>
   <ul>
     <li>A Mac with <b>Apple silicon</b> (M1 or later), or an Intel Mac with Apple's <b>T2 security chip</b></li>
@@ -43,12 +43,13 @@
     <li>Not being in the European Union, where Apple hasn't turned it on</li>
   </ul>
   <p>The T2 chip only shipped in Intel Macs from about 2018 to 2020: the MacBook Pro and MacBook Air from 2018 on,
-  the 2018 Mac mini, the iMac Pro, the 2019 Mac Pro and the 2020 27-inch iMac. Anything older, like a 2015 MacBook
-  Pro, can't run it.</p>
+  the 2018 Mac mini, the iMac Pro, the 2019 Mac Pro and the 2020 27-inch iMac. On anything older, like a 2015 MacBook
+  Pro, the app may open, but it won't connect to your iPhone.</p>
 
   <h3>Does OpenCore Legacy Patcher fix it?</h3>
-  <p>No. OpenCore Legacy Patcher (OCLP) lets older Macs install newer versions of macOS, but it can't add a T2 chip.
-  iPhone Mirroring stays unavailable on a patched Mac even on Sequoia or later.</p>
+  <p>No. OpenCore Legacy Patcher (OCLP) lets older Macs install newer versions of macOS, and the iPhone Mirroring
+  app comes along with it, so it shows up. But OCLP can't add a T2 chip, so the app still doesn't work on a patched
+  Mac, even on Sequoia or later.</p>
 
   <h2>What you can do instead</h2>
   <table>
