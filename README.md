@@ -18,7 +18,8 @@
 See and control your iPhone from your Mac over a USB cable: click to tap, drag to swipe, type to type.<br>
 Think <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>, but for iPhone. Free, no jailbreak, no account.</p>
 
-<p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ Download Mirrorcord for Mac</b></a> (universal, macOS 13 or later)</p>
+<p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ Download Mirrorcord for Mac</b></a> (universal, macOS 13 or later)<br>
+Tried it? <a href="https://github.com/az-13/mirrorcord/discussions/1">Tell me how it went on your iPhone and Mac</a>.</p>
 
 <p align="center">
   <img src="docs/hero.png" alt="Three Mirrorcord windows mirroring an iPhone: the Stopwatch, the Calculator, and this project's page on GitHub" width="100%">
@@ -86,6 +87,9 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
 | Wireless | Not built. See "Wireless?" below. |
 | Signature | Ad-hoc, not notarized. See "Install" for how to open it the first time. |
+
+So far this is tested on one iPhone and one Mac. If you try it on yours, please [say how it went](https://github.com/az-13/mirrorcord/discussions/1),
+whether it worked or not.
 
 ## Install
 
