@@ -9,6 +9,7 @@
   <img alt="No T2 chip needed" src="https://img.shields.io/badge/T2%20chip-not%20needed-1DB8C8">
   <img alt="Swift 5.9" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-4B55D6"></a>
+  <a href="https://github.com/jaywcjlove/awesome-mac"><img alt="Mentioned in Awesome Mac" src="https://awesome.re/mentioned-badge.svg"></a>
 </p>
 
 # Mirrorcord: free iPhone mirroring and control for any Mac
