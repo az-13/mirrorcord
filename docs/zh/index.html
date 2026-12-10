@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具（Intel、无 T2、OCLP 都能用）</title>
+<meta name="description" content="Mirrorcord 是 Apple「iPhone 镜像」的免费开源替代品。用一根 USB 线，在任何 macOS 13 或更高版本的 Mac 上实时显示并控制 iPhone，包括没有 T2 芯片的 Intel Mac 和 OpenCore Legacy Patcher 老款 Mac。">
+<link rel="canonical" href="https://az-13.github.io/mirrorcord/zh/">
+<link rel="alternate" hreflang="en" href="https://az-13.github.io/mirrorcord/">
+<link rel="alternate" hreflang="zh-Hans" href="https://az-13.github.io/mirrorcord/zh/">
+<link rel="alternate" hreflang="x-default" href="https://az-13.github.io/mirrorcord/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具">
+<meta property="og:description" content="用 USB 线在 Mac 上查看并控制 iPhone。没有 T2 芯片的 Intel Mac 和 OCLP 老款 Mac 也能用。免费开源。">
+<meta property="og:url" content="https://az-13.github.io/mirrorcord/zh/">
+<meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具">
+<meta name="twitter:description" content="用 USB 线在 Mac 上查看并控制 iPhone，不需要 T2 芯片。免费开源。">
+<meta name="twitter:image" content="https://az-13.github.io/mirrorcord/banner.png">
+<link rel="icon" href="../icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mirrorcord",
+  "alternateName": "Pocketpane",
+  "inLanguage": "zh-Hans",
+  "description": "Apple「iPhone 镜像」的免费开源替代品，适用于没有 T2 芯片的 Mac。通过 USB 实时显示并控制 iPhone。",
+  "operatingSystem": "macOS 13 or later",
+  "applicationCategory": "UtilitiesApplication",
+  "softwareVersion": "1.2.2",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://az-13.github.io/mirrorcord/zh/",
+  "downloadUrl": "https://github.com/az-13/mirrorcord/releases/latest",
+  "codeRepository": "https://github.com/az-13/mirrorcord",
+  "image": "https://az-13.github.io/mirrorcord/banner.png",
+  "screenshot": "https://az-13.github.io/mirrorcord/hero.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "az-13", "url": "https://github.com/az-13" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "zh-Hans",
+  "mainEntity": [
+    { "@type": "Question", "name": "没有 T2 芯片的 Mac 能用「iPhone 镜像」吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "Apple 的「iPhone 镜像」需要 Apple 芯片或 T2 芯片，所以在老款 Intel Mac 上用不了，即使 App 显示出来了也不行。Mirrorcord 是一个免费的替代品：在任何 macOS 13 或更高版本的 Mac 上，通过 USB 线显示并控制你的 iPhone。" } },
+    { "@type": "Question", "name": "OpenCore Legacy Patcher（OCLP）的 Mac 能用吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "可以。它就是在一台通过 OpenCore Legacy Patcher 运行 macOS 13 Ventura 的 Early 2015 MacBook Pro 上开发的。" } },
+    { "@type": "Question", "name": "有没有 iPhone 版的 scrcpy？",
+      "acceptedAnswer": { "@type": "Answer", "text": "在 Mac 上，Mirrorcord 是最接近的：一个免费开源的 App，实时显示 iPhone 的屏幕，可以用鼠标、触控板和键盘轻点、滑动和打字。" } },
+    { "@type": "Question", "name": "需要越狱吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "不需要。画面用的是 QuickTime Player 也在用的 USB 信号。控制用的是 iPhone 的开发者输入服务，也就是 Xcode 用的那些，所以需要打开开发者模式。" } },
+    { "@type": "Question", "name": "免费吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "免费。Mirrorcord 是 MIT 许可证的开源软件，不需要账号，也不会把任何东西发送出去。" } }
+  ]
+}
+</script>
+<style>
+  :root { color-scheme: light dark; --text: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #fff; --link: #0066cc; }
+  @media (prefers-color-scheme: dark) { :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; --bg: #111; --link: #4ea1ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 22px 64px; }
+  header { display: flex; align-items: center; gap: 16px; }
+  header img { width: 64px; height: 64px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+  .lead { font-size: 21px; margin: 22px 0 8px; }
+  .muted { color: var(--muted); }
+  a { color: var(--link); }
+  .download { display: inline-block; margin: 18px 0 6px; padding: 11px 22px; border-radius: 8px; background: #0071e3; color: #fff; text-decoration: none; font-weight: 600; }
+  .download:hover { background: #0077ed; }
+  figure { margin: 36px 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  h2 { font-size: 24px; margin: 44px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 22px 0 4px; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  footer { margin-top: 48px; font-size: 14px; color: var(--muted); }
+  code { font: 14px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../icon.png" alt="Mirrorcord 图标" width="64" height="64">
+    <h1>Mirrorcord</h1>
+  </header>
+  <p class="muted" style="margin:8px 0 0"><a href="../">English</a> · 简体中文</p>
+
+  <p class="lead">免费的 Mac 端 iPhone 投屏和控制工具。在 Mac 的窗口里实时显示 iPhone，用鼠标、触控板和键盘直接操作它，只需要一根 USB 线。</p>
+  <p class="muted">给用不了 Apple「iPhone 镜像」的 Mac 用：没有 T2 芯片的 Intel Mac、OpenCore Legacy Patcher 老款 Mac，以及任何 macOS 13 Ventura 或更高版本的 Mac。免费开源，不用越狱，不用登录账号。</p>
+
+  <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">下载 Mac 版</a>
+  <p class="muted" style="margin:0">版本 1.2.2 · macOS 13 或更高版本 · 支持 Intel 和 Apple 芯片 ·
+  <a href="https://github.com/az-13/mirrorcord/blob/main/README.zh-CN.md">GitHub 上的源代码和中文说明</a></p>
+
+  <figure>
+    <img src="../hero.png" alt="Mac 上的三个 Mirrorcord 窗口，实时显示 iPhone：秒表、计算器和一个网页" width="1760" height="1120">
+    <figcaption>真实截图：iPhone SE（iOS 27），由一台 Early 2015 MacBook Pro 控制。</figcaption>
+  </figure>
+
+  <h2>它能做什么</h2>
+  <ul>
+    <li><b>实时画面</b>：最高每秒 60 帧，画面到达后约 12 毫秒就显示在 Mac 屏幕上。</li>
+    <li><b>控制</b>：点击就是轻点，拖动或触控板双指滑动就是滚动，右键是长按，还可以直接往 iPhone 里打字。⌘V 发送 Mac 的剪贴板，中文也可以这样粘贴过去。</li>
+    <li><b>按键</b>：主屏幕、App 切换器、音量和锁屏，可以在窗口里点，也可以用快捷键。</li>
+    <li><b>声音</b>：iPhone 的声音在 Mac 上播放。</li>
+    <li><b>其他</b>：截图保存到桌面、窗口置顶、跟随屏幕旋转。</li>
+  </ul>
+
+  <h2>Mirrorcord 和 Apple「iPhone 镜像」对比</h2>
+  <table>
+    <tr><th></th><th>iPhone 镜像</th><th>Mirrorcord</th></tr>
+    <tr><td>Mac</td><td>Apple 芯片，或带 T2 芯片的 Intel Mac</td><td>任何 macOS 13 或更高版本的 Mac，包括 OCLP 机器</td></tr>
+    <tr><td>macOS</td><td>Sequoia 15 或更高版本</td><td>13 Ventura 或更高版本</td></tr>
+    <tr><td>连接方式</td><td>无线</td><td>USB 线</td></tr>
+    <tr><td>价格</td><td>系统自带</td><td>免费开源（MIT）</td></tr>
+  </table>
+
+  <h2>开始使用</h2>
+  <ol>
+    <li><a href="https://github.com/az-13/mirrorcord/releases/latest">下载 .dmg</a>，打开它，把 Mirrorcord 拖进“应用程序”。</li>
+    <li>这个 App 没有经过 Apple 公证，所以第一次打开会被 macOS 拦住：打开“系统设置” &gt; “隐私与安全性”，点 <b>“仍要打开”</b> 并确认。只需要做一次。</li>
+    <li>用 USB 线连接 iPhone，解锁，点 <b>“信任”</b>。macOS 请求摄像头和麦克风权限时点“好”（macOS 就是这样看待连接的 iPhone 的屏幕和声音的，不会录制或上传任何东西）。从 1.2.2 起，更新后不会再重复询问。</li>
+    <li>要控制手机，需要在 iPhone 上打开开发者模式（“设置” &gt; “隐私与安全性”）。如果没打开，Mirrorcord 会告诉你怎么做。</li>
+  </ol>
+
+  <h2>常见问题</h2>
+  <h3>没有 T2 芯片的 Mac 能用「iPhone 镜像」吗？</h3>
+  <p>Apple 的「iPhone 镜像」需要 Apple 芯片或 T2 芯片。在老款 Intel Mac 上，这个 App 有时也会出现，比如通过 OpenCore Legacy Patcher 装了新版 macOS 的机器，但它用不了。Mirrorcord 可以通过 USB 线在这些 Mac 上使用。</p>
+  <h3>有没有 iPhone 版的 scrcpy？</h3>
+  <p>在 Mac 上，Mirrorcord 是最接近的：一个免费开源的 App，实时显示 iPhone 的屏幕，让你从电脑上控制它。</p>
+  <h3>需要越狱吗？</h3>
+  <p>不需要。画面是 QuickTime Player 也在用的 USB 信号。控制用的是 iPhone 的开发者输入服务，也就是 Xcode 用的那些，所以需要打开开发者模式。</p>
+  <h3>用了爱思助手之类的工具后控制不了？</h3>
+  <p>这些工具可能会给 iPhone 加载一个缺少触控服务的开发者镜像。从 1.2.2 起，Mirrorcord 会自动把它卸载，再加载 Apple 当前的版本；如果 iPhone 拒绝卸载，重启 iPhone 也能解决。</p>
+  <h3>支持无线吗？</h3>
+  <p>暂时不支持。只用 USB，这样速度更快。</p>
+  <h3>控制有多快？</h3>
+  <p>一次点击几毫秒就能到达 iPhone。出画面后约 0.3 秒就能开始控制，打字也是约 0.3 秒就能开始。</p>
+
+  <h2>指南（英文）</h2>
+  <ul>
+    <li><a href="../iphone-mirroring-intel-mac/">在没有 T2 芯片的 Intel Mac 上使用 iPhone 镜像</a></li>
+    <li><a href="../scrcpy-for-iphone/">有没有 iPhone 版的 scrcpy？</a></li>
+    <li><a href="../mirror-iphone-to-mac-usb/">如何用 USB 线把 iPhone 投屏到 Mac</a></li>
+  </ul>
+
+  <footer>
+    Mirrorcord（原名 Pocketpane）由 <a href="https://github.com/az-13">az-13</a> 制作，与 Apple 没有关联。iPhone、Mac 和 iPhone Mirroring（iPhone 镜像）是 Apple Inc. 的商标。
+    <a href="https://github.com/az-13/mirrorcord">GitHub</a> ·
+    <a href="https://github.com/az-13/mirrorcord/discussions/1">反馈效果</a> ·
+    <a href="https://github.com/az-13/mirrorcord/issues">报告问题</a>
+  </footer>
+</main>
+</body>
+</html>

@@ -12,6 +12,8 @@
   <a href="https://github.com/jaywcjlove/awesome-mac"><img alt="Mentioned in Awesome Mac" src="https://awesome.re/mentioned-badge.svg"></a>
 </p>
 
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+
 # Mirrorcord: free iPhone mirroring and control for any Mac
 
 <p align="center"><b>An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.</b><br>
