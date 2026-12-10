@@ -281,14 +281,15 @@ can't be installed on iOS 27 with this Mac's Xcode 15.2.
 scripts/build.sh
 ```
 
-This regenerates the Xcode project from `project.yml` with XcodeGen, builds Release, and signs with your first
-"Apple Development" certificate, or ad-hoc if you have none. The result is `build/Mirrorcord.app`. You can also open
-`Mirrorcord.xcodeproj` in Xcode 15.2.
+This regenerates the Xcode project from `project.yml` with XcodeGen, builds Release and signs it. The result is
+`build/Mirrorcord.app`. You can also open `Mirrorcord.xcodeproj` in Xcode 15.2.
 
-**First time with your certificate:** macOS shows a keychain window asking whether `codesign` may use your
-"Apple Development" key. Type your Mac login password and click **Always Allow**. If nobody answers within a minute,
-the script signs ad-hoc instead and tells you so. The app still works, but macOS may ask for Camera and Microphone
-permission again after a rebuild. `SIGN_IDENTITY="-" scripts/build.sh` always signs ad-hoc.
+**Signing:** macOS remembers the Camera and Microphone permission per signature. Run `scripts/make-signing-cert.sh`
+once: it makes a self-signed certificate called "Mirrorcord" in a keychain of its own, and `scripts/build.sh` signs
+with it from then on, so a rebuilt app keeps its permissions. It holds no personal details and Apple never sees it.
+Without it the script signs ad-hoc, and macOS asks again after every rebuild. `SIGN_IDENTITY="-"` forces ad-hoc;
+`SIGN_IDENTITY="<certificate name>"` uses a certificate from your login keychain. The script never picks your own
+Apple certificates by itself, since those carry your name into the app.
 
 ```bash
 scripts/make-dmg.sh
