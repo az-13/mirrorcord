@@ -45,12 +45,17 @@ enum DeveloperImage {
         let mounted = try isMountedByImageMounter(device)
         if dryRun {
             status("dry run: cryptex \(installed ?? "not installed"), \(mounted ? "mounted" : "not mounted")")
-        } else if mounted {
-            throw NativeError("the developer disk image is loaded but the iPhone doesn't offer touch input. Restart the iPhone and try again")
-        } else if let installed {
-            // Installed but not mounted (its image was unmounted): installing over it fails, so it goes first.
-            Log.info("developer image: the \(installed) cryptex is installed but not mounted; reinstalling it")
-            try cryptexd.uninstall(Cryptexd.ddiIdentifier)
+        } else {
+            if mounted {
+                let mounter = try ImageMounter(device.lockdown)
+                defer { mounter.close() }
+                try unmountForeignImage(mounter, status: status)
+            }
+            if let installed {
+                // Installed but not mounted (its image was unmounted): installing over it fails, so it goes first.
+                Log.info("developer image: the \(installed) cryptex is installed but not mounted; reinstalling it")
+                try cryptexd.uninstall(Cryptexd.ddiIdentifier)
+            }
         }
 
         let files = try fetch(folder: cryptexFolder, payloads: Array(cryptexFiles.values), status: status) { manifest in
@@ -128,7 +133,8 @@ enum DeveloperImage {
         let mounter = try ImageMounter(device.lockdown)
         defer { mounter.close() }
         if try mounter.isMounted("Personalized"), !dryRun {
-            throw NativeError("the developer disk image is loaded but the iPhone doesn't offer touch input. Restart the iPhone and try again")
+            try unmountForeignImage(mounter, status: status)
+            try mounter.reconnect()
         }
         guard let ids = try mounter.request(["Command": "QueryPersonalizationIdentifiers"])["PersonalizationIdentifiers"] as? [String: Any],
               let board = number(ids["BoardId"]), let chip = number(ids["ChipID"]) else {
@@ -223,6 +229,25 @@ enum DeveloperImage {
             }
         }
         return entry
+    }
+
+    /// A developer image is loaded, yet the iPhone doesn't offer touch input (Mirrorcord only loads one when it's
+    /// missing). That happens when another tool, such as i4Tools or 3uTools, loaded an image of its own that lacks the
+    /// touch service. It's taken out so Apple's current image can go in; until 1.2.2 this asked for a restart.
+    private static func unmountForeignImage(_ mounter: ImageMounter, status: Status) throws {
+        let path = (try? mounter.mountPaths("Personalized"))?.first ?? "/System/Developer"
+        Log.info("developer image: an image is loaded at \(path) but touch input is missing (another tool's?); unloading it")
+        status("Replacing developer tools another app loaded…")
+        do {
+            try mounter.unmount("Personalized", at: path)
+        } catch {
+            Log.info("developer image: couldn't unload it: \(error)")
+            throw NativeError("another app's developer tools are loaded and the iPhone wouldn't unload them. Restart the iPhone and try again")
+        }
+        if try mounter.isMounted("Personalized") {
+            throw NativeError("another app's developer tools are still loaded. Restart the iPhone and try again")
+        }
+        Log.info("developer image: unloaded the other image")
     }
 
     private static func isMountedByImageMounter(_ device: NativeDevice) throws -> Bool {
@@ -428,6 +453,22 @@ final class ImageMounter {
         // LookupImage can come back empty for a mounted image (seen on iOS 27); CopyDevices lists it.
         let devices = try request(["Command": "CopyDevices"])
         return (devices["EntryList"] as? [[String: Any]] ?? []).contains { $0["DiskImageType"] as? String == type }
+    }
+
+    /// Where images of this type are mounted (a personalized developer image normally sits at /System/Developer).
+    func mountPaths(_ type: String) throws -> [String] {
+        let devices = try request(["Command": "CopyDevices"])
+        return (devices["EntryList"] as? [[String: Any]] ?? [])
+            .filter { $0["DiskImageType"] as? String == type }
+            .compactMap { $0["MountPath"] as? String }
+    }
+
+    /// Unmounts an image, as pymobiledevice3 does: the iPhone answers with an Error key when it refuses.
+    func unmount(_ type: String, at path: String) throws {
+        let reply = try request(["Command": "UnmountImage", "ImageType": type, "MountPath": path, "ImageSignature": Data()])
+        if let error = reply["Error"] {
+            throw NativeError("UnmountImage: \(reply["DetailedError"] as? String ?? "\(error)")")
+        }
     }
 }
 

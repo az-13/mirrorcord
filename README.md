@@ -93,7 +93,7 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
 | Wireless | Not built. See "Wireless?" below. |
-| Signature | Ad-hoc, not notarized. See "Install" for how to open it the first time. |
+| Signature | Its own self-signed certificate (no personal name), not notarized. macOS keeps the Camera and Microphone permission across updates from 1.2.2 on. See "Install" for how to open it the first time. |
 
 So far this is tested on one iPhone and one Mac. If you try it on yours, please [say how it went](https://github.com/az-13/mirrorcord/discussions/1),
 whether it worked or not.
