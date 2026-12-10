@@ -21,7 +21,8 @@ See and control your iPhone from your Mac over a USB cable: click to tap, drag t
 Think <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>, but for iPhone. Free, no jailbreak, no account.</p>
 
 <p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ Download Mirrorcord for Mac</b></a> (universal, macOS 13 or later)<br>
-Tried it? <a href="https://github.com/az-13/mirrorcord/discussions/1">Tell me how it went on your iPhone and Mac</a>.</p>
+Tried it? <a href="https://github.com/az-13/mirrorcord/discussions/1">Tell me how it went on your iPhone and Mac</a>.<br>
+Useful? A ⭐ star on GitHub helps other people find it.</p>
 
 <p align="center">
   <img src="docs/hero.png" alt="Three Mirrorcord windows mirroring an iPhone: the Stopwatch, the Calculator, and this project's page on GitHub" width="100%">

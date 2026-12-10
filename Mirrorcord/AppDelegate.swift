@@ -32,6 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(URL(string: "https://github.com/az-13/mirrorcord/discussions/1")!)
     }
 
+    /// The project page, where the Star button is.
+    @objc func starOnGitHub() { NSWorkspace.shared.open(MirrorWindowController.repoPage) }
+
     /// The bug report form, which asks for the Mac, macOS, iPhone and iOS versions.
     @objc func reportProblem() {
         NSWorkspace.shared.open(URL(string: "https://github.com/az-13/mirrorcord/issues/new?template=bug_report.yml")!)
@@ -124,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .separator(),
             item("Send Feedback…", #selector(sendFeedback), target: self),
             item("Report a Problem…", #selector(reportProblem), target: self),
+            item("Star Mirrorcord on GitHub…", #selector(starOnGitHub), target: self),
             .separator(),
             item("Show Log File", #selector(showLog), target: self),
         ])

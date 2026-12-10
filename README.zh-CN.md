@@ -21,7 +21,8 @@
 可以把它理解成 iPhone 版的 <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>。免费，不用越狱，不用登录账号。</p>
 
 <p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ 下载 Mac 版 Mirrorcord</b></a>（通用版，macOS 13 或更高版本）<br>
-试用过了？<a href="https://github.com/az-13/mirrorcord/discussions/1">告诉我在你的 iPhone 和 Mac 上效果如何</a>（中文、英文都可以）。</p>
+试用过了？<a href="https://github.com/az-13/mirrorcord/discussions/1">告诉我在你的 iPhone 和 Mac 上效果如何</a>（中文、英文都可以）。<br>
+觉得有用？在 GitHub 上点个 ⭐ Star，能帮更多人找到它。</p>
 
 <p align="center"><sub>本文是英文 README 的翻译，如有出入，以<a href="README.md">英文版</a>为准。</sub></p>
 

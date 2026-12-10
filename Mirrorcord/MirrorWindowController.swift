@@ -220,6 +220,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             window?.title = name
             window?.makeFirstResponder(mirror)
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
+            noteLiveSession()
         case .failed(let message):
             mirror.isLive = false
             mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Couldn't show the iPhone",
@@ -293,6 +294,62 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func useNativeEngine() { setEngine(.native) }
     @objc func usePythonEngine() { setEngine(.python) }
+
+    // MARK: One-time request for a GitHub star
+
+    static let repoPage = URL(string: "https://github.com/az-13/mirrorcord")!
+    private static let liveSessionsKey = "liveSessions"
+    private static let starAskedKey = "starPromptShown"
+    private var countedThisLaunch = false
+    private var starAskPending = false
+
+    /// Counts launches where the picture worked. From the third one, after a couple of minutes of use, Mirrorcord
+    /// asks once whether the user would star the project. It never asks again, whatever the answer.
+    private func noteLiveSession() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.starAskedKey) else { return }
+        if !countedThisLaunch {
+            countedThisLaunch = true
+            defaults.set(defaults.integer(forKey: Self.liveSessionsKey) + 1, forKey: Self.liveSessionsKey)
+        }
+        guard defaults.integer(forKey: Self.liveSessionsKey) >= 3 else { return }
+        let testDelay = defaults.double(forKey: "starPromptDelay")   // for testing: -starPromptDelay 5
+        scheduleStarAsk(after: testDelay > 0 ? testDelay : 120)
+    }
+
+    private func scheduleStarAsk(after delay: Double) {
+        guard !starAskPending else { return }
+        starAskPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.starAskPending = false
+            self.askForStar()
+        }
+    }
+
+    private func askForStar() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.starAskedKey), mirror.isLive else { return }
+        // Wait until the user is looking at the window and nothing else is on it.
+        guard NSApp.isActive, let window, window.isVisible, window.attachedSheet == nil, !installer.isRunning else {
+            scheduleStarAsk(after: 30); return
+        }
+        defaults.set(true, forKey: Self.starAskedKey)
+        Log.info("asking once for a GitHub star")
+        let alert = NSAlert()
+        alert.messageText = "Is Mirrorcord useful to you?"
+        alert.informativeText = """
+        Mirrorcord is free and open source. A star on GitHub helps other people find it.
+
+        Mirrorcord won't ask again. You can always find this in Help > Star Mirrorcord on GitHub.
+        """
+        alert.addButton(withTitle: "Star on GitHub")
+        alert.addButton(withTitle: "No Thanks").keyEquivalent = "\u{1b}"
+        alert.beginSheetModal(for: window) { response in
+            Log.info("star request: \(response == .alertFirstButtonReturn ? "opened GitHub" : "no thanks")")
+            if response == .alertFirstButtonReturn { NSWorkspace.shared.open(Self.repoPage) }
+        }
+    }
 
     // MARK: One-time setup of the Python engine
 
