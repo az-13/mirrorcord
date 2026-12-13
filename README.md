@@ -50,7 +50,8 @@ the Mac keyboard types into the iPhone, a long press opens Copy, and the camera 
   (pymobiledevice3). Pick one on the welcome screen or in Device > Control Engine
 - 📸 **Extras:** screenshot to Desktop, Keep on Top, follows the phone's rotation, built-in latency meter
 - 💻 **Runs where iPhone Mirroring can't:** macOS 13 Ventura or later, Intel Macs without a T2 chip,
-  OpenCore Legacy Patcher Macs
+  OpenCore Legacy Patcher Macs, and the EU, where Apple keeps iPhone Mirroring switched off
+  ([more](https://az-13.github.io/mirrorcord/iphone-mirroring-eu/))
 - 🔓 **No jailbreak and nothing hacked:** it uses the iPhone's own screen-capture feed (the one QuickTime uses) and
   the developer input services Xcode uses
 
@@ -70,6 +71,7 @@ exactly that wall on an Early 2015 MacBook Pro running a patched macOS. So I bui
 | Mac | Apple silicon, or Intel with a T2 chip | Any Mac that runs macOS 13 or later, Intel or Apple silicon, OCLP-patched Macs included |
 | macOS | Sequoia 15 or later | 13 Ventura or later |
 | iPhone | iOS 18 or later, same Apple Account | Tested on iOS 27.0. The picture uses the same feed as QuickTime Player. |
+| Works in the EU | No | Yes |
 | Connection | Wireless | USB cable |
 | iPhone setup | Signed in to the same Apple Account | Trust this Mac. Developer Mode on, for control only |
 | Sound on the Mac | Yes | Yes |
