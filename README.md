@@ -341,9 +341,7 @@ Logs: `~/Library/Logs/Mirrorcord.log` (also in Console.app, subsystem `io.github
 
 ## Credits
 
-Made by [az-13](https://github.com/az-13), built together with [Claude Code](https://claude.com/claude-code)
-(Anthropic's AI coding assistant). Claude wrote much of the code and ran the latency measurements. The native
-control code follows the protocol work published by [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)
+Made by [az-13](https://github.com/az-13). The native control code follows the protocol work published by [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)
 (doronz88 and contributors), which 1.0 used directly.
 
 ## License

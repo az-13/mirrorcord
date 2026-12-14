@@ -329,8 +329,7 @@ tools/selftest.sh
 
 ## 致谢
 
-由 [az-13](https://github.com/az-13) 制作，与 [Claude Code](https://claude.com/claude-code)
-（Anthropic 的 AI 编程助手）合作完成。Claude 编写了大部分代码，并做了延迟测量。原生控制代码参照了
+由 [az-13](https://github.com/az-13) 制作。原生控制代码参照了
 [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)（doronz88 及贡献者）公开的协议研究，
 1.0 版直接使用了它。
 
