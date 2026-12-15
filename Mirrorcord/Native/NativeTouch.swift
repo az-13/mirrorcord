@@ -71,12 +71,17 @@ final class IndigoHID {
 
     var isOpen: Bool { connection.isOpen }
 
-    /// `x`, `y`: 0...1 on the panel in its native portrait orientation.
-    func touch(_ phase: Phase, x: Double, y: Double) throws {
+    /// `x`, `y`: 0...1 on the panel in its native portrait orientation. `second`: a second finger, for pinches
+    /// (CoreDevice's digitizer event carries `pointOne` and an optional `pointTwo`).
+    func touch(_ phase: Phase, x: Double, y: Double, second: (x: Double, y: Double)? = nil) throws {
+        func point(_ x: Double, _ y: Double) -> XPC {
+            .dict([("x", .double(min(max(x, 0), 1))), ("y", .double(min(max(y, 0), 1)))])
+        }
+        var payload: [(String, XPC)] = [("pointOne", point(x, y))]
+        if let second { payload.append(("pointTwo", point(second.x, second.y))) }
         try connection.send(.dict([
             ("messageType", .string("IndigoDigitizerEvent")),
-            ("payload", .dict([
-                ("pointOne", .dict([("x", .double(min(max(x, 0), 1))), ("y", .double(min(max(y, 0), 1)))])),
+            ("payload", .dict(payload + [
                 ("eventType", .uint64(phase.rawValue)),
                 ("edge", .uint64(0)),
                 ("target", .uint64(0)),   // the main screen

@@ -220,7 +220,7 @@ final class NativeControl: ControlBackend {
         let op = message["op"] as? String ?? ""
         switch op {
         case "down", "move", "up":
-            try touch(hid, op, message["x"], message["y"])
+            try touch(hid, op, message["x"], message["y"], second: (message["x2"], message["y2"]))
         case "path":
             guard let points = message["points"] as? [[Double]], let last = points.last, last.count >= 2 else {
                 throw NativeError("bad path")
@@ -275,13 +275,18 @@ final class NativeControl: ControlBackend {
         return nil
     }
 
-    private func touch(_ hid: IndigoHID, _ op: String, _ x: Any?, _ y: Any?) throws {
-        guard let u = (x as? Double) ?? (x as? NSNumber)?.doubleValue, let v = (y as? Double) ?? (y as? NSNumber)?.doubleValue else {
-            throw NativeError("touch without a position")
-        }
+    /// `second`: the other finger of a pinch, when the message has one (`x2`, `y2`).
+    private func touch(_ hid: IndigoHID, _ op: String, _ x: Any?, _ y: Any?, second: (Any?, Any?) = (nil, nil)) throws {
+        func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as? NSNumber)?.doubleValue }
+        guard let u = number(x), let v = number(y) else { throw NativeError("touch without a position") }
         lock.lock(); let rotation = orientation; lock.unlock()
         let (px, py) = Self.toPanel(u, v, rotation)
-        try hid.touch(op == "down" ? .down : op == "up" ? .up : .move, x: px, y: py)
+        var other: (x: Double, y: Double)?
+        if let u2 = number(second.0), let v2 = number(second.1) {
+            let (qx, qy) = Self.toPanel(u2, v2, rotation)
+            other = (qx, qy)
+        }
+        try hid.touch(op == "down" ? .down : op == "up" ? .up : .move, x: px, y: py, second: other)
     }
 
     private func press(_ hid: IndigoHID, _ name: String, hold: Double) throws {

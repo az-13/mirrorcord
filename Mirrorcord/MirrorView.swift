@@ -82,6 +82,9 @@ final class MirrorView: NSView {
     private var scrollOffset: CGPoint = .zero
     /// True once a trackpad swipe has put its finger down on the iPhone (it's then streamed live, like a drag).
     private var scrollFingerDown = false
+    /// A trackpad pinch in progress: where it's centred (view points) and how far it has opened (1 = as it started).
+    private var pinchCenter: CGPoint?
+    private var pinchScale: CGFloat = 1
     private var wheelTimer: Timer?
 
     override init(frame: NSRect) {
@@ -238,7 +241,9 @@ final class MirrorView: NSView {
 
     override func scrollWheel(with event: NSEvent) {
         guard isLive, remote != nil else { return }
+        direct.noteInput()
         if !event.momentumPhase.isEmpty { return }   // ignore macOS's inertia; iOS adds its own
+        if pinchCenter != nil { return }   // two fingers on the trackpad are pinching, not swiping
         let p = convert(event.locationInWindow, from: nil)
         let r = videoRect
         guard r.width > 0, normalized(p) != nil || !scrollPath.isEmpty else { return }
@@ -277,6 +282,54 @@ final class MirrorView: NSView {
             wheelTimer?.invalidate()
             wheelTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { [weak self] _ in self?.endScroll() }
         }
+    }
+
+    // MARK: Trackpad pinch = two-finger pinch on the iPhone; smart zoom (two-finger double-tap) = double tap
+
+    /// How far apart the two iPhone fingers start, as a share of the screen's width, and how much a trackpad pinch
+    /// opens them: macOS reports a full pinch as roughly +1, which feels too small on a phone without a boost.
+    static let pinchStartSpread: CGFloat = 0.2
+    static let pinchBoost: CGFloat = 1.5
+
+    override func magnify(with event: NSEvent) {
+        guard isLive, let remote, remote.canPinch else { super.magnify(with: event); return }
+        direct.noteInput()
+        let p = convert(event.locationInWindow, from: nil)
+        if event.phase.contains(.began) || (pinchCenter == nil && event.phase.contains(.changed)) {
+            guard normalized(p) != nil else { return }
+            liftScrollFinger()
+            scrollPath = []
+            pinchCenter = p
+            pinchScale = 1
+            let (a, b) = pinchFingers()
+            remote.livePinch(.down, a, b)
+        }
+        guard pinchCenter != nil else { return }
+        pinchScale = min(max(pinchScale * (1 + event.magnification), 0.2), 8)
+        let (a, b) = pinchFingers()
+        if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            remote.livePinch(.up, a, b)
+            pinchCenter = nil
+        } else {
+            remote.livePinch(.move, a, b)
+        }
+    }
+
+    /// The two iPhone fingers for the pinch as it stands, side by side around where it started.
+    private func pinchFingers() -> (CGPoint, CGPoint) {
+        let center = pinchCenter ?? .zero
+        let spread = min(max(pow(pinchScale, Self.pinchBoost), 0.3), 4.5)
+        let half = videoRect.width * Self.pinchStartSpread * spread / 2
+        let a = normalized(CGPoint(x: center.x - half, y: center.y), clamp: true) ?? .zero
+        let b = normalized(CGPoint(x: center.x + half, y: center.y), clamp: true) ?? .zero
+        return (a, b)
+    }
+
+    override func smartMagnify(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        guard isLive, let remote, let n = normalized(p) else { super.smartMagnify(with: event); return }
+        direct.noteInput()
+        remote.doubleTap(atNormalized: n)
     }
 
     /// Ends a live trackpad swipe on the iPhone where the finger is now.

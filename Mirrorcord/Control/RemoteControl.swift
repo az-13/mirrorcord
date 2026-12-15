@@ -75,6 +75,8 @@ final class RemoteControl {
     /// Bumped by `stop()`, so a start that was still under way when control stopped or switched engine is dropped.
     private var generation = 0
     private var touchIsDown = false
+    /// A two-finger pinch is on the iPhone (from a trackpad pinch).
+    private var pinchIsDown = false
 
     // WebDriverAgent backend
     private var forwarder: PortForwarder?
@@ -207,6 +209,7 @@ final class RemoteControl {
                 guard let self, self.helper === helper else { return }
                 self.helper = nil
                 self.touchIsDown = false
+                self.pinchIsDown = false
                 self.failures += 1
                 if self.enabled { self.state = .helperNotRunning(Self.friendly(reason)) }
             }
@@ -286,6 +289,7 @@ final class RemoteControl {
         switch phase {
         case .down:
             guard state.isReady else { hintNotReady(); return }
+            guard !pinchIsDown else { return }
             touchIsDown = true
             helperSend(["op": "down", "x": p.x, "y": p.y], kind: "touch")
         case .move:
@@ -297,6 +301,37 @@ final class RemoteControl {
             probe.arm()   // iPhone buttons act when the finger lifts, so time from the release
             helper?.send(["op": "up", "x": p.x, "y": p.y], kind: "touch")
         }
+    }
+
+    /// Whether a trackpad pinch can become a two-finger pinch on the iPhone: only the native engine sends two fingers.
+    var canPinch: Bool { !usesWDA && helper is NativeControl }
+
+    /// Two live fingers, `a` and `b`, normalized like `liveTouch`. Pinching them apart zooms in.
+    func livePinch(_ phase: TouchPhase, _ a: CGPoint, _ b: CGPoint) {
+        guard canPinch else { return }
+        let message: [String: Any] = ["op": phase.rawValue, "x": a.x, "y": a.y, "x2": b.x, "y2": b.y]
+        switch phase {
+        case .down:
+            guard state.isReady else { hintNotReady(); return }
+            guard !touchIsDown else { return }
+            pinchIsDown = true
+            helperSend(message, kind: "touch")
+        case .move:
+            guard pinchIsDown else { return }
+            helper?.send(message)
+        case .up:
+            guard pinchIsDown else { return }
+            pinchIsDown = false
+            helper?.send(message, kind: "touch")
+        }
+    }
+
+    /// A double tap, for the trackpad's smart zoom (two-finger double-tap): apps zoom in and out on a double tap.
+    func doubleTap(atNormalized point: CGPoint) {
+        guard !usesWDA else { return }
+        let p = [point.x, point.y]
+        helperSend(["op": "path", "points": [p + [0], p + [0.04]]], kind: "tap")
+        helperSend(["op": "path", "points": [p + [0.05], p + [0.09]]], kind: "tap")
     }
 
     /// The same mouse gesture, classified once the button is released. Only WebDriverAgent needs this.

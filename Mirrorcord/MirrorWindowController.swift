@@ -150,6 +150,18 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         window.setFrame(frame, display: true, animate: window.isVisible)
     }
 
+    // MARK: Drawing only what can be seen
+
+    func windowDidChangeOcclusionState(_ notification: Notification) { updateDrawing() }
+    func windowDidBecomeKey(_ notification: Notification) { updateDrawing() }
+    func windowDidResignKey(_ notification: Notification) { updateDrawing() }
+
+    /// Hidden, minimized or covered: draw nothing. Visible behind another app: draw at most 30 fps.
+    private func updateDrawing() {
+        guard let window else { return }
+        mirror.direct.setWindow(visible: window.occlusionState.contains(.visible), focused: window.isKeyWindow)
+    }
+
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         let video = mirror.videoSize
         guard video.width > 0 else { return frameSize }
@@ -181,6 +193,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let direct = mirror.direct
         let statusBar = mirror.statusBar
         capture.onSampleBuffer = { sampleBuffer in
+            guard direct.wantsFrame() else { return }   // window hidden, or behind another app and this frame is extra
             statusBar.paint(sampleBuffer)   // the real time and battery go into the frame before it's shown
             direct.enqueue(sampleBuffer)
         }
