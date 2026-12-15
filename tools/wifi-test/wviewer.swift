@@ -138,7 +138,8 @@ final class Viewer: NSObject, URLSessionDataDelegate {
               + " H.264 \(VTIsHardwareDecodeSupported(kCMVideoCodecType_H264)); decoding \(h264 ? "H.264" : "HEVC")")
         http = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: queue)
         connect()
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in self.queue.addOperation { self.report() } }
+        // Common modes: keep reporting while a window is dragged or a menu is open.
+        RunLoop.main.add(Timer(timeInterval: 1, repeats: true) { _ in self.queue.addOperation { self.report() } }, forMode: .common)
     }
 
     func connect() { http?.dataTask(with: URL(string: base + "/stream.bin")!).resume() }
