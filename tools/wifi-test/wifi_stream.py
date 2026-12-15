@@ -241,6 +241,9 @@ class H264Relay:
             if key or self.gop:
                 self.gop = (self.gop + [msg])[-900:]
             for writer in list(self.clients):
+                if writer.is_closing():  # that viewer has gone (or reconnected): stop writing to it
+                    self.clients.discard(writer)
+                    continue
                 try:
                     writer.write(msg)
                 except Exception:
