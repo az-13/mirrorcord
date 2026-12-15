@@ -155,7 +155,10 @@ With the radio off (the user switched it off in Terminal), both 45 s runs had no
 steady: p95 only about 7 ms above p50, worst 71–97 ms. Taps' round trip was 24–26 ms (p95 30 ms), and the
 viewer had the picture ready 12 ms after arrival at p95. A watcher checked `awdl0` every 2 s for the whole
 2.5 minutes, and macOS never switched it back on by itself. CPU: tunnel and server 18 %, viewer 6 %, decoder
-service 5 % of one core. The library also holds a power assertion that
+service 5 % of one core. The kit itself, run view-only for 2 minutes with the radio off: 1 hiccup (142 ms) in
+107 s of steady capture, no packets lost, capture → Mac p50 43 / p95 50 ms, picture ready p95 8 ms after arrival.
+The phone's screen was mostly still (0.08 Mbit/s, ~42 fps of small changes), so this doesn't yet show smoothness
+under heavy motion. The library also holds a power assertion that
 keeps the phone's screen awake while the test runs.
 
 ## How to run
