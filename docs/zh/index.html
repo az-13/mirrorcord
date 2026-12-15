@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具（Intel、无 T2、OCLP 都能用）</title>
-<meta name="description" content="Mirrorcord 是 Apple「iPhone 镜像」的免费开源替代品。用一根 USB 线，在任何 macOS 13 或更高版本的 Mac 上实时显示并控制 iPhone，包括没有 T2 芯片的 Intel Mac 和 OpenCore Legacy Patcher 老款 Mac。">
+<meta name="description" content="Mirrorcord 是 Apple「iPhone 镜像」的免费开源替代品。通过 USB 线或 Wi-Fi，在任何 macOS 13 或更高版本的 Mac 上实时显示并控制 iPhone，包括没有 T2 芯片的 Intel Mac 和 OpenCore Legacy Patcher 老款 Mac。">
 <link rel="canonical" href="https://az-13.github.io/mirrorcord/zh/">
 <link rel="alternate" hreflang="en" href="https://az-13.github.io/mirrorcord/">
 <link rel="alternate" hreflang="zh-Hans" href="https://az-13.github.io/mirrorcord/zh/">
@@ -12,14 +12,14 @@
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具">
-<meta property="og:description" content="用 USB 线在 Mac 上查看并控制 iPhone。没有 T2 芯片的 Intel Mac 和 OCLP 老款 Mac 也能用。免费开源。">
+<meta property="og:description" content="通过 USB 线或 Wi-Fi 在 Mac 上查看并控制 iPhone。没有 T2 芯片的 Intel Mac 和 OCLP 老款 Mac 也能用。免费开源。">
 <meta property="og:url" content="https://az-13.github.io/mirrorcord/zh/">
 <meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具">
-<meta name="twitter:description" content="用 USB 线在 Mac 上查看并控制 iPhone，不需要 T2 芯片。免费开源。">
+<meta name="twitter:description" content="通过 USB 线或 Wi-Fi 在 Mac 上查看并控制 iPhone，不需要 T2 芯片。免费开源。">
 <meta name="twitter:image" content="https://az-13.github.io/mirrorcord/banner.png">
 <link rel="icon" href="../icon.png">
 <script type="application/ld+json">
@@ -29,10 +29,10 @@
   "name": "Mirrorcord",
   "alternateName": "Pocketpane",
   "inLanguage": "zh-Hans",
-  "description": "Apple「iPhone 镜像」的免费开源替代品，适用于没有 T2 芯片的 Mac。通过 USB 实时显示并控制 iPhone。",
+  "description": "Apple「iPhone 镜像」的免费开源替代品，适用于没有 T2 芯片的 Mac。通过 USB 或 Wi-Fi 实时显示并控制 iPhone。",
   "operatingSystem": "macOS 13 or later",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "1.2.4",
+  "softwareVersion": "2.0.0",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://az-13.github.io/mirrorcord/zh/",
   "downloadUrl": "https://github.com/az-13/mirrorcord/releases/latest",
@@ -50,13 +50,15 @@
   "inLanguage": "zh-Hans",
   "mainEntity": [
     { "@type": "Question", "name": "没有 T2 芯片的 Mac 能用「iPhone 镜像」吗？",
-      "acceptedAnswer": { "@type": "Answer", "text": "Apple 的「iPhone 镜像」需要 Apple 芯片或 T2 芯片，所以在老款 Intel Mac 上用不了，即使 App 显示出来了也不行。Mirrorcord 是一个免费的替代品：在任何 macOS 13 或更高版本的 Mac 上，通过 USB 线显示并控制你的 iPhone。" } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Apple 的「iPhone 镜像」需要 Apple 芯片或 T2 芯片，所以在老款 Intel Mac 上用不了，即使 App 显示出来了也不行。Mirrorcord 是一个免费的替代品：在任何 macOS 13 或更高版本的 Mac 上，通过 USB 线或 Wi-Fi 显示并控制你的 iPhone。" } },
     { "@type": "Question", "name": "OpenCore Legacy Patcher（OCLP）的 Mac 能用吗？",
       "acceptedAnswer": { "@type": "Answer", "text": "可以。它就是在一台通过 OpenCore Legacy Patcher 运行 macOS 13 Ventura 的 Early 2015 MacBook Pro 上开发的。" } },
     { "@type": "Question", "name": "有没有 iPhone 版的 scrcpy？",
       "acceptedAnswer": { "@type": "Answer", "text": "在 Mac 上，Mirrorcord 是最接近的：一个免费开源的 App，实时显示 iPhone 的屏幕，可以用鼠标、触控板和键盘轻点、滑动和打字。" } },
     { "@type": "Question", "name": "需要越狱吗？",
-      "acceptedAnswer": { "@type": "Answer", "text": "不需要。画面用的是 QuickTime Player 也在用的 USB 信号。控制用的是 iPhone 的开发者输入服务，也就是 Xcode 用的那些，所以需要打开开发者模式。" } },
+      "acceptedAnswer": { "@type": "Answer", "text": "不需要。用线时，画面用的是 QuickTime Player 也在用的 USB 信号。控制，以及通过 Wi-Fi 时的画面，用的是 iPhone 的开发者服务，也就是 Xcode 用的那些，所以需要打开开发者模式。" } },
+    { "@type": "Question", "name": "Mirrorcord 能通过 Wi-Fi 使用吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "可以，从 2.0 版起。Mirrorcord 打开时选 Wi-Fi。第一次需要把 iPhone 插一次线，让 Mac 和 iPhone 互相认识。之后只要两者在同一个 Wi-Fi 网络上就能用，不用线。" } },
     { "@type": "Question", "name": "免费吗？",
       "acceptedAnswer": { "@type": "Answer", "text": "免费。Mirrorcord 是 MIT 许可证的开源软件，不需要账号，没有广告和跟踪，iPhone 的画面也不会离开你的 Mac。" } }
   ]
@@ -98,11 +100,11 @@
   </header>
   <p class="muted" style="margin:8px 0 0"><a href="../">English</a> · 简体中文</p>
 
-  <p class="lead">免费的 Mac 端 iPhone 投屏和控制工具。在 Mac 的窗口里实时显示 iPhone，用鼠标、触控板和键盘直接操作它，只需要一根 USB 线。</p>
+  <p class="lead">免费的 Mac 端 iPhone 投屏和控制工具。在 Mac 的窗口里实时显示 iPhone，用鼠标、触控板和键盘直接操作它，用 USB 线或 Wi-Fi 都可以。</p>
   <p class="muted">给用不了 Apple「iPhone 镜像」的 Mac 用：没有 T2 芯片的 Intel Mac、OpenCore Legacy Patcher 老款 Mac，以及任何 macOS 13 Ventura 或更高版本的 Mac。免费开源，不用越狱，不用登录账号。</p>
 
   <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">下载 Mac 版</a>
-  <p class="muted" style="margin:0">版本 1.2.4 · macOS 13 或更高版本 · 支持 Intel 和 Apple 芯片 ·
+  <p class="muted" style="margin:0">版本 2.0.0 · macOS 13 或更高版本 · 支持 Intel 和 Apple 芯片 ·
   <a href="https://github.com/az-13/mirrorcord/blob/main/README.zh-CN.md">GitHub 上的源代码和中文说明</a></p>
 
   <figure>
@@ -113,9 +115,10 @@
   <h2>它能做什么</h2>
   <ul>
     <li><b>实时画面</b>：最高每秒 60 帧，画面到达后约 12 毫秒就显示在 Mac 屏幕上。</li>
-    <li><b>控制</b>：点击就是轻点，拖动或触控板双指滑动就是滚动，右键是长按，还可以直接往 iPhone 里打字。⌘V 发送 Mac 的剪贴板，中文也可以这样粘贴过去。</li>
+    <li><b>用线还是 Wi-Fi</b>：每次打开 Mirrorcord 时选一个。Wi-Fi 需要先插一次线来设置。</li>
+    <li><b>控制</b>：点击就是轻点，拖动或触控板双指滑动就是滚动，双指捏合可以缩放，右键是长按，还可以直接往 iPhone 里打字。⌘V 发送 Mac 的剪贴板，中文也可以这样粘贴过去。</li>
     <li><b>按键</b>：主屏幕、App 切换器、音量和锁屏，可以在窗口里点，也可以用快捷键。</li>
-    <li><b>声音</b>：iPhone 的声音在 Mac 上播放。</li>
+    <li><b>声音</b>：用线连接时，iPhone 的声音在 Mac 上播放。</li>
     <li><b>其他</b>：截图保存到桌面、窗口置顶、跟随屏幕旋转。</li>
   </ul>
 
@@ -124,7 +127,7 @@
     <tr><th></th><th>iPhone 镜像</th><th>Mirrorcord</th></tr>
     <tr><td>Mac</td><td>Apple 芯片，或带 T2 芯片的 Intel Mac</td><td>任何 macOS 13 或更高版本的 Mac，包括 OCLP 机器</td></tr>
     <tr><td>macOS</td><td>Sequoia 15 或更高版本</td><td>13 Ventura 或更高版本</td></tr>
-    <tr><td>连接方式</td><td>无线</td><td>USB 线</td></tr>
+    <tr><td>连接方式</td><td>无线</td><td>USB 线或 Wi-Fi（Wi-Fi 需要先插一次线）</td></tr>
     <tr><td>价格</td><td>系统自带</td><td>免费开源（MIT）</td></tr>
   </table>
 
@@ -132,21 +135,22 @@
   <ol>
     <li><a href="https://github.com/az-13/mirrorcord/releases/latest">下载 .dmg</a>，打开它，把 Mirrorcord 拖进“应用程序”。</li>
     <li>这个 App 没有经过 Apple 公证，所以第一次打开会被 macOS 拦住：打开“系统设置” &gt; “隐私与安全性”，点 <b>“仍要打开”</b> 并确认。只需要做一次。</li>
-    <li>用 USB 线连接 iPhone，解锁，点 <b>“信任”</b>。macOS 请求摄像头和麦克风权限时点“好”（macOS 就是这样看待连接的 iPhone 的屏幕和声音的，不会录制或上传任何东西）。从 1.2.2 起，更新后不会再重复询问。</li>
-    <li>要控制手机，需要在 iPhone 上打开开发者模式（“设置” &gt; “隐私与安全性”）。如果没打开，Mirrorcord 会告诉你怎么做。</li>
+    <li>选 <b>Cable</b>（用线）或 <b>Wi-Fi</b>。两种方式都要用 USB 线连接 iPhone，解锁，点 <b>“信任”</b>（Wi-Fi 只需要第一次这样做）。</li>
+    <li><b>用线：</b>macOS 请求摄像头和麦克风权限时点“好”（macOS 就是这样看待连接的 iPhone 的屏幕和声音的，不会录制或上传任何东西）。从 1.2.2 起，更新后不会再重复询问。<b>Wi-Fi：</b>如果 Mirrorcord 提示，点 <b>Turn On Wi-Fi</b>，然后拔掉线。</li>
+    <li>要控制手机，以及使用 Wi-Fi，需要在 iPhone 上打开开发者模式（“设置” &gt; “隐私与安全性”）。如果没打开，Mirrorcord 会告诉你怎么做。</li>
   </ol>
 
   <h2>常见问题</h2>
   <h3>没有 T2 芯片的 Mac 能用「iPhone 镜像」吗？</h3>
-  <p>Apple 的「iPhone 镜像」需要 Apple 芯片或 T2 芯片。在老款 Intel Mac 上，这个 App 有时也会出现，比如通过 OpenCore Legacy Patcher 装了新版 macOS 的机器，但它用不了。Mirrorcord 可以通过 USB 线在这些 Mac 上使用。</p>
+  <p>Apple 的「iPhone 镜像」需要 Apple 芯片或 T2 芯片。在老款 Intel Mac 上，这个 App 有时也会出现，比如通过 OpenCore Legacy Patcher 装了新版 macOS 的机器，但它用不了。Mirrorcord 可以通过 USB 线或 Wi-Fi 在这些 Mac 上使用。</p>
   <h3>有没有 iPhone 版的 scrcpy？</h3>
   <p>在 Mac 上，Mirrorcord 是最接近的：一个免费开源的 App，实时显示 iPhone 的屏幕，让你从电脑上控制它。</p>
   <h3>需要越狱吗？</h3>
-  <p>不需要。画面是 QuickTime Player 也在用的 USB 信号。控制用的是 iPhone 的开发者输入服务，也就是 Xcode 用的那些，所以需要打开开发者模式。</p>
+  <p>不需要。用线时，画面是 QuickTime Player 也在用的 USB 信号。控制，以及通过 Wi-Fi 时的画面，用的是 iPhone 的开发者服务，也就是 Xcode 用的那些，所以需要打开开发者模式。</p>
   <h3>用了爱思助手之类的工具后控制不了？</h3>
   <p>这些工具可能会给 iPhone 加载一个缺少触控服务的开发者镜像。从 1.2.2 起，Mirrorcord 会自动把它卸载，再加载 Apple 当前的版本；如果 iPhone 拒绝卸载，重启 iPhone 也能解决。</p>
-  <h3>支持无线吗？</h3>
-  <p>暂时不支持。只用 USB，这样速度更快。</p>
+  <h3>能通过 Wi-Fi 使用吗？</h3>
+  <p>可以，从 2.0 版起。Mirrorcord 打开时选 Wi-Fi。第一次需要把 iPhone 插一次线，让 Mac 和 iPhone 互相认识。之后只要两者在同一个 Wi-Fi 网络上就能用，不用线。画面最高每秒 60 帧，硬件解码。</p>
   <h3>控制有多快？</h3>
   <p>一次点击几毫秒就能到达 iPhone。出画面后约 0.3 秒就能开始控制，打字也是约 0.3 秒就能开始。</p>
 

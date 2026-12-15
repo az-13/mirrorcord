@@ -17,7 +17,7 @@
 # Mirrorcord: free iPhone mirroring and control for any Mac
 
 <p align="center"><b>An open-source alternative to Apple's iPhone Mirroring, for Macs that can't run it.</b><br>
-See and control your iPhone from your Mac over a USB cable: click to tap, drag to swipe, type to type.<br>
+See and control your iPhone from your Mac, over a USB cable or Wi-Fi: click to tap, drag to swipe, type to type.<br>
 Think <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>, but for iPhone. Free, no jailbreak, no account.</p>
 
 <p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ Download Mirrorcord for Mac</b></a> (universal, macOS 13 or later)<br>
@@ -41,13 +41,16 @@ the Mac keyboard types into the iPhone, a long press opens Copy, and the camera 
 
 ## Features
 
-- 📱 **Live screen** over USB at up to 60 frames a second, drawn about 12 ms after it reaches the Mac
-- 🖱️ **Full control:** click to tap, drag to swipe, two-finger trackpad swipes, right-click or hold for long press
+- 📱 **Live screen** over USB or Wi-Fi at up to 60 frames a second, drawn about 12 ms after it reaches the Mac
+- 📶 **Cable or Wi-Fi, your choice:** Mirrorcord asks each time it opens. Wi-Fi needs the cable once, so the Mac and
+  the iPhone can meet ([more](#wi-fi))
+- 🖱️ **Full control:** click to tap, drag to swipe, two-finger trackpad swipes, pinch to zoom, right-click or hold
+  for long press
 - ⌨️ **Typing** straight into the iPhone, plus ⌘V to send the Mac's clipboard
 - 🔘 **Hardware buttons:** Home, App Switcher, Volume Up/Down and Lock, from the toolbar or with shortcuts
 - 🕘 **The real time and battery:** iOS shows 9:41 and a full battery in every USB capture. Mirrorcord puts the
   phone's real time and battery back, in iOS's own style, and the date goes in the window title
-- 🔊 **iPhone sound on your Mac**, with a mute toggle
+- 🔊 **iPhone sound on your Mac** over the cable, with a mute toggle
 - ⚡ **Two control engines:** the built-in Native engine (fast, nothing to install) or the Python one
   (pymobiledevice3). Pick one on the welcome screen or in Device > Control Engine
 - 📸 **Extras:** screenshot to Desktop, Keep on Top, follows the phone's rotation, built-in latency meter
@@ -74,12 +77,12 @@ exactly that wall on an Early 2015 MacBook Pro running a patched macOS. So I bui
 | macOS | Sequoia 15 or later | 13 Ventura or later |
 | iPhone | iOS 18 or later, same Apple Account | Tested on iOS 27.0. The picture uses the same feed as QuickTime Player. |
 | Works in the EU | No | Yes |
-| Connection | Wireless | USB cable |
-| iPhone setup | Signed in to the same Apple Account | Trust this Mac. Developer Mode on, for control only |
-| Sound on the Mac | Yes | Yes |
+| Connection | Wireless | USB cable or Wi-Fi (Wi-Fi needs the cable once) |
+| iPhone setup | Signed in to the same Apple Account | Trust this Mac. Developer Mode on, for control and for Wi-Fi |
+| Sound on the Mac | Yes | Over the cable |
 
-To be fair to Apple's version, it's wireless, polished and needs no setup. Mirrorcord is wired-only and a small
-independent project, but it works on Macs that Apple left out.
+To be fair to Apple's version, it's polished and needs no setup and no cable at all. Mirrorcord is a small
+independent project and needs the cable once before Wi-Fi works, but it works on Macs that Apple left out.
 
 Mirrorcord was called Pocketpane until version 1.1.
 
@@ -93,13 +96,15 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | Feature | Status |
 |---|---|
 | Live iPhone screen in a window (USB) | **Works.** The picture appears 4–9 s after launch, at 750×1334 and about 60 frames a second. |
-| Click / drag / trackpad / buttons -> iPhone | **Works** with either engine (see "How control works"). In the app, Native (the default) was ready 0.3 s after the picture, Python 6 s. Native needs no setup. |
-| Welcome screen, engine choice | **Works.** Shown on first launch; the engine can be switched any time in Device > Control Engine. |
+| Live iPhone screen over Wi-Fi (2.0) | **Works** (15 Dec 2026). The picture appears 2–3 s after you pick Wi-Fi, at 750×1334 and 55–60 frames a second with no dropped frames, decoded in hardware, using about 9% of the CPU with the window in front. |
+| Click / drag / trackpad / buttons -> iPhone | **Works** with either engine (see "How control works"). In the app, Native (the default) was ready 0.3 s after the picture, Python 6 s. Native needs no setup. Over Wi-Fi, control works too, always with Native. |
+| Welcome screen: cable or Wi-Fi, engine | **Works.** Shown on first launch. Cable or Wi-Fi is asked again each time Mirrorcord opens; the engine can be switched any time in Device > Control Engine. |
+| Wi-Fi first-time setup (the cable once, then Turn On Wi-Fi) | Built. Not yet tested with an iPhone that had never been plugged into the Mac, nor with the cable plugged in while on Wi-Fi. |
+| Pinch to zoom from the trackpad | Built, Native engine. |
 | Typing | Works for plain English letters, digits and symbols. For other text (accents, emoji), press ⌘V to send it through the iPhone's clipboard. |
 | Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Tested on the phone up to Apple's signature; the final load is tested only with the Python engine so far. |
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** are not yet tested on the phone. |
-| Wireless | Not built. See "Wireless?" below. |
 | Signature | Its own self-signed certificate (no personal name), not notarized. macOS keeps the Camera and Microphone permission across updates from 1.2.2 on. See "Install" for how to open it the first time. |
 
 So far this is tested on one iPhone and one Mac. If you try it on yours, please [say how it went](https://github.com/az-13/mirrorcord/discussions/1),
@@ -120,9 +125,10 @@ The phone's name on the welcome screen is hidden.</sub></p>
    Mirrorcord once. When macOS says it can't be opened, close that message (not Move to Trash). Then go to
    System Settings > Privacy & Security, scroll down, click **Open Anyway** and confirm. You only do this once.
    - Shortcut that sometimes works on macOS 13 and 14: right-click Mirrorcord in Applications and choose **Open**.
-3. The picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra setup on the
-   phone.
-4. The first time, a short welcome screen walks you through connecting and lets you pick a control engine. Keep
+3. On the cable, the picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra
+   setup on the phone. For Wi-Fi, see [Wi-Fi](#wi-fi).
+4. The first time, a short welcome screen asks whether to connect with the cable or over Wi-Fi, walks you through it,
+   and lets you pick a control engine. Keep
    **Native** (recommended): nothing to install, no Terminal, no Python. Control does need the iPhone's
    **Developer Mode**, because the input services it uses are part of Apple's
    developer image, and iOS 16 and later only load that image with Developer Mode on. If it's off, Mirrorcord
@@ -132,15 +138,23 @@ Prefer to build it yourself? See "Building".
 
 ## Using it
 
-1. Open Mirrorcord. The first time, the welcome screen shows these steps, and macOS asks for **Camera** and
-   **Microphone** access. Click OK.
-   macOS treats a USB iPhone's screen like a camera and its sound like a microphone. Nothing is recorded or sent
-   anywhere.
+Each time it opens, Mirrorcord asks **Cable or Wi-Fi?** with your last choice ready, so Return is enough. Switch
+any time in Device > Connect With Cable / Connect Over Wi-Fi.
+
+**With the cable:**
+
+1. The first time, the welcome screen shows these steps, and macOS asks for **Camera** and **Microphone** access.
+   Click OK. macOS treats a USB iPhone's screen like a camera and its sound like a microphone. Nothing is recorded
+   or sent anywhere.
 2. Plug the iPhone in with a USB cable, unlock it, and tap **Trust** if it asks.
 3. The screen appears in a few seconds. Viewing works without any setup.
-4. For control, click the hand button at the bottom. When the hand turns green, you can control the phone. The
-   very first time, and after an iOS update, this takes a few seconds longer while Mirrorcord loads Apple's
-   developer tools onto the phone (a 17 MB download, once per iOS version).
+
+**Over Wi-Fi:** after the one-time setup in [Wi-Fi](#wi-fi), keep the iPhone unlocked and on the same Wi-Fi network
+as the Mac. The screen appears in 2–3 seconds.
+
+**Control:** click the hand button at the bottom. When the hand turns green, you can control the phone. The very
+first time, and after an iOS update, this takes a few seconds longer while Mirrorcord loads Apple's developer tools
+onto the phone (a 17 MB download, once per iOS version).
 
 <img src="docs/window.png" alt="The Mirrorcord window with the iPhone Calculator and the control strip" width="300" align="right">
 
@@ -151,14 +165,18 @@ Controls:
 - **Two fingers on the trackpad** = swipe, live, in the same direction your fingers move. For example, fingers down on the
   Home Screen opens Search. This doesn't depend on your Mac's "natural scrolling" setting. A mouse wheel follows that
   setting, like any Mac app.
+- **Pinch** on the trackpad = pinch on the iPhone, centred on the pointer, so photos and maps zoom. A two-finger
+  double-tap sends a double tap. (Native engine.)
 - **Typing**: tap a text field on the iPhone first, then type. ⌘V sends the Mac's clipboard. While you type, the
   iPhone shows that its screen is being shared, and its camera and microphone pause (iOS needs a screen stream for
   the keyboard). Mirrorcord ends it 20 s after your last key, or when you quit.
 - **Window > Show Clicks** draws a circle where you click. It is off unless you turn it on.
 - **Device > Show Latency…** shows measured times.
 
-The strip under the screen, left to right: Home, App Switcher, Volume Down, Volume Up, Lock, then Screenshot (saves
-a PNG to your Desktop), Keep on Top (pin), and Control on/off (hand). The hand's colour shows the state:
+The strip under the screen, left to right: Home, App Switcher, Volume Down, Volume Up, Lock, then the connection
+(a cable or Wi-Fi symbol: on the cable, click it to choose Wi-Fi instead; on Wi-Fi, click it to pause or resume the AirDrop
+radio), Screenshot (saves a PNG to your Desktop), Keep on Top (pin), and Control on/off (hand). The hand's colour
+shows the state:
 
 - grey: off
 - orange: waiting for the phone
@@ -183,14 +201,18 @@ status bar: 9:41, full battery. Nothing on the Mac can switch that off, so Mirro
 phone's real clock and battery over USB (the same paired connection Finder uses; no Developer Mode needed) and redraws
 them into each frame before it is shown, copying iOS's own font weight and battery shape from the 9:41 it replaces.
 It costs about 5% of one CPU core and no delay. Signal and Wi-Fi stay at full bars: the iPhone doesn't share those
-over USB. Window > Show Real Time and Battery switches back to iOS's 9:41.
+over USB. Window > Show Real Time and Battery switches back to iOS's 9:41. Over Wi-Fi the iPhone sends its real
+status bar itself, signal included, so nothing is painted.
 
 Limits:
 
 - The iPhone must stay **unlocked**. Mirrorcord can lock it, but it never enters your passcode.
 - Secure screens (passcode entry, Apple Pay, some banking or password fields) may ignore remote touches or typing.
   That is iOS protecting you.
-- For control, Developer Mode must stay on (Settings > Privacy & Security > Developer Mode). The picture works without it.
+- For control, Developer Mode must stay on (Settings > Privacy & Security > Developer Mode). The cable's picture
+  works without it; Wi-Fi needs it for the picture too.
+- Over Wi-Fi, the iPhone and the Mac must be on the same network, and the iPhone shows that its screen is being
+  shared. iPhone sound comes over the cable only.
 
 ## Delay (measured 6 Dec 2026 on the setup above)
 
@@ -216,20 +238,45 @@ own screen-recording feed (the same one QuickTime Player uses). The Mac adds abo
   Device > Show Latency… shows the numbers.
 - An earlier run timed from the moment the button was pressed, with a simpler change detector: median about 165 ms.
 
-## Wireless?
+**Over Wi-Fi** (Dec 2026, same Mac and iPhone), the picture is a different stream, the one Xcode uses: letting go
+of a click -> the changed picture on the Mac took 30–70 ms in the taps measured. With the Mac's AirDrop radio paused
+(see [Wi-Fi](#wi-fi)), frames reach the Mac about 42 ms after the iPhone captures them (median; 50 ms for the slowest
+5%), with no hiccups. With the radio on, the median is about 53 ms, but about twice a second a frame is late: the
+slowest 5% take 250–300 ms, up to about 575 ms.
 
-Not built. On this Mac it would most likely be **slower**, not faster:
+## Wi-Fi
 
-- The video feed Mirrorcord uses (QuickTime's) only works over the cable.
-- iOS 27 has a newer streaming service, the one Xcode 27 uses, and the open-source pymobiledevice3 can receive it
-  over Wi-Fi after a one-time wireless pairing. But it sends **HEVC** video, and this Mac's Intel chip has no hardware HEVC
-  decoder (checked with VideoToolbox: hardware HEVC decode = false). The Mac would decode every frame in software,
-  which means more delay, a busy fan and a hot laptop.
-- Wi-Fi adds its own delay and hiccups.
-- pymobiledevice3's authors document a smearing glitch in that stream during fast motion.
-- It would be a whole new video path: several hours of work, and experimental.
+New in 2.0. Pick **Wi-Fi** when Mirrorcord asks, and it shows and controls the iPhone over your network, no cable.
 
-Touch control could go wireless on its own more easily, but the picture would still need the cable.
+**Setting it up, once:**
+
+1. Plug the iPhone into the Mac with a USB cable, unlock it, and tap **Trust** if it asks. This is the same pairing
+   Finder uses; Mirrorcord needs it to recognise the iPhone over Wi-Fi later.
+2. If Mirrorcord shows **Turn On Wi-Fi**, click it. That turns on the iPhone's "Show this iPhone when on Wi-Fi", the
+   same switch as in Finder. Mirrorcord only changes it when you click.
+3. Unplug the cable. From then on, the iPhone shows up whenever it's unlocked and on the same Wi-Fi network as the
+   Mac. Plugging it in to charge is fine: Mirrorcord stays on Wi-Fi until you pick the cable.
+
+Wi-Fi needs **Developer Mode** on the iPhone, for the picture as well as control, because the Wi-Fi picture comes from
+the developer services Xcode uses. Mirrorcord loads Apple's developer disk image over Wi-Fi when it's missing. On
+macOS 15 or later, click Allow if macOS asks whether Mirrorcord may find devices on your local network. Nothing
+leaves your network. Wi-Fi doesn't need Camera access.
+
+**A smoother picture: the AirDrop radio.** A Mac's AirDrop radio (`awdl0`) borrows the Wi-Fi card for a moment about
+twice a second, which shows as a stutter (measured: 2.3 hiccups a second with it on, none with it off). The first time
+you mirror over Wi-Fi, Mirrorcord offers to pause it while you mirror. If you agree, macOS asks for your password
+once, and Mirrorcord adds a rule, `/etc/sudoers.d/mirrorcord-airdrop-radio`, that lets your account run exactly
+`ifconfig awdl0 down` and `ifconfig awdl0 up` without a password. The radio comes back on when you stop, switch to the
+cable or quit (after a crash, at the next launch or a restart). AirDrop and Handoff pause while it's off.
+Device > Pause AirDrop Radio on Wi-Fi turns this on or off, and `sudo rm /etc/sudoers.d/mirrorcord-airdrop-radio`
+removes the rule.
+
+**How it works.** Mirrorcord finds the iPhone with Bonjour (`_apple-mobdev2._tcp`), opens the same paired, encrypted
+lockdown connection as over USB, answers the heartbeat the iPhone expects over Wi-Fi, and starts the developer
+tunnel. Through that tunnel the iPhone's display service sends its screen as **H.264**. Mirrorcord asks for H.264 on
+purpose: every Mac decodes it in hardware, while HEVC isn't hardware-decoded on older Intel Macs. VideoToolbox
+decodes it. Touches, keys and buttons go through the same tunnel, always with the Native engine. Sound isn't sent
+over Wi-Fi. The prototype and measurements behind it are in `tools/wifi-test`.
 
 ## How control works
 
@@ -237,8 +284,8 @@ Since version 1.1, the default Native engine is built into the app in Swift. It 
 
 1. it opens an encrypted connection to the iPhone through macOS's own iPhone service (`usbmuxd`), using the pairing
    you made when you tapped **Trust**;
-2. it starts the iPhone's developer tunnel over USB, inside the app: no `sudo`, no network settings, no extra
-   process;
+2. it starts the iPhone's developer tunnel over USB (or Wi-Fi), inside the app: no `sudo`, no network settings, no
+   extra process;
 3. it connects to the iPhone's own developer input services, the ones Xcode uses, from Apple's developer disk image:
    - `com.apple.coredevice.hid.indigo` for touches and buttons
    - a virtual keyboard for typing
@@ -253,7 +300,7 @@ server to personalize it for your phone, as Xcode does.
 
 **Two engines.** Device > Control Engine, or the welcome screen, picks which code talks to the iPhone:
 
-- **Native** (default): the Swift code above, inside the app.
+- **Native** (default): the Swift code above, inside the app. Over Wi-Fi, control always uses Native.
 - **Python**: `helper/mirrorcord_helper.py`, a small program built on
   [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which Mirrorcord 1.0 used. Choosing it the first
   time offers a one-time setup: Mirrorcord runs its bundled `scripts/install-helper.sh`, which uses the Mac's Python
@@ -329,7 +376,14 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
 - **Status bar:** `Mirrorcord/StatusBarPainter.swift` finds iOS's demo time and battery in each frame, erases them,
   and draws the real ones from `Mirrorcord/DeviceInfo.swift` (lockdown values: clock, time zone, battery).
   `Mirrorcord/DeviceModels.swift` says where each iPhone and iPad keeps its status bar.
-- **Welcome screen:** `Mirrorcord/Onboarding.swift`.
+- **Welcome screen:** `Mirrorcord/Onboarding.swift`. **Cable or Wi-Fi:** `Mirrorcord/ConnectionChoice.swift` (the
+  choice and its card); `Mirrorcord/MirrorWindowController.swift` starts the one picked.
+- **Wi-Fi:** `Mirrorcord/Wireless/`
+  - `WiFiFinder.swift` finds the iPhone with Bonjour and opens lockdown over the network.
+  - `Heartbeat.swift` answers the iPhone's "Marco" with "Polo"; without it the iPhone closes the tunnel.
+  - `WirelessSession.swift` connects, watches the link and reconnects.
+  - `WiFiVideo.swift` receives the H.264 stream (RTP over UDP inside the tunnel) and decodes it with VideoToolbox.
+  - `AirDropRadio.swift` and `OfferSheet.swift`: the optional AirDrop radio pause and its offer.
 - **Control:** `Mirrorcord/Control/`
   - `NativeControl.swift` connects to the phone and sends touches, buttons, keys and the clipboard.
   - `RemoteControl.swift` turns mouse, trackpad and keys into touches, buttons and typing, and tracks the state.

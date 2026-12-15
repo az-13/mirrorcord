@@ -17,7 +17,7 @@
 # Mirrorcord：免费开源的 Mac 端 iPhone 投屏和控制工具
 
 <p align="center"><b>Apple「iPhone 镜像」（iPhone Mirroring）的开源替代品，给用不了它的 Mac 用。</b><br>
-用一根 USB 线在 Mac 上查看并控制你的 iPhone：点击就是轻点，拖动就是滑动，键盘直接打字。<br>
+通过 USB 线或 Wi-Fi，在 Mac 上查看并控制你的 iPhone：点击就是轻点，拖动就是滑动，键盘直接打字。<br>
 可以把它理解成 iPhone 版的 <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>。免费，不用越狱，不用登录账号。</p>
 
 <p align="center"><a href="https://github.com/az-13/mirrorcord/releases/latest"><b>⬇️ 下载 Mac 版 Mirrorcord</b></a>（通用版，macOS 13 或更高版本）<br>
@@ -42,13 +42,15 @@ Mac 键盘可以直接往 iPhone 里打字，长按会调出“拷贝”，相�
 
 ## 功能
 
-- 📱 **实时画面**：通过 USB，最高每秒 60 帧，画面到达 Mac 后约 12 毫秒就显示出来
-- 🖱️ **完整控制**：点击 = 轻点，拖动 = 滑动，支持触控板双指滑动，右键或按住 = 长按
+- 📱 **实时画面**：通过 USB 或 Wi-Fi，最高每秒 60 帧，画面到达 Mac 后约 12 毫秒就显示出来
+- 📶 **用线还是用 Wi-Fi，由你选**：每次打开 Mirrorcord 都会问你。Wi-Fi 需要先插一次线，让 Mac 和 iPhone
+  互相认识（[详情](#wi-fi)）
+- 🖱️ **完整控制**：点击 = 轻点，拖动 = 滑动，支持触控板双指滑动、双指捏合缩放，右键或按住 = 长按
 - ⌨️ **直接打字**到 iPhone，⌘V 可以把 Mac 剪贴板的内容发过去
 - 🔘 **实体按键**：主屏幕、App 切换器、音量加减和锁屏，可以用工具栏，也可以用快捷键
 - 🕘 **真实的时间和电量**：iOS 在每次 USB 采集时都显示 9:41 和满格电量。Mirrorcord 用 iOS 自己的样式
   把手机真实的时间和电量画回去，日期显示在窗口标题里
-- 🔊 **iPhone 的声音在 Mac 上播放**，可以一键静音
+- 🔊 **iPhone 的声音在 Mac 上播放**（用线连接时），可以一键静音
 - ⚡ **两种控制引擎**：内置的 Native 引擎（快，什么都不用装）或 Python 引擎（pymobiledevice3）。
   在欢迎界面或 Device > Control Engine 菜单里选择
 - 📸 **其他**：截图保存到桌面、窗口置顶、跟随手机旋转、内置延迟测量
@@ -73,12 +75,12 @@ OCLP 能给它们装上新版 macOS，但它自己的文档也写着：打过补
 | Mac | Apple 芯片，或带 T2 芯片的 Intel Mac | 任何能运行 macOS 13 或更高版本的 Mac，Intel 或 Apple 芯片都可以，包括 OCLP 机器 |
 | macOS | Sequoia 15 或更高版本 | 13 Ventura 或更高版本 |
 | iPhone | iOS 18 或更高版本，同一个 Apple 账户 | 已在 iOS 27.0 上测试。画面用的是和 QuickTime Player 相同的信号。 |
-| 连接方式 | 无线 | USB 线 |
-| iPhone 设置 | 登录同一个 Apple 账户 | 信任这台 Mac。控制需要打开开发者模式 |
-| 声音在 Mac 上播放 | 可以 | 可以 |
+| 连接方式 | 无线 | USB 线或 Wi-Fi（Wi-Fi 需要先插一次线） |
+| iPhone 设置 | 登录同一个 Apple 账户 | 信任这台 Mac。控制和 Wi-Fi 需要打开开发者模式 |
+| 声音在 Mac 上播放 | 可以 | 用线连接时可以 |
 
-公平地说，Apple 的版本是无线的，做得很精致，也不用任何设置。Mirrorcord 只能用线，是个小小的独立项目，
-但它能在 Apple 放弃的那些 Mac 上运行。
+公平地说，Apple 的版本做得很精致，不用任何设置，也完全不用线。Mirrorcord 是个小小的独立项目，
+Wi-Fi 要先插一次线才能用，但它能在 Apple 放弃的那些 Mac 上运行。
 
 Mirrorcord 在 1.1 版之前叫 Pocketpane。
 
@@ -92,13 +94,15 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 | 功能 | 状态 |
 |---|---|
 | 在窗口中显示 iPhone 实时画面（USB） | **可用。** 启动后 4–9 秒出画面，750×1334，约每秒 60 帧。 |
-| 点击 / 拖动 / 触控板 / 按键 -> iPhone | 两种引擎都**可用**（见“控制是怎么实现的”）。在 App 里，Native（默认）在出画面后 0.3 秒就绪，Python 要 6 秒。Native 不用任何设置。 |
-| 欢迎界面、选择引擎 | **可用。** 第一次启动时显示；引擎随时可以在 Device > Control Engine 里切换。 |
+| 通过 Wi-Fi 显示 iPhone 实时画面（2.0） | **可用**（2026 年 12 月 15 日）。选择 Wi-Fi 后 2–3 秒出画面，750×1334，每秒 55–60 帧，没有丢帧，硬件解码，窗口在前台时约占 9% 的 CPU。 |
+| 点击 / 拖动 / 触控板 / 按键 -> iPhone | 两种引擎都**可用**（见“控制是怎么实现的”）。在 App 里，Native（默认）在出画面后 0.3 秒就绪，Python 要 6 秒。Native 不用任何设置。通过 Wi-Fi 也能控制，始终使用 Native。 |
+| 欢迎界面：用线还是 Wi-Fi、选择引擎 | **可用。** 第一次启动时显示。每次打开 Mirrorcord 都会重新问用线还是 Wi-Fi；引擎随时可以在 Device > Control Engine 里切换。 |
+| Wi-Fi 首次设置（先插一次线，再点 Turn On Wi-Fi） | 已实现。还没有用从没插到这台 Mac 上过的 iPhone 测试过，也没有测试过用 Wi-Fi 时插着线的情况。 |
+| 触控板双指捏合缩放 | 已实现，Native 引擎。 |
 | 打字 | 英文字母、数字和符号可以直接打。其他文字（中文、带重音的字母、表情）请按 ⌘V，通过 iPhone 的剪贴板发送。 |
 | 把 Apple 的开发者工具加载到 iPhone（第一次，或 iOS 更新后） | 已内置在 App 里。在手机上测试到了 Apple 签名这一步；最后的加载目前只用 Python 引擎测试过。 |
 | iPhone 的声音在 Mac 上播放、静音 | 可用 |
 | 旋转、窗口置顶、截图到桌面 | 已实现。**横屏**下的触控还没有在手机上测试过。 |
-| 无线 | 没有做。见下面的“无线？”。 |
 | 签名 | 使用自己的自签名证书（不含任何个人姓名），没有经过 Apple 公证。从 1.2.2 起，更新后 macOS 会保留摄像头和麦克风权限。第一次怎么打开见“安装”。 |
 
 目前只在一部 iPhone 和一台 Mac 上测试过。如果你试用了，请[告诉我效果如何](https://github.com/az-13/mirrorcord/discussions/1)，
@@ -119,8 +123,8 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
    Mirrorcord。macOS 提示无法打开时，关掉这个提示（不要选“移到废纸篓”）。然后打开
    “系统设置” > “隐私与安全性”，往下滚动，点 **“仍要打开”** 并确认。只需要做一次。
    - 在 macOS 13 和 14 上有时可以走捷径：在“应用程序”里右键点 Mirrorcord，选 **“打开”**。
-3. 画面马上就能用：它是 iPhone 自带的录屏信号，手机上不需要任何额外设置。
-4. 第一次启动时，一个简短的欢迎界面会带你连接手机，并让你选控制引擎。保持
+3. 用线时，画面马上就能用：它是 iPhone 自带的录屏信号，手机上不需要任何额外设置。Wi-Fi 见 [Wi-Fi](#wi-fi)。
+4. 第一次启动时，一个简短的欢迎界面会问你用线还是用 Wi-Fi 连接，一步步带你连上，并让你选控制引擎。保持
    **Native**（推荐）就好：什么都不用装，不用终端，不用 Python。控制需要打开 iPhone 的
    **开发者模式**，因为它用到的输入服务属于 Apple 的开发者磁盘镜像，而 iOS 16 及以后只有在开发者模式打开时
    才会加载这个镜像。如果没打开，Mirrorcord 会让这个开关显示出来，并告诉你在哪里打开。
@@ -129,13 +133,21 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 
 ## 使用
 
-1. 打开 Mirrorcord。第一次打开时，欢迎界面会显示这些步骤，macOS 也会请求 **摄像头** 和
-   **麦克风** 权限，点“好”。
+每次打开时，Mirrorcord 都会问你用线还是用 Wi-Fi（**Cable or Wi-Fi?**），并预先选好你上次的选择，按 Return 键
+就行。随时可以在 Device > Connect With Cable / Connect Over Wi-Fi 里切换。
+
+**用线连接：**
+
+1. 第一次打开时，欢迎界面会显示这些步骤，macOS 也会请求 **摄像头** 和 **麦克风** 权限，点“好”。
    macOS 把通过 USB 连接的 iPhone 的屏幕当作摄像头，把它的声音当作麦克风。不会录制任何东西，也不会发送到任何地方。
 2. 用 USB 线连接 iPhone，解锁，如果提示就点 **“信任”**。
 3. 几秒后就会出现画面。只看画面不需要任何设置。
-4. 要控制手机，点底部的手形按钮。手变成绿色就可以控制了。第一次使用以及 iOS 更新后，
-   Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几秒（下载 17 MB，每个 iOS 版本只下载一次）。
+
+**通过 Wi-Fi：** 完成 [Wi-Fi](#wi-fi) 里的一次性设置后，让 iPhone 保持解锁，并和 Mac 连在同一个 Wi-Fi 网络上。
+2–3 秒后就会出现画面。
+
+**控制：** 点底部的手形按钮。手变成绿色就可以控制了。第一次使用以及 iOS 更新后，
+Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几秒（下载 17 MB，每个 iOS 版本只下载一次）。
 
 <img src="docs/window.png" alt="Mirrorcord 窗口：iPhone 计算器和下方的控制条" width="300" align="right">
 
@@ -145,12 +157,15 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 - **拖动** = 滑动，跟随鼠标实时移动。
 - **触控板双指** = 滑动，实时，方向和手指移动方向一致。比如在主屏幕上双指往下滑会打开搜索。
   这不受 Mac“自然滚动”设置的影响。鼠标滚轮则和其他 Mac App 一样，遵循这个设置。
+- 触控板上**双指捏合** = 在 iPhone 上捏合，以鼠标指针为中心，照片和地图都能缩放。两个手指连按两下 =
+  在 iPhone 上连按两下。（Native 引擎。）
 - **打字**：先在 iPhone 上点一下文本框，再打字。⌘V 发送 Mac 剪贴板。打字时，iPhone 会显示屏幕正在被共享，
   它的摄像头和麦克风会暂停（iOS 的键盘需要一个屏幕流）。最后一次按键 20 秒后，或者退出时，Mirrorcord 会结束它。
 - **Window > Show Clicks** 会在你点击的位置画一个圆圈。默认关闭。
 - **Device > Show Latency…** 显示测量到的延迟。
 
-画面下方的控制条从左到右是：主屏幕、App 切换器、音量减、音量加、锁屏，然后是截图（把 PNG 保存到桌面）、
+画面下方的控制条从左到右是：主屏幕、App 切换器、音量减、音量加、锁屏，然后是连接方式（线缆或 Wi-Fi 图标：
+用线时，点它可以改用 Wi-Fi；用 Wi-Fi 时，点它可以暂停或恢复 AirDrop 无线接口）、截图（把 PNG 保存到桌面）、
 置顶（图钉）、控制开关（手形）。手的颜色表示状态：
 
 - 灰色：关闭
@@ -175,13 +190,16 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 9:41、满格电量。Mac 上没有办法关掉它，所以 Mirrorcord 把它盖掉：通过 USB 读取手机真实的时钟和电量
 （和访达用的是同一个配对连接，不需要开发者模式），在每一帧显示之前重新画上去，字重和电池形状都照着
 它替换掉的那个 9:41 来。大约占用一个 CPU 核心的 5%，不增加延迟。信号和 Wi-Fi 仍然是满格：iPhone 不会通过
-USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS 的 9:41。
+USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS 的 9:41。通过 Wi-Fi 时，iPhone
+自己就会发送真实的状态栏，包括信号，所以不需要重画。
 
 限制：
 
 - iPhone 必须保持**解锁**。Mirrorcord 可以锁屏，但永远不会输入你的密码。
 - 安全界面（输入密码、Apple Pay、部分银行或密码输入框）可能会忽略远程的触控或输入。这是 iOS 在保护你。
-- 控制需要一直开着开发者模式（“设置” > “隐私与安全性” > “开发者模式”）。只看画面不需要。
+- 控制需要一直开着开发者模式（“设置” > “隐私与安全性” > “开发者模式”）。用线时只看画面不需要它；
+  Wi-Fi 连画面也需要它。
+- 通过 Wi-Fi 时，iPhone 和 Mac 必须在同一个网络上，iPhone 也会显示屏幕正在被共享。iPhone 的声音只能走线。
 
 ## 延迟（2026 年 12 月 6 日在上面的设备上测量）
 
@@ -205,27 +223,49 @@ USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS
   才算，视频压缩带来的轻微闪动不算。Device > Show Latency… 可以看到数字。
 - 之前有一次从按下按钮开始计时、用更简单的变化检测，中位数约 165 毫秒。
 
-## 无线？
+**通过 Wi-Fi**（2026 年 12 月，同一台 Mac 和同一部 iPhone），画面是另一个串流，也就是 Xcode 用的那个：
+松开点击 -> Mac 上的画面发生变化，在测量的几次轻点里是 30–70 毫秒。暂停 Mac 的 AirDrop 无线接口后
+（见 [Wi-Fi](#wi-fi)），每帧在 iPhone 采集后约 42 毫秒到达 Mac（中位数；最慢的 5% 是 50 毫秒），没有卡顿。
+不暂停的话，中位数约 53 毫秒，但大约每秒有两次某一帧会迟到：最慢的 5% 要 250–300 毫秒，最长约 575 毫秒。
 
-没有做。在这台 Mac 上无线很可能会**更慢**，而不是更快：
+## Wi-Fi
 
-- Mirrorcord 用的视频信号（QuickTime 的）只能走线。
-- iOS 27 有一个更新的串流服务，就是 Xcode 27 用的那个，开源的 pymobiledevice3 在一次性无线配对之后可以通过
-  Wi-Fi 接收它。但它发送的是 **HEVC** 视频，而这台 Mac 的 Intel 芯片没有 HEVC 硬件解码
-  （用 VideoToolbox 检查过：硬件 HEVC 解码 = false）。Mac 得用软件解码每一帧，
-  意味着更多延迟、风扇狂转、笔记本发烫。
-- Wi-Fi 本身也会增加延迟和卡顿。
-- pymobiledevice3 的作者记录过这个串流在快速运动时会出现拖影。
-- 这将是一条全新的视频通路：要花好几个小时，而且是实验性的。
+2.0 版新增。Mirrorcord 问你的时候选 **Wi-Fi**，它就会通过你的网络显示并控制 iPhone，不用线。
 
-单独把触控控制做成无线会容易一些，但画面仍然需要线。
+**一次性设置：**
+
+1. 用 USB 线把 iPhone 连到 Mac，解锁，如果提示就点 **“信任”**。这和访达用的是同一个配对；之后 Mirrorcord
+   要靠它通过 Wi-Fi 认出这部 iPhone。
+2. 如果 Mirrorcord 显示 **Turn On Wi-Fi**，点它。这会打开 iPhone 的“Show this iPhone when on Wi-Fi”设置，
+   和访达里的是同一个开关。只有你点了，Mirrorcord 才会改它。
+3. 拔掉线。之后只要 iPhone 解锁，并且和 Mac 在同一个 Wi-Fi 网络上，它就会出现。插上线充电也没关系：
+   在你选择用线之前，Mirrorcord 会一直用 Wi-Fi。
+
+Wi-Fi 需要 iPhone 打开**开发者模式**，画面和控制都需要，因为 Wi-Fi 画面来自 Xcode 用的开发者服务。
+手机上没有 Apple 的开发者磁盘镜像时，Mirrorcord 会通过 Wi-Fi 加载它。在 macOS 15 或更高版本上，如果 macOS
+问是否允许 Mirrorcord 查找本地网络上的设备，点“允许”。数据不会离开你的网络。Wi-Fi 不需要摄像头权限。
+
+**更流畅的画面：AirDrop 无线接口。** Mac 的 AirDrop（隔空投送）无线接口（`awdl0`）大约每秒两次短暂借用
+Wi-Fi 网卡，表现为画面卡顿（实测：开着时每秒卡顿 2.3 次，关掉时没有）。第一次通过 Wi-Fi 镜像时，Mirrorcord
+会提出在镜像期间暂停它。如果你同意，macOS 会问一次你的密码，Mirrorcord 会添加一条规则
+`/etc/sudoers.d/mirrorcord-airdrop-radio`，让你的账户不用密码就能运行 `ifconfig awdl0 down` 和
+`ifconfig awdl0 up`，仅限这两条命令。停止镜像、切换到用线或退出时，它会重新打开（如果 Mirrorcord 崩溃了，
+会在下次启动或重启后打开）。它关着的时候，隔空投送和接力（Handoff）会暂停。
+Device > Pause AirDrop Radio on Wi-Fi 可以打开或关闭这个功能，`sudo rm /etc/sudoers.d/mirrorcord-airdrop-radio`
+可以删除这条规则。
+
+**工作原理。** Mirrorcord 用 Bonjour（`_apple-mobdev2._tcp`）找到 iPhone，打开和 USB 时一样的已配对加密
+lockdown 连接，回应 iPhone 在 Wi-Fi 下要求的心跳，然后启动开发者隧道。iPhone 的显示服务通过这条隧道以
+**H.264** 发送屏幕画面。Mirrorcord 是特意要 H.264 的：所有 Mac 都能硬件解码它，而较老的 Intel Mac 不能硬件解码
+HEVC。解码由 VideoToolbox 完成。触控、键盘输入和按键走的是同一条隧道，始终使用 Native 引擎。声音不会通过
+Wi-Fi 发送。背后的原型和测量数据在 `tools/wifi-test` 里。
 
 ## 控制是怎么实现的
 
 从 1.1 版起，默认的 Native 引擎是用 Swift 写的，内置在 App 里。它和 Xcode 一样与 iPhone 通信：
 
 1. 通过 macOS 自带的 iPhone 服务（`usbmuxd`），用你点“信任”时建立的配对，和 iPhone 建立加密连接；
-2. 在 App 内部通过 USB 启动 iPhone 的开发者隧道：不用 `sudo`，不改网络设置，没有额外的进程；
+2. 在 App 内部通过 USB（或 Wi-Fi）启动 iPhone 的开发者隧道：不用 `sudo`，不改网络设置，没有额外的进程；
 3. 连接 iPhone 自己的开发者输入服务，也就是 Xcode 用的那些，来自 Apple 的开发者磁盘镜像：
    - `com.apple.coredevice.hid.indigo` 负责触控和按键
    - 一个虚拟键盘负责打字
@@ -243,7 +283,7 @@ Mirrorcord 会先把它卸载，再加载 Apple 当前的版本；如果 iPhone 
 
 **两种引擎。** Device > Control Engine 或欢迎界面可以选择由哪部分代码和 iPhone 通信：
 
-- **Native**（默认）：上面说的 Swift 代码，在 App 内部。
+- **Native**（默认）：上面说的 Swift 代码，在 App 内部。通过 Wi-Fi 时，控制始终使用 Native。
 - **Python**：`helper/mirrorcord_helper.py`，一个基于
   [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) 的小程序，Mirrorcord 1.0 用的就是它。第一次选择时
   会提供一次性设置：Mirrorcord 运行自带的 `scripts/install-helper.sh`，如果 Mac 上有 Python 3.9 或更高版本就用它，
@@ -314,7 +354,14 @@ tools/selftest.sh
   `Mirrorcord/DirectVideo.swift`，它用 `AVSampleBufferDisplayLayer` 立刻显示出来（`AVCaptureVideoPreviewLayer`
   作为备选保留）。声音通过 `AVCaptureAudioPreviewOutput` 播放。帧格式请求的是 `420v`：iPhone 的“原生”格式是
   音视频混合流（`muxx`），请求它的话收不到任何帧。日志每 10 秒记录一次帧率、帧年龄和丢帧数。
-- **欢迎界面：** `Mirrorcord/Onboarding.swift`。
+- **欢迎界面：** `Mirrorcord/Onboarding.swift`。**用线还是 Wi-Fi：** `Mirrorcord/ConnectionChoice.swift`
+  （这个选择和它的选择卡片）；`Mirrorcord/MirrorWindowController.swift` 启动选中的那一种。
+- **Wi-Fi：** `Mirrorcord/Wireless/`
+  - `WiFiFinder.swift` 用 Bonjour 找到 iPhone，并通过网络打开 lockdown 连接。
+  - `Heartbeat.swift` 用“Polo”回应 iPhone 的“Marco”；没有它，iPhone 会关掉隧道。
+  - `WirelessSession.swift` 负责连接、监视连接状态并自动重连。
+  - `WiFiVideo.swift` 接收 H.264 串流（隧道里的 RTP over UDP），用 VideoToolbox 解码。
+  - `AirDropRadio.swift` 和 `OfferSheet.swift`：可选的 AirDrop 无线接口暂停功能，以及询问你是否开启它的提示。
 - **控制：** `Mirrorcord/Control/`
   - `NativeControl.swift` 连接手机，发送触控、按键、键盘输入和剪贴板。
   - `RemoteControl.swift` 把鼠标、触控板和键盘操作转换成触控、按键和打字，并跟踪状态。

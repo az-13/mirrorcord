@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Is there a scrcpy for iPhone? Mirror and control an iPhone from a Mac</title>
-<meta name="description" content="scrcpy only works with Android. Here's the closest thing for iPhone on a Mac: free, open source, over USB, with mouse and keyboard control and no jailbreak.">
+<meta name="description" content="scrcpy only works with Android. Here's the closest thing for iPhone on a Mac: free, open source, over USB or Wi-Fi, with mouse and keyboard control and no jailbreak.">
 <link rel="canonical" href="https://az-13.github.io/mirrorcord/scrcpy-for-iphone/">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Is there a scrcpy for iPhone?">
-<meta property="og:description" content="The closest thing to scrcpy for an iPhone on a Mac: free, open source, USB, mouse and keyboard control.">
+<meta property="og:description" content="The closest thing to scrcpy for an iPhone on a Mac: free, open source, USB or Wi-Fi, mouse and keyboard control.">
 <meta property="og:url" content="https://az-13.github.io/mirrorcord/scrcpy-for-iphone/">
 <meta property="og:image" content="https://az-13.github.io/mirrorcord/banner.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -37,20 +37,21 @@
   <p><a href="https://github.com/Genymobile/scrcpy">scrcpy</a> talks to Android phones through ADB, Android's
   debugging bridge, which lets a computer both read the screen and inject touches. iPhones have no ADB. People have
   been asking scrcpy for iOS support for years, and the answer is still no.</p>
-  <p>iPhones do have two pieces that can do the same job over a cable: the USB screen feed that QuickTime Player uses,
-  and the developer input services that Xcode uses for testing. Put together, they give you a scrcpy-style window.</p>
+  <p>iPhones do have pieces that can do the same job: the USB screen feed that QuickTime Player uses, the developer
+  screen stream that Xcode uses over Wi-Fi, and the developer input services that Xcode uses for testing. Put
+  together, they give you a scrcpy-style window.</p>
 
   <h2>Mirrorcord: scrcpy-style mirroring for iPhone on a Mac</h2>
-  <p><a href="../">Mirrorcord</a> is a free, open-source Mac app that does this. Plug in your iPhone, and it shows up
-  live in a window that you control with the mouse, trackpad and keyboard.</p>
+  <p><a href="../">Mirrorcord</a> is a free, open-source Mac app that does this. Plug in your iPhone, or pick Wi-Fi,
+  and it shows up live in a window that you control with the mouse, trackpad and keyboard.</p>
   <table>
     <tr><th></th><th>scrcpy (Android)</th><th>Mirrorcord (iPhone)</th></tr>
     <tr><td>Phones</td><td>Android</td><td>iPhone</td></tr>
     <tr><td>Computer</td><td>Windows, macOS, Linux</td><td>macOS 13 or later only</td></tr>
-    <tr><td>Connection</td><td>USB or Wi-Fi</td><td>USB</td></tr>
-    <tr><td>Control</td><td>Mouse and keyboard</td><td>Mouse, trackpad swipes and keyboard</td></tr>
-    <tr><td>Sound</td><td>Yes</td><td>Yes</td></tr>
-    <tr><td>Phone setup</td><td>USB debugging on</td><td>Developer Mode on (only for control)</td></tr>
+    <tr><td>Connection</td><td>USB or Wi-Fi</td><td>USB or Wi-Fi (Wi-Fi needs the cable once)</td></tr>
+    <tr><td>Control</td><td>Mouse and keyboard</td><td>Mouse, trackpad swipes and pinch, keyboard</td></tr>
+    <tr><td>Sound</td><td>Yes</td><td>Yes, over USB</td></tr>
+    <tr><td>Phone setup</td><td>USB debugging on</td><td>Developer Mode on (for control and Wi-Fi)</td></tr>
     <tr><td>Root or jailbreak</td><td>Not needed</td><td>Not needed</td></tr>
     <tr><td>Price</td><td>Free, open source</td><td>Free, open source</td></tr>
   </table>
