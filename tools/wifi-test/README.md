@@ -121,7 +121,8 @@ kit would trigger a privacy prompt). `Start Wi-Fi Test.command`:
   rule allows exactly `ifconfig awdl0 down` and `ifconfig awdl0 up` without a password, for that user only. The
   launcher then switches the radio off at start, switches it off again within 2 s if macOS turns it on (logged), and
   switches it back on when the test ends, also if the Terminal window is closed. Without the setup it leaves the radio
-  alone. Checked with a stand-in `sudo`: off at start, on at the end. To undo:
+  alone. Checked with a stand-in `sudo`, then for real once the user installed the rule (15 Dec): off during the test, on
+  after it. To undo:
   `sudo rm /etc/sudoers.d/mirrorcord-airdrop-radio`.
 
 - finds the phone with no cable: the last address that worked, then every iPhone heard on Bonjour
