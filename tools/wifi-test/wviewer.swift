@@ -1,6 +1,8 @@
-// Mirrorcord Wi-Fi test: a native viewer for pymobiledevice3's screen-stream server. It decodes the HEVC
-// stream with VideoToolbox, the way Mirrorcord would, shows it, and prints smoothness and load once a second.
-// Usage: wviewer [base URL, default http://127.0.0.1:8080] [seconds, default 0 = until closed]
+// Mirrorcord Wi-Fi test: a native viewer for pymobiledevice3's screen-stream server. It decodes the stream with
+// VideoToolbox, the way Mirrorcord would, shows it, and prints smoothness and load once a second.
+// Usage: wviewer [base URL, default http://127.0.0.1:8080] [seconds, default 0 = until closed] [headless]
+// WV_CODEC=h264: read wifi_stream.py's H.264 relay. WV_CONTROL=<server URL>: clicks, drags, trackpad scrolls and
+// typing go to the phone through that server's /touch, /key and /button, and the window reconnects by itself.
 import AppKit
 import CoreMedia
 import QuartzCore
@@ -11,6 +13,8 @@ let base = args.count > 1 ? args[1] : "http://127.0.0.1:8080"
 let runFor = args.count > 2 ? Double(args[2]) ?? 0 : 0
 let headless = args.count > 3 && args[3] == "headless"   // decode and measure only: no window, no Dock icon
 let h264 = ProcessInfo.processInfo.environment["WV_CODEC"] == "h264"   // the H.264 relay of wifi_stream.py
+let controlBase = ProcessInfo.processInfo.environment["WV_CONTROL"]       // e.g. http://127.0.0.1:8080
+let reconnects = controlBase != nil || ProcessInfo.processInfo.environment["WV_RECONNECT"] != nil
 setvbuf(stdout, nil, _IOLBF, 0)
 
 func now() -> Double { CACurrentMediaTime() }
@@ -109,6 +113,10 @@ final class Viewer: NSObject, URLSessionDataDelegate {
     var shownBuffer: CVPixelBuffer?
     var printedSize = false
     var printedDecoder = false
+    var http: URLSession?
+    var connected = false
+    var onStatus: ((String) -> Void)?
+    var onAspect: ((CGFloat) -> Void)?
 
     // Stats for the current second, and for the whole run (only seconds with motion count there).
     var frames = 0, bytes = 0, keys = 0, errors = 0
@@ -123,12 +131,15 @@ final class Viewer: NSObject, URLSessionDataDelegate {
     func start() {
         print("hardware decode on this Mac: HEVC \(VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)),"
               + " H.264 \(VTIsHardwareDecodeSupported(kCMVideoCodecType_H264)); decoding \(h264 ? "H.264" : "HEVC")")
-        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: queue)
-        session.dataTask(with: URL(string: base + "/stream.bin")!).resume()
+        http = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: queue)
+        connect()
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in self.queue.addOperation { self.report() } }
     }
 
+    func connect() { http?.dataTask(with: URL(string: base + "/stream.bin")!).resume() }
+
     func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        connected = true
         buf.append(data)
         while buf.count >= 5 {
             let s = buf.startIndex
@@ -143,8 +154,10 @@ final class Viewer: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         print("stream ended: \(error?.localizedDescription ?? "closed by the server")")
-        summary()
-        exit(0)
+        if headless || runFor > 0 || !reconnects { summary(); exit(0) }
+        connected = false; buf = Data()   // the launcher is reconnecting to the phone: try again shortly
+        DispatchQueue.main.async { self.onStatus?("connecting to the iPhone…") }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.connect() }
     }
 
     func handle(_ type: UInt8, _ payload: Data) {
@@ -232,7 +245,9 @@ final class Viewer: NSObject, URLSessionDataDelegate {
         let surface = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue()
         let crop: CGRect = displaySize.map { CGRect(x: 0, y: 0, width: min(1, Double($0.0) / Double(w)), height: min(1, Double($0.1) / Double(h))) }
             ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let aspect = CGFloat(Double(w) * crop.width / (Double(h) * crop.height))
         DispatchQueue.main.async {
+            self.onAspect?(aspect)
             CATransaction.begin(); CATransaction.setDisableActions(true)
             self.layer.contents = surface
             self.layer.contentsRect = crop
@@ -250,6 +265,8 @@ final class Viewer: NSObject, URLSessionDataDelegate {
                           t - started, fps, pct(gaps, 0.5), pct(gaps, 0.95), gaps.max() ?? 0, stalls,
                           decodes.isEmpty ? 0 : decodes.reduce(0, +) / Double(decodes.count), decodes.max() ?? 0, mbps, cpu, keys, errors)
         print(line)
+        let status = !connected ? "connecting to the iPhone…" : frames == 0 ? "connected" : String(format: "%.0f fps", fps)
+        DispatchQueue.main.async { self.onStatus?(status) }
         if frames >= 20 {  // a second with motion
             runGaps += gaps; runDecodes += decodes; runCPU.append(cpu); runFPS.append(fps); runMbps.append(mbps); runStalls += stalls
         }
@@ -275,12 +292,210 @@ if headless {
     RunLoop.main.run()
 }
 
+// --- Control: the window's input goes to the phone through the stream server --------------------------------------
+
+/// Posts input to the server one request at a time, in order. While one is on its way, newer finger moves replace
+/// older ones that haven't gone yet; presses and releases are never dropped.
+final class Control {
+    let base: String
+    let http = URLSession(configuration: .ephemeral)
+    var pending: [(path: String, body: [String: Any], move: Bool)] = []
+    var busy = false
+    let lock = NSLock()
+    init(_ base: String) { self.base = base }
+
+    func send(_ path: String, _ body: [String: Any], move: Bool = false) {
+        lock.lock()
+        if move, let last = pending.last, last.move { pending.removeLast() }
+        pending.append((path, body, move))
+        let idle = !busy
+        busy = true
+        lock.unlock()
+        if idle { next() }
+    }
+
+    private func next() {
+        lock.lock()
+        guard !pending.isEmpty else { busy = false; lock.unlock(); return }
+        let item = pending.removeFirst()
+        lock.unlock()
+        var req = URLRequest(url: URL(string: base + item.path)!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: item.body)
+        req.timeoutInterval = 5
+        http.dataTask(with: req) { _, _, _ in self.next() }.resume()
+    }
+}
+
+/// macOS virtual key code -> USB HID keyboard usage (US layout keys; letters a-z are usages 4-29).
+let hidUsage: [UInt16: Int] = {
+    var m: [UInt16: Int] = [:]
+    let letters: [(UInt16, Character)] = [(0x00, "a"), (0x0B, "b"), (0x08, "c"), (0x02, "d"), (0x0E, "e"), (0x03, "f"), (0x05, "g"),
+        (0x04, "h"), (0x22, "i"), (0x26, "j"), (0x28, "k"), (0x25, "l"), (0x2E, "m"), (0x2D, "n"), (0x1F, "o"), (0x23, "p"),
+        (0x0C, "q"), (0x0F, "r"), (0x01, "s"), (0x11, "t"), (0x20, "u"), (0x09, "v"), (0x0D, "w"), (0x07, "x"), (0x10, "y"), (0x06, "z")]
+    for (code, ch) in letters { m[code] = 4 + Int(ch.asciiValue! - Character("a").asciiValue!) }
+    let digits: [UInt16] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19, 0x1D]   // 1 ... 9, 0
+    for (i, code) in digits.enumerated() { m[code] = 30 + i }
+    let rest: [UInt16: Int] = [0x24: 40, 0x4C: 40, 0x35: 41, 0x33: 42, 0x30: 43, 0x31: 44, 0x1B: 45, 0x18: 46, 0x21: 47,
+        0x1E: 48, 0x2A: 49, 0x29: 51, 0x27: 52, 0x32: 53, 0x2B: 54, 0x2F: 55, 0x2C: 56, 0x75: 76,
+        0x7C: 79, 0x7B: 80, 0x7D: 81, 0x7E: 82]   // return, enter, esc, delete, tab, space, - = [ ] \ ; ' ` , . / fwd-delete, arrows
+    m.merge(rest) { a, _ in a }
+    return m
+}()
+
+final class PhoneView: NSView {
+    var control: Control?
+    var aspect: CGFloat = 752.0 / 1344.0
+    var touching = false
+    var scrollAt: CGPoint?
+    var held = Set<Int>()
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Where the picture is drawn inside the view (aspect fit).
+    var pictureRect: CGRect {
+        let b = bounds
+        guard b.width > 0, b.height > 0 else { return b }
+        if b.width / b.height > aspect {
+            let w = b.height * aspect
+            return CGRect(x: (b.width - w) / 2, y: 0, width: w, height: b.height)
+        }
+        let h = b.width / aspect
+        return CGRect(x: 0, y: (b.height - h) / 2, width: b.width, height: h)
+    }
+
+    /// The event's point as a fraction of the phone screen, from the top left; nil outside the picture unless clamped.
+    func point(_ e: NSEvent, clamp: Bool) -> CGPoint? {
+        let r = pictureRect, p = convert(e.locationInWindow, from: nil)
+        let x = (p.x - r.minX) / r.width, y = 1 - (p.y - r.minY) / r.height
+        if !clamp && !(0 ... 1 ~= x && 0 ... 1 ~= y) { return nil }
+        return CGPoint(x: min(max(x, 0), 1), y: min(max(y, 0), 1))
+    }
+
+    func touch(_ type: String, _ p: CGPoint, move: Bool = false) {
+        control?.send("/touch", ["type": type, "x": Int((p.x * 65535).rounded()), "y": Int((p.y * 65535).rounded())], move: move)
+    }
+
+    override func mouseDown(with e: NSEvent) {
+        guard control != nil, let p = point(e, clamp: false) else { return }
+        touching = true
+        touch("contact", p)
+    }
+    override func mouseDragged(with e: NSEvent) {
+        guard touching, let p = point(e, clamp: true) else { return }
+        touch("contact", p, move: true)
+    }
+    override func mouseUp(with e: NSEvent) {
+        guard touching, let p = point(e, clamp: true) else { return }
+        touching = false
+        touch("release", p)
+    }
+
+    /// A two-finger trackpad scroll becomes a finger drag, so lists scroll the way the trackpad scrolls on the Mac.
+    /// The scroll deltas give the content's movement, and on a touch screen the finger moves with the content.
+    override func scrollWheel(with e: NSEvent) {
+        guard control != nil, e.hasPreciseScrollingDeltas else { return }
+        if e.phase == .began, let p = point(e, clamp: false) {
+            scrollAt = p
+            touch("contact", p)
+        } else if e.phase == .changed, var p = scrollAt {
+            let r = pictureRect
+            p.x = min(max(p.x + e.scrollingDeltaX / r.width, 0), 1)
+            p.y = min(max(p.y + e.scrollingDeltaY / r.height, 0), 1)
+            scrollAt = p
+            touch("contact", p, move: true)
+        } else if e.phase == .ended || e.phase == .cancelled, let p = scrollAt {
+            scrollAt = nil
+            touch("release", p)
+        }
+    }
+
+    // Typing: the phone gets the full set of keys held down each time it changes (nothing is logged).
+    func sendKeys() { control?.send("/key", ["usages": held.sorted()]) }
+    override func keyDown(with e: NSEvent) {
+        guard control != nil, let u = hidUsage[e.keyCode] else { return }
+        if e.isARepeat { return }   // the phone repeats a held key by itself
+        held.insert(u); sendKeys()
+    }
+    override func keyUp(with e: NSEvent) {
+        guard control != nil, let u = hidUsage[e.keyCode] else { return }
+        held.remove(u); sendKeys()
+    }
+    override func flagsChanged(with e: NSEvent) {
+        guard control != nil else { return }
+        let f = e.modifierFlags
+        for (flag, usage) in [(NSEvent.ModifierFlags.control, 224), (.shift, 225), (.option, 226)] {
+            if f.contains(flag) { held.insert(usage) } else { held.remove(usage) }
+        }
+        sendKeys()
+    }
+
+    /// Let go of everything, e.g. when the window stops being the active one.
+    func releaseAll() {
+        if touching || scrollAt != nil {
+            touch("release", scrollAt ?? CGPoint(x: 0.5, y: 0.5))
+            touching = false; scrollAt = nil
+        }
+        if !held.isEmpty { held.removeAll(); sendKeys() }
+    }
+}
+
+final class Buttons: NSObject {
+    let control: Control
+    init(_ c: Control) { control = c }
+    func press(_ name: String) { control.send("/button", ["name": name]) }
+    @objc func home() { press("home") }
+    @objc func appSwitcher() { press("home"); press("home") }
+    @objc func lock() { press("lock") }
+    @objc func volumeUp() { press("volume-up") }
+    @objc func volumeDown() { press("volume-down") }
+}
+
+/// The MacBook's built-in screen, if there is one: windows go there rather than on an external monitor.
+func builtInScreen() -> NSScreen? {
+    NSScreen.screens.first {
+        CGDisplayIsBuiltin(($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0) != 0
+    } ?? NSScreen.main
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 375, height: 667), styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                      backing: .buffered, defer: false)
-window.title = "Mirrorcord Wi-Fi test"
-let view = NSView(frame: window.contentLayoutRect)
+let appName = reconnects ? "iPhone over Wi-Fi" : "Mirrorcord Wi-Fi test"
+let control = controlBase.map(Control.init)
+let buttons = control.map(Buttons.init)
+
+let mainMenu = NSMenu()
+let appItem = NSMenuItem(); mainMenu.addItem(appItem)
+let appMenu = NSMenu()
+appMenu.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+appItem.submenu = appMenu
+if let buttons {
+    let phoneItem = NSMenuItem(); mainMenu.addItem(phoneItem)
+    let phone = NSMenu(title: "Phone")
+    for (title, sel, key, mods) in [("Home", #selector(Buttons.home), "h", NSEvent.ModifierFlags([.command, .shift])),
+                                    ("App Switcher", #selector(Buttons.appSwitcher), "a", [.command, .shift]),
+                                    ("Lock / Wake", #selector(Buttons.lock), "l", [.command]),
+                                    ("Volume Up", #selector(Buttons.volumeUp), String(UnicodeScalar(NSUpArrowFunctionKey)!), [.command]),
+                                    ("Volume Down", #selector(Buttons.volumeDown), String(UnicodeScalar(NSDownArrowFunctionKey)!), [.command])] {
+        let item = phone.addItem(withTitle: title, action: sel, keyEquivalent: key)
+        item.keyEquivalentModifierMask = mods
+        item.target = buttons
+    }
+    phoneItem.submenu = phone
+}
+app.mainMenu = mainMenu
+
+let screen = builtInScreen()
+let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+let height = min(700, visible.height - 40), width = (height * 752 / 1344).rounded()
+let window = NSWindow(contentRect: NSRect(x: visible.midX - width / 2, y: visible.midY - height / 2, width: width, height: height),
+                      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false, screen: screen)
+window.title = appName
+window.contentAspectRatio = NSSize(width: 752, height: 1344)
+let view = PhoneView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+view.control = control
 view.wantsLayer = true
 view.layer?.backgroundColor = NSColor.black.cgColor
 let content = CALayer()
@@ -289,17 +504,45 @@ content.frame = view.bounds
 content.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
 view.layer?.addSublayer(content)
 window.contentView = view
-window.center()
+window.makeFirstResponder(view)
 window.makeKeyAndOrderFront(nil)
+app.activate(ignoringOtherApps: true)
 
-final class Quit: NSObject, NSWindowDelegate {
+final class WindowEvents: NSObject, NSWindowDelegate {
     let viewer: Viewer
     init(_ v: Viewer) { viewer = v }
     func windowWillClose(_ n: Notification) { viewer.queue.addOperation { self.viewer.summary(); exit(0) } }
+    func windowDidResignKey(_ n: Notification) { view.releaseAll() }
 }
 let viewer = Viewer(layer: content)
-let quit = Quit(viewer)
-window.delegate = quit
+viewer.onStatus = { window.title = "\(appName) — \($0)" }
+viewer.onAspect = { if abs(view.aspect - $0) > 0.001 { view.aspect = $0; window.contentAspectRatio = NSSize(width: $0 * 1000, height: 1000) } }
+let events = WindowEvents(viewer)
+window.delegate = events
 signal(SIGINT) { _ in viewer.queue.addOperation { viewer.summary(); exit(0) } }
+signal(SIGTERM) { _ in viewer.queue.addOperation { viewer.summary(); exit(0) } }
+// WV_SELFTEST=1: feed the window a click, a drag, a two-finger scroll, a key and the Home button, then quit, to
+// check what gets posted (point WV_CONTROL at a stand-in server, not at a phone).
+if ProcessInfo.processInfo.environment["WV_SELFTEST"] != nil {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        let r = view.pictureRect
+        func at(_ fx: CGFloat, _ fy: CGFloat) -> NSPoint { view.convert(NSPoint(x: r.minX + fx * r.width, y: r.maxY - fy * r.height), to: nil) }
+        func mouse(_ t: NSEvent.EventType, _ p: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                               eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        print("SELFTEST picture rect \(r)")
+        view.mouseDown(with: mouse(.leftMouseDown, at(0.5, 0.5))); view.mouseUp(with: mouse(.leftMouseUp, at(0.5, 0.5)))
+        view.mouseDown(with: mouse(.leftMouseDown, at(0.1, 0.1)))
+        view.mouseDragged(with: mouse(.leftMouseDragged, at(0.5, 0.9)))
+        view.mouseUp(with: mouse(.leftMouseUp, at(0.9, 0.9)))
+        view.mouseDown(with: mouse(.leftMouseDown, at(1.2, 0.5)))   // outside the picture: ignored
+        let key = { (t: NSEvent.EventType) in NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                              context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0x00)! }
+        view.keyDown(with: key(.keyDown)); view.keyUp(with: key(.keyUp))
+        buttons?.home()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { exit(0) }
+    }
+}
 viewer.start()
 app.run()

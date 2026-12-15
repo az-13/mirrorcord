@@ -7,26 +7,27 @@ Usage: python -I wifi_stream.py usb|wifi [port]
 Environment:
   WIFI_TEST_DIR   folder for state and traces (udid, phone_ip, trace files); default: the current folder.
                   Keep it outside the repo: it holds the phone's identifiers.
+  WT_APP=1        for start-wifi-test.command: plain messages, no control timing, and quit (for the launcher to
+                  reconnect) when nothing has arrived from the phone for 20 s. WT_LOG=<file> copies messages there.
   WT_TRACE=<file> log every video RTP packet ("arrival s,RTP ts,marker,seq,bytes,pt,ssrc") and every RTCP
                   sender report ("SR,arrival s,ntp s,RTP ts,ssrc") for trace_report.py.
   WT_RCTL=1       also send Xcode-style receiver feedback (AVConference RCTL packets).
   WT_CODEC=h264   offer only the codec bank that makes the phone send H.264, and serve that stream (depacketized
                   here) on http://127.0.0.1:<port+1>/ for `WV_CODEC=h264 wviewer`. WT_CODEC=hevc: only the HEVC bank.
 
-Read-only towards the phone apart from what the stream itself needs: never pairs (autopair=False), changes no
-settings, sends no touches, presses no buttons. Written for pymobiledevice3 11.45.
+Never pairs (autopair=False) and changes no settings. This script sends no touches or button presses itself; the
+server it starts accepts them on 127.0.0.1 only, from the viewer window. Written for pymobiledevice3 11.45.
 """
 import asyncio
-import ipaddress
 import logging
 import os
 import re
 import statistics
-import subprocess
 import sys
 import time
 from pathlib import Path
 
+from pymobiledevice3 import bonjour, usbmux
 from pymobiledevice3.lockdown import create_using_tcp, create_using_usbmux
 from pymobiledevice3.pair_records import get_usbmux_pairing_record
 from pymobiledevice3.remote import tunnel_service
@@ -41,35 +42,77 @@ from pymobiledevice3.services.heartbeat import HeartbeatService
 STATE = Path(os.environ.get("WIFI_TEST_DIR", "."))
 
 
+APP = bool(os.environ.get("WT_APP"))
+LOG = open(os.environ["WT_LOG"], "a", buffering=1) if os.environ.get("WT_LOG") else None
+
+
 def say(*a) -> None:
     print(*a, flush=True)
+    if LOG:
+        LOG.write(time.strftime("%H:%M:%S ") + " ".join(map(str, a)) + "\n")
 
 
-# --- Wi-Fi: reach the phone at its Wi-Fi address with the pair record this Mac already has --------------------
+# --- Wi-Fi: find the phone on the local network and reach it with the pair record this Mac already has ---------
 
-def phone_wifi_ip() -> str:
-    """The phone's IPv4 on this Mac's Wi-Fi (en0) subnet, from WIFI_TEST_DIR/phone_ip (find it with
-    find_phone.sh). While the cable is in, macOS lists the phone only as USB, so it can't be looked up there."""
-    ifconfig = subprocess.run(["ifconfig", "en0"], capture_output=True, text=True).stdout
-    m = re.search(r"inet (\S+) netmask (0x[0-9a-f]+)", ifconfig)
-    if not m:
-        raise RuntimeError("this Mac isn't on Wi-Fi (en0 has no IPv4 address)")
-    wifi = ipaddress.IPv4Network(f"{m.group(1)}/{bin(int(m.group(2), 16)).count('1')}", strict=False)
-    ip = (STATE / "phone_ip").read_text().strip()
-    if ipaddress.IPv4Address(ip) not in wifi:
-        raise RuntimeError("phone_ip is not on this Mac's Wi-Fi network")
-    return ip
+async def phone_udid() -> str:
+    """The paired phone's UDID: saved in WIFI_TEST_DIR, or read once over the cable."""
+    saved = STATE / "udid"
+    if saved.exists():
+        return saved.read_text().strip()
+    for device in await usbmux.list_devices():
+        if device.is_usb:
+            saved.write_text(device.serial)
+            return device.serial
+    raise RuntimeError("Plug the iPhone in with the cable once, so this test can learn which phone is yours.")
+
+
+async def connect_over_wifi(udid: str, record: dict):
+    """Lockdown over Wi-Fi to the paired phone. Tries the last address that worked, then every iPhone this Mac hears
+    on the local network (Bonjour _apple-mobdev2, advertised when "Show this iPhone when on Wi-Fi" is on).
+
+    iOS uses a private Wi-Fi address on each network, so the Wi-Fi MAC in the pair record can't pick the phone out
+    of the Bonjour list. Instead, each candidate is offered this Mac's pair record: only the paired phone accepts it.
+    A phone that isn't ours turns it down without showing anything, since autopair is off."""
+    saved = STATE / "phone_ip"
+    tried = []
+
+    async def attempt(ip: str):
+        tried.append(ip)
+        try:
+            lockdown = await asyncio.wait_for(
+                create_using_tcp(ip, identifier=udid, pair_record=record, autopair=False), 6)
+        except Exception:
+            return None
+        if lockdown.udid != udid:
+            await lockdown.close()
+            return None
+        saved.write_text(ip)
+        return lockdown
+
+    if saved.exists() and (lockdown := await attempt(saved.read_text().strip())):
+        return lockdown
+    try:
+        found = await bonjour.browse_mobdev2(timeout=3)
+    except Exception as e:
+        found = []
+        say(f"couldn't look for iPhones on this network: {e}")
+    candidates = [a.full_ip for instance in found for a in sorted(instance.addresses, key=lambda a: ":" in a.ip)]
+    for ip in dict.fromkeys(candidates):  # IPv4 first, each address once
+        if ip not in tried and (lockdown := await attempt(ip)):
+            return lockdown
+    raise RuntimeError(f"Couldn't find the iPhone on this network (heard {len(found)} iPhone(s), tried "
+                       f"{len(tried)} address(es)). Is it on the same Wi-Fi as this Mac, and unlocked once?")
 
 
 heartbeats: list = []
 
 
 async def wifi_provider(serial, autopair, remotepairing_fallback=True):
-    udid = (STATE / "udid").read_text().strip()
+    udid = await phone_udid()
     record = await get_usbmux_pairing_record(udid)
     t0 = time.perf_counter()
-    lockdown = await create_using_tcp(phone_wifi_ip(), identifier=udid, pair_record=record, autopair=False)
-    say(f"lockdown over Wi-Fi in {time.perf_counter() - t0:.2f} s, iOS {lockdown.product_version}")
+    lockdown = await connect_over_wifi(udid, record)
+    say(f"found the iPhone on Wi-Fi in {time.perf_counter() - t0:.2f} s (iOS {lockdown.product_version})")
     # Over Wi-Fi the phone asks heartbeatd to watch this host: without a live heartbeat session (the phone sends
     # "Marco", the host answers "Polo") it closes the CoreDeviceProxy connection right after the TLS handshake.
     # Over USB no heartbeat is needed.
@@ -107,6 +150,8 @@ class TracedTransport:
     async def recv(self, bufsize: int = 65535) -> bytes:
         data = await self._inner.recv(bufsize)
         t = time.time()
+        global LAST_RX
+        LAST_RX = t
         if H264 is not None and len(data) >= 12 and (data[1] & 0x7F) == 123:
             H264.packet(data)
         if len(data) >= 12:
@@ -229,7 +274,8 @@ class H264Relay:
             self.clients.add(writer)
 
         await asyncio.start_server(client, "127.0.0.1", port)
-        say(f"H.264 relay on http://127.0.0.1:{port}/")
+        if not APP:
+            say(f"H.264 relay on http://127.0.0.1:{port}/")
 
     def report(self) -> None:
         say(f"H.264 NAL types seen: {dict(sorted(self.types.items()))}; access units dropped after a gap: {self.dropped};"
@@ -240,6 +286,18 @@ class H264Relay:
 
 
 H264 = None
+LAST_RX = 0.0
+
+
+async def quit_when_silent(limit: float = 20.0) -> None:
+    """WT_APP: the phone sends something many times a second while the stream is up, even with a still screen (a
+    side stream of about 100 small packets a second, and RTCP). If nothing has come for `limit` seconds, the link is
+    gone: quit, and the launcher connects again."""
+    while True:
+        await asyncio.sleep(2)
+        if LAST_RX and time.time() - LAST_RX > limit:
+            say(f"nothing from the iPhone for {limit:.0f} s: reconnecting")
+            os._exit(3)
 
 
 def install_trace(path: str) -> None:
@@ -282,7 +340,8 @@ def install_codec_choice(only: str) -> None:
                                           timestamp=timestamp, bitrate_tiers=bitrate_tiers)
 
         offer.build_media_blob_video = build
-        say(f"offering only the codec bank that gives {'H.264' if only == 'h264' else 'HEVC'}")
+        if not APP:
+            say(f"offering only the codec bank that gives {'H.264' if only == 'h264' else 'HEVC'}")
 
     real_start = ds.DisplayService.start_video_stream
 
@@ -290,7 +349,8 @@ def install_codec_choice(only: str) -> None:
         answer = await real_start(self, *a, **kw)
         cfg = answer.get("connection", {}).get("streamConfig", {}) if isinstance(answer, dict) else {}
         keys = {k: v for k, v in cfg.items() if re.search(r"(?i)payload|codec|width|height|framerate", k)}
-        say(f"phone's answer: {keys}")
+        if not APP:
+            say(f"phone's answer: {keys}")
         return answer
 
     ds.DisplayService.start_video_stream = start
@@ -337,14 +397,17 @@ async def main() -> None:
     rsd = await tunnel.aopen()
     try:
         say(f"tunnel up over {via} in {time.perf_counter() - t0:.2f} s")
-        await control_probe(rsd)
+        if APP:
+            asyncio.get_running_loop().create_task(quit_when_silent())
+        else:
+            await control_probe(rsd)
         # WT_RCTL=1: send the receiver feedback Xcode's own mirror sends (AVConference RCTL), a library option.
         server = ScreenStreamServer(rsd, http_port=port, audio_default_on=False,
                                     rctl_enabled=bool(os.environ.get("WT_RCTL")))
-        say(f"serving on http://127.0.0.1:{port}/")
+        say("connected: the picture should appear in the phone window" if APP else f"serving on http://127.0.0.1:{port}/")
         await server.serve()
     finally:
-        if H264 is not None:
+        if H264 is not None and not APP:
             H264.report()
         await tunnel.aclose()
 
@@ -355,3 +418,8 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         pass
+    except Exception as e:
+        if not APP:
+            raise
+        say(f"stopped: {e}")
+        sys.exit(2)
