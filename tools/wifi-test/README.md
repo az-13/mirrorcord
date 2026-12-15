@@ -5,16 +5,19 @@ pymobiledevice3 11.45 (Python), plus a native viewer that decodes the picture th
 
 ## Verdict
 
-**It connects, and H.264 keeps the Mac's load low, but the picture isn't smooth enough. Don't build it yet.**
+**It works, and it is smooth once the Mac's AirDrop radio (`awdl0`) is off. With that radio on, it stutters.**
 
 - The picture and the touch service both reach the Mac over Wi-Fi. This uses the pairing Mirrorcord already has
   for the cable, so no new pairing is needed. The phone must have "Show this iPhone when on Wi-Fi" on (Finder).
 - The phone can send **H.264**, which this Mac decodes in hardware. That costs about **half** the CPU of HEVC:
   about 14–15 % of one core against 28–36 %.
-- Over the cable, the stream is smooth: about 58 fps, no hiccups.
-- Over Wi-Fi it stutters, with either codec: about 2.2–2.5 hiccups a second. Half of the frames take 50+ ms, and
-  1 in 20 takes about 250–350 ms. In 2 of 4 Wi-Fi runs the phone also stopped sending video for 6–8 seconds at a
-  time, while its screen kept moving.
+- **The stutter is the Mac's AirDrop radio.** With `awdl0` on (the normal state), Wi-Fi has about 2.2–2.5 hiccups a
+  second, and 1 in 20 frames is 250–350 ms late. With `awdl0` off, back to back on the same network: 0–0.03
+  hiccups a second, 1 in 20 frames within 45–65 ms, and touch round trips 22–27 ms (p95 33–35 ms). That is about
+  what the cable gives.
+- The catch: switching `awdl0` off needs an admin password. It also stops AirDrop, Handoff, Sidecar and other
+  Continuity features on the Mac until it's switched back on. Mirrorcord can't do it alone, so this is a product
+  decision (below).
 
 ## Measurements
 
@@ -38,7 +41,20 @@ In a heavier HEVC moment (4.8 Mbit/s), the decoder service alone took 40 %. The 
 reading the stream; Mirrorcord's display adds a little on top. The Python tunnel's CPU would mostly go away in
 Swift, because Mirrorcord's native tunnel is far lighter.
 
-**Smoothness and lag over Wi-Fi** (capture → arrival at the Mac):
+**The AirDrop radio test** (Wi-Fi, back to back, 40 s each; `sudo ifconfig awdl0 down`, then `up` again):
+
+| | awdl0 on, H.264 | awdl0 off, H.264 | awdl0 off, HEVC |
+|---|---|---|---|
+| Hiccups (gap > 100 ms) | 2.26 /s | 0.03 /s (1 in 29 s) | 0 /s |
+| Capture → Mac p50 / p95 / worst | 69 / 292 / 745 ms | 27 / 64 / 128 ms | 12 / 45 / 145 ms |
+| Control round trip p50 / p95 / max | 39 / 355 / 467 ms | 27 / 35 / 37 ms | 22 / 33 / 52 ms |
+| Video bitrate | 0.07 Mbit/s | 0.9 Mbit/s | 2.9 Mbit/s |
+| Decoding CPU (viewer + decoder service) | 12 % | 9 % | 34 % |
+
+With the radio off, the phone's rate control also stops backing off: the bitrate went back up to what the cable
+gets.
+
+**Smoothness and lag over Wi-Fi, AirDrop radio on** (capture → arrival at the Mac):
 
 | | Cable | Wi-Fi HEVC (3 runs) | Wi-Fi H.264 (1 run) |
 |---|---|---|---|
@@ -72,14 +88,27 @@ decoder service, where most HEVC decoding happens.
 - **H.264 quirks.** The phone sends no SPS/PPS NAL units. Each keyframe starts with a NAL of type 18 (reserved in
   H.264), which holds a QuickTime `avc1` sample description, and its `avcC` record carries the SPS and PPS. Slices
   end with a 14-byte footer, like the HEVC stream's. VideoToolbox decodes them as they are (0 errors).
-- **The stutter comes from Wi-Fi, not the phone's encoder.** The same stream over the cable is perfectly even, and
-  the phone's capture timestamps stay 17 ms apart on Wi-Fi too. The codec makes no difference. On 7 Dec the stutter
-  stayed the same with direct UDP, a RemotePairing tunnel, AirDrop off on the phone, and keep-awake pings. So the
-  cause is the phone's Wi-Fi delivery (power save, or the Mac's or phone's AirDrop radio hopping channels).
+- **The stutter comes from the Mac's AirDrop radio.** The same stream over the cable is perfectly even, and the
+  phone's capture timestamps stay 17 ms apart on Wi-Fi too. The codec makes no difference, and nor did anything
+  tried on 7 Dec (direct UDP, a RemotePairing tunnel, AirDrop off on the phone, keep-awake pings). Taking the Mac's
+  `awdl0` down removed it. AWDL makes the Wi-Fi radio leave the network's channel at regular intervals, about
+  every 0.4–0.5 s here, matching the hiccup rhythm.
 - **The 6–8 s silences come and go.** They happened in 2 of 4 Wi-Fi runs (both HEVC, early on), and not in the
   later HEVC and H.264 runs. Whatever causes them, the app would need a restart watchdog.
-- Untested: whether turning off the Mac's AirDrop radio (`awdl0`, needs an admin password) removes the stutter. If
-  it did, Wi-Fi would be worth building.
+- Untested: whether switching AirDrop to "No One" and turning Handoff off is enough to keep `awdl0` idle, without
+  the admin command. macOS may also bring `awdl0` back up on its own when something needs it.
+
+## What to decide before building
+
+Wireless is only smooth with the Mac's AirDrop radio idle. The options, cheapest first:
+
+1. **Tell the user.** Show "For smooth Wi-Fi, turn off AirDrop and Handoff on this Mac" (first check whether that
+   alone keeps `awdl0` idle).
+2. **Offer a one-click switch** that asks for the admin password (an AppleScript `do shell script ... with
+   administrator privileges` running `ifconfig awdl0 down`) and switches the radio back on when wireless stops.
+   macOS may switch it on again by itself, so the app would have to watch for that.
+3. **A privileged helper** that keeps `awdl0` down while wireless runs. This is the most robust, but it means
+   installing a background helper with root rights, which a self-signed app makes awkward.
 
 ## How to run
 
@@ -119,5 +148,5 @@ trusted-host prompt.
 | UI: "use Wi-Fi when unplugged", status, fall back to the cable | ~100 |
 | **Total** | **~730** |
 
-That is about a third of what the native-control port took (`Mirrorcord/Native` is ~2,300 lines). It doesn't fix
-the stutter: the app would show the same hiccups and would need restart logic for the silences.
+That is about a third of what the native-control port took (`Mirrorcord/Native` is ~2,300 lines), plus the AirDrop
+radio handling chosen above (~30 lines for options 1–2). With the radio on, the app would show the same hiccups.
