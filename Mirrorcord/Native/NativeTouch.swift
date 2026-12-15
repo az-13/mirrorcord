@@ -1,36 +1,64 @@
 import Foundation
 
-/// One USB iPhone reached without any helper: lockdown, the in-process CoreDevice tunnel, and service discovery.
+/// One iPhone reached without any helper, over USB or Wi-Fi: lockdown, the in-process CoreDevice tunnel, and service
+/// discovery.
 final class NativeDevice {
     let lockdown: Lockdown
     let tunnel: UserTunnel
-    let discovery: ServiceDiscovery
+    private(set) var discovery: ServiceDiscovery
+    /// Over Wi-Fi only: keeps the tunnel open.
+    private let heartbeat: Heartbeat?
+
+    var isWiFi: Bool { lockdown.link.isWiFi }
 
     /// Times of each step, for logging (seconds).
     private(set) var timings: [(String, Double)] = []
 
+    /// The iPhone on USB with this UDID (or the only one).
     /// `revealDeveloperMode`: when Developer Mode is off, make its switch appear in Settings before failing.
-    init(udid: String? = nil, revealDeveloperMode: Bool = false) throws {
-        var t = Date()
-        var steps: [(String, Double)] = []
-        func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
-
+    convenience init(udid: String? = nil, revealDeveloperMode: Bool = false) throws {
+        let started = Date()
         let usb = try USBMux.listDevices().filter { $0.connectionType == "USB" }
         let normalized = udid.map { $0.replacingOccurrences(of: "-", with: "").lowercased() }
         guard let device = usb.first(where: { $0.udid.replacingOccurrences(of: "-", with: "").lowercased() == normalized })
                 ?? usb.first else {
             throw NativeError("no iPhone on USB: plug it in and unlock it")
         }
-        lockdown = try Lockdown(device: device)
-        mark("lockdown")
+        try self.init(lockdown: try Lockdown(device: device), revealDeveloperMode: revealDeveloperMode,
+                      lockdownSeconds: Date().timeIntervalSince(started))
+    }
+
+    /// From a lockdown connection already open, over USB or Wi-Fi. Closes it if anything fails.
+    init(lockdown: Lockdown, revealDeveloperMode: Bool = false, lockdownSeconds: Double = 0) throws {
+        var t = Date()
+        var steps: [(String, Double)] = [("lockdown", lockdownSeconds)]
+        func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
+        self.lockdown = lockdown
         if lockdown.developerModeEnabled() == false {
             if revealDeveloperMode { try? lockdown.revealDeveloperModeSwitch() }
             lockdown.close()
             throw NativeError("DEVMODE Developer Mode is off on the iPhone")
         }
-        tunnel = try UserTunnel(lockdown: lockdown)
-        mark("tunnel")
-        discovery = try ServiceDiscovery(tunnel: tunnel)
+        var heartbeat: Heartbeat?
+        do {
+            if lockdown.link.isWiFi {
+                heartbeat = try Heartbeat(lockdown: lockdown)
+                mark("heartbeat")
+            }
+            tunnel = try UserTunnel(lockdown: lockdown)
+            mark("tunnel")
+        } catch {
+            heartbeat?.close()
+            lockdown.close()
+            throw error
+        }
+        self.heartbeat = heartbeat
+        do {
+            discovery = try ServiceDiscovery(tunnel: tunnel)
+        } catch {
+            tunnel.close(); heartbeat?.close(); lockdown.close()
+            throw error
+        }
         mark("services")
         timings = steps
     }
@@ -38,7 +66,17 @@ final class NativeDevice {
     func close() {
         discovery.close()
         tunnel.close()
+        heartbeat?.close()
         lockdown.close()
+    }
+
+    /// Asks for the service list again on the same tunnel, after the developer disk image was loaded (its services
+    /// are listed only to a new handshake).
+    func rediscover() throws {
+        let fresh = try ServiceDiscovery(tunnel: tunnel)
+        let old = discovery
+        discovery = fresh
+        old.close()
     }
 
     func has(_ service: String) -> Bool { discovery.services[service] != nil }

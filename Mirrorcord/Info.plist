@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Wi-Fi mirroring: the iPhone is found with Bonjour (macOS 15 and later ask before an app can do that). -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_apple-mobdev2._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Mirrorcord finds your iPhone on your Wi-Fi network so it can show and control it without the cable. Nothing leaves your network.</string>
+</dict>
+</plist>

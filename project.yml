@@ -27,6 +27,7 @@ targets:
       - path: Mirrorcord
         excludes:
           - "Mirrorcord.entitlements"
+          - "Info.plist"
       # The optional Python engine (Device > Control Engine): shipped inside the app so a downloaded copy can set it
       # up on its own. The default, native engine needs neither.
       - path: helper/mirrorcord_helper.py
@@ -49,6 +50,7 @@ targets:
         ENABLE_APP_SANDBOX: NO
         COMBINE_HIDPI_IMAGES: YES
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Mirrorcord/Info.plist   # the keys build settings can't hold (Bonjour services); merged
         INFOPLIST_KEY_CFBundleDisplayName: Mirrorcord
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSPrincipalClass: NSApplication

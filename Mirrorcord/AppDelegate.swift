@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Log.info("Mirrorcord \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") starting on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        AirDropRadio.shared.recoverAtLaunch()
         let firstRun = OnboardingWindowController.isNeeded
         windowController = MirrorWindowController(startCapture: !firstRun)
         NSApp.mainMenu = buildMenu()
@@ -59,6 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        windowController?.prepareToQuit()
+    }
 
     @objc func showLog() {
         let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Mirrorcord.log")
@@ -113,6 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             engineMenu(),
             item("Mute iPhone Sound on Mac", #selector(MirrorWindowController.toggleSound)),
             item("Reconnect", #selector(MirrorWindowController.reconnect), "r"),
+            .separator(),
+            item("Use Wi-Fi When Unplugged", #selector(MirrorWindowController.toggleUseWiFi)),
+            item("Set Up Wi-Fi for This iPhone…", #selector(MirrorWindowController.offerWiFiSetup)),
+            item("Pause AirDrop Radio on Wi-Fi", #selector(MirrorWindowController.toggleAirDropPause)),
             .separator(),
             item("Show Latency…", #selector(MirrorWindowController.showLatency)),
         ])

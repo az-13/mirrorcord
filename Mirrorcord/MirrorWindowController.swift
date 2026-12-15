@@ -9,16 +9,41 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     let capture = ScreenCapture()
     let remote = RemoteControl()
+    /// The picture over Wi-Fi, while the cable is out.
+    let wireless = WirelessSession()
     private let mirror = MirrorView()
     private let strip = NSStackView()
     private var controlButton: NSButton!
     private var pinButton: NSButton!
+    /// Cable or Wi-Fi, at a glance (and the way to the Wi-Fi offers).
+    private var linkButton: NSButton!
     private var phoneButtons: [NSButton] = []
     private var displayObservation: NSKeyValueObservation?
     private let installer = HelperInstaller()
     private let deviceInfo = DeviceInfoMonitor()
     private var dateTimer: Timer?
     private var liveName: String?
+
+    /// Where the picture comes from right now.
+    enum Source { case none, cable, wifi }
+    private(set) var source = Source.none
+    private var wirelessStart: DispatchWorkItem?
+
+    /// Mirror over Wi-Fi when the cable is out (Device > Use Wi-Fi When Unplugged). On by default.
+    private(set) var useWiFi = UserDefaults.standard.object(forKey: "wifiMirroring") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(useWiFi, forKey: "wifiMirroring") }
+    }
+    /// The last iPhone seen on the cable: the one to look for on Wi-Fi. (Its UDID as usbmuxd spells it, its name.)
+    private var knownPhone: (udid: String, name: String)? {
+        get {
+            guard let udid = UserDefaults.standard.string(forKey: "wifiPhoneUDID") else { return nil }
+            return (udid, UserDefaults.standard.string(forKey: "wifiPhoneName") ?? "your iPhone")
+        }
+        set {
+            UserDefaults.standard.set(newValue?.udid, forKey: "wifiPhoneUDID")
+            UserDefaults.standard.set(newValue?.name, forKey: "wifiPhoneName")
+        }
+    }
 
     private(set) var keepOnTop = UserDefaults.standard.bool(forKey: "keepOnTop") {
         didSet { UserDefaults.standard.set(keepOnTop, forKey: "keepOnTop"); applyKeepOnTop() }
@@ -104,11 +129,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let lock = button("lock", "Lock iPhone (⌘L)", #selector(lockPhone))
         phoneButtons = [home, switcher, volDown, volUp, lock]
         let shot = button("camera", "Save Screenshot to Desktop (⌘S)", #selector(saveScreenshot))
+        linkButton = button("cable.connector", "", #selector(linkButtonClicked))
+        linkButton.isHidden = true
         pinButton = button("pin", "Keep on Top (⌥⌘T)", #selector(toggleKeepOnTop))
         controlButton = button("hand.tap", "Control iPhone (⌘K)", #selector(toggleControl))
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        for v in phoneButtons + [spacer, shot, pinButton!, controlButton!] as [NSView] { strip.addArrangedSubview(v) }
+        for v in phoneButtons + [spacer, linkButton!, shot, pinButton!, controlButton!] as [NSView] { strip.addArrangedSubview(v) }
         strip.orientation = .horizontal
         strip.spacing = 6
         strip.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
@@ -175,18 +202,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func wire() {
         capture.soundVolume = soundMuted ? 0 : 1
         capture.onStateChange = { [weak self] state in self?.captureStateChanged(state) }
-        capture.onVideoSizeChange = { [weak self] size in
-            guard let self, let window = self.window else { return }
-            let rotated = (size.width > size.height) != (self.mirror.videoSize.width > self.mirror.videoSize.height)
-            let oldContent = window.contentRect(forFrameRect: window.frame).size
-            let oldLong = max(oldContent.width, oldContent.height - Self.stripHeight)
-            self.mirror.videoSize = size
-            self.sizeWindow(keepLongSide: oldLong)
-            if rotated { self.remote.screenGeometryChanged() }
-        }
+        capture.onVideoSizeChange = { [weak self] size in self?.videoSizeChanged(size) }
         deviceInfo.onUpdate = { [weak self] info in
             self?.mirror.deviceInfo = info
             self?.updateTitle()
+            self?.refreshLinkButton()
         }
         let probe = remote.probe
         capture.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
@@ -203,6 +223,21 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         displayObservation = UserDefaults.standard.observe(\.directDisplay, options: [.new]) { _, _ in
             DispatchQueue.main.async { mirrorView.usesDirectDisplay = UserDefaults.standard.directDisplay }
         }
+        // Wi-Fi: the same drawing path as the cable's direct display. The phone shows its real status bar over Wi-Fi,
+        // so nothing is painted into these frames.
+        wireless.wantsFrame = { direct.wantsFrame() }
+        wireless.onSampleBuffer = { sampleBuffer in direct.enqueue(sampleBuffer) }
+        wireless.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
+        wireless.onVideoSizeChange = { [weak self] size in
+            guard let self, self.source == .wifi || self.wireless.isRunning else { return }
+            self.videoSizeChanged(size)
+        }
+        wireless.onStateChange = { [weak self] state in self?.wirelessStateChanged(state) }
+        wireless.onDeviceChange = { [weak self] _ in self?.remote.wirelessDeviceChanged() }
+        wireless.onStatus = { [weak self] text in self?.mirror.toast(text) }
+        let session = wireless
+        remote.wirelessDevice = { session.device }
+        deviceInfo.wirelessLockdown = { session.openLockdown() }
         remote.onStateChange = { [weak self] _ in self?.refreshControlUI() }
         remote.onHelperMissing = { [weak self] in self?.offerHelperSetup() }
         installer.onFinish = { [weak self] ok, message in self?.helperSetupFinished(ok: ok, message: message) }
@@ -216,7 +251,18 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         captureStateChanged(capture.state)
     }
 
+    private func videoSizeChanged(_ size: CGSize) {
+        guard let window else { return }
+        let rotated = (size.width > size.height) != (mirror.videoSize.width > mirror.videoSize.height)
+        let oldContent = window.contentRect(forFrameRect: window.frame).size
+        let oldLong = max(oldContent.width, oldContent.height - Self.stripHeight)
+        mirror.videoSize = size
+        sizeWindow(keepLongSide: oldLong)
+        if rotated { remote.screenGeometryChanged() }
+    }
+
     private func captureStateChanged(_ state: ScreenCapture.State) {
+        if state != .waitingForDevice { stopWireless() }
         switch state {
         case .askingPermission:
             mirror.isLive = false
@@ -231,13 +277,17 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   }))
         case .waitingForDevice:
             mirror.isLive = false
+            source = .none
             mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your iPhone",
-                                  detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.", busy: true)
+                                  detail: knownPhone == nil
+                                    ? "Connect it with a USB cable, unlock it, and tap Trust if it asks. After that, Mirrorcord can also show it over Wi-Fi."
+                                    : "Connect it with a USB cable, unlock it, and tap Trust if it asks.", busy: true)
             window?.title = "Mirrorcord"
             liveName = nil
             remote.setEnabled(false, phoneUDID: nil)
             deviceInfo.stop()
             mirror.deviceInfo = nil
+            startWirelessSoon()
         case .waitingForFrames(let name):
             mirror.isLive = false
             mirror.showEmptyState(symbol: "iphone", title: "Connecting to \(name)…",
@@ -245,8 +295,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   busy: true)
         case .live(let name):
             mirror.isLive = true
+            source = .cable
             liveName = name
             updateTitle()
+            rememberPhone(name: name)
             if let udid = capture.deviceUniqueID { deviceInfo.start(udid: udid) }
             window?.makeFirstResponder(mirror)
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
@@ -257,6 +309,288 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   detail: message, button: ("Try Again", { [weak self] in self?.capture.reconnect() }))
         }
         refreshControlUI()
+        refreshLinkButton()
+    }
+
+    // MARK: Wi-Fi
+
+    /// Remembers the phone on the cable (as usbmuxd spells its UDID): it's the one to look for on Wi-Fi later.
+    private func rememberPhone(name: String) {
+        guard let unique = capture.deviceUniqueID else { return }
+        let wanted = RemoteControl.normalize(unique)
+        Task.detached {
+            let devices = (try? USBMux.listDevices()) ?? []
+            guard let device = devices.first(where: { RemoteControl.normalize($0.udid) == wanted }) else { return }
+            await MainActor.run { [weak self] in self?.knownPhone = (device.udid, name) }
+        }
+    }
+
+    /// The cable went away: after a moment (it may only be the capture device restarting), look for the phone on
+    /// Wi-Fi. Not while usbmuxd still sees the phone on USB: its picture is about to come back.
+    private func startWirelessSoon(after delay: Double = 2) {
+        wirelessStart?.cancel()
+        guard useWiFi, let phone = knownPhone, !wireless.isRunning else { return }
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.capture.state == .waitingForDevice, self.useWiFi, !self.wireless.isRunning else { return }
+                let wanted = RemoteControl.normalize(phone.udid)
+                let onUSB = await Task.detached {
+                    ((try? USBMux.listDevices()) ?? []).contains { $0.connectionType == "USB" && RemoteControl.normalize($0.udid) == wanted }
+                }.value
+                guard self.capture.state == .waitingForDevice else { return }
+                if onUSB { self.startWirelessSoon(after: 3); return }
+                self.wireless.start(udid: phone.udid, name: phone.name)
+            }
+        }
+        wirelessStart = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func stopWireless() {
+        wirelessStart?.cancel()
+        wirelessStart = nil
+        guard wireless.isRunning else { return }
+        wireless.stop()
+        AirDropRadio.shared.setMirroringOverWiFi(false)
+        if source == .wifi { source = .none }
+        mirror.usesDirectDisplay = UserDefaults.standard.directDisplay
+        remote.wirelessDeviceChanged()
+    }
+
+    private func wirelessStateChanged(_ state: WirelessSession.State) {
+        guard capture.state == .waitingForDevice else { return }   // the cable has the picture
+        switch state {
+        case .off:
+            return
+        case .searching(let name):
+            if source == .wifi { leaveWiFiPicture() }
+            mirror.showEmptyState(symbol: "wifi", title: "Looking for \(name) on Wi-Fi…",
+                                  detail: "Keep it unlocked, on the same Wi-Fi network as this Mac. Or plug it in with a cable.",
+                                  busy: true)
+        case .notFound(let name):
+            if source == .wifi { leaveWiFiPicture() }
+            mirror.showEmptyState(symbol: "wifi.exclamationmark", title: "Can't find \(name) on Wi-Fi",
+                                  detail: "Make sure it's unlocked and on the same Wi-Fi network as this Mac. Still looking…\n\nIf it never shows up, plug it in with the cable and click the orange Wi-Fi button at the bottom.",
+                                  busy: true)
+        case .needsCable(let name):
+            if source == .wifi { leaveWiFiPicture() }
+            mirror.showEmptyState(symbol: "cable.connector", title: "Plug in \(name) once",
+                                  detail: "To use Wi-Fi, this Mac needs to meet the iPhone over the cable first. Plug it in, unlock it, and tap Trust if it asks.",
+                                  busy: true)
+        case .connecting(let name):
+            if source == .wifi {
+                mirror.toast("Wi-Fi connection dropped. Reconnecting…")
+                leaveWiFiPicture()
+            }
+            mirror.showEmptyState(symbol: "wifi", title: "Connecting to \(name) over Wi-Fi…",
+                                  detail: "Getting the picture. Keep the iPhone unlocked.", busy: true)
+        case .live(let name):
+            source = .wifi
+            mirror.usesDirectDisplay = true   // the capture preview layer has nothing to show over Wi-Fi
+            mirror.isLive = true
+            liveName = name
+            updateTitle()
+            window?.makeFirstResponder(mirror)
+            if let phone = knownPhone {
+                deviceInfo.start(udid: phone.udid)
+                remote.setEnabled(controlEnabled, phoneUDID: phone.udid)
+            }
+            remote.wirelessDeviceChanged()
+            AirDropRadio.shared.setMirroringOverWiFi(true)
+            offerAirDropPauseSoon()
+            noteLiveSession()
+        case .failed(let name, let message):
+            if source == .wifi { leaveWiFiPicture() }
+            mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Can't show \(name) over Wi-Fi",
+                                  detail: message, busy: false)
+        }
+        refreshControlUI()
+        refreshLinkButton()
+    }
+
+    /// The Wi-Fi picture went away (the session keeps looking).
+    private func leaveWiFiPicture() {
+        source = .none
+        mirror.isLive = false
+        window?.title = "Mirrorcord"
+        AirDropRadio.shared.setMirroringOverWiFi(false)
+    }
+
+    @objc func toggleUseWiFi() {
+        useWiFi.toggle()
+        if useWiFi {
+            mirror.toast(knownPhone == nil ? "Wi-Fi is on: plug the iPhone in once so Mirrorcord knows it"
+                                           : "Mirrorcord shows the iPhone over Wi-Fi when it's unplugged")
+            if capture.state == .waitingForDevice { startWirelessSoon(after: 0) }
+        } else {
+            mirror.toast("Wi-Fi off: Mirrorcord uses the cable only")
+            stopWireless()
+            if capture.state == .waitingForDevice { captureStateChanged(.waitingForDevice) }
+        }
+    }
+
+    // MARK: Cable / Wi-Fi indicator and the Wi-Fi offers
+
+    private func refreshLinkButton() {
+        guard linkButton != nil else { return }
+        let gray = NSColor(calibratedWhite: 0.85, alpha: 1)
+        switch source {
+        case .none:
+            linkButton.isHidden = true
+        case .cable:
+            linkButton.isHidden = false
+            if mirror.deviceInfo?.wifiConnections == false {
+                linkButton.image = NSImage(systemSymbolName: "wifi.slash", accessibilityDescription: "Set up Wi-Fi")
+                linkButton.contentTintColor = .systemOrange
+                linkButton.toolTip = "On the cable. Click to let Mirrorcord show this iPhone over Wi-Fi too."
+            } else {
+                linkButton.image = NSImage(systemSymbolName: "cable.connector", accessibilityDescription: "Cable")
+                linkButton.contentTintColor = gray
+                linkButton.toolTip = useWiFi ? "On the cable. Unplug it and Mirrorcord switches to Wi-Fi."
+                                             : "On the cable."
+            }
+        case .wifi:
+            linkButton.isHidden = false
+            let paused = AirDropRadio.shared.isWanted
+            linkButton.image = NSImage(systemSymbolName: "wifi", accessibilityDescription: "Wi-Fi")
+            linkButton.contentTintColor = paused ? .systemTeal : gray
+            linkButton.toolTip = paused
+                ? "On Wi-Fi. The AirDrop radio is paused for a smooth picture. Click to turn it back on."
+                : "On Wi-Fi. Click to make the picture smoother."
+        }
+    }
+
+    @objc func linkButtonClicked() {
+        switch source {
+        case .wifi:
+            if AirDropRadio.shared.isWanted { toggleAirDropPause() } else { offerAirDropPause() }
+        case .cable:
+            if mirror.deviceInfo?.wifiConnections == false { offerWiFiSetup() }
+            else { mirror.toast(useWiFi ? "Unplug the cable and Mirrorcord switches to Wi-Fi" : "Wi-Fi is off in the Device menu") }
+        case .none:
+            break
+        }
+    }
+
+    /// Once, a few seconds into the first Wi-Fi session: offer to pause the AirDrop radio.
+    private func offerAirDropPauseSoon() {
+        guard !AirDropRadio.shared.isWanted, !UserDefaults.standard.bool(forKey: AirDropRadio.offerKey) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            guard let self, self.source == .wifi, !AirDropRadio.shared.isWanted,
+                  !UserDefaults.standard.bool(forKey: AirDropRadio.offerKey) else { return }
+            Task.detached {
+                guard AirDropRadio.isUp() else { return }
+                await MainActor.run { [weak self] in self?.offerAirDropPause() }
+            }
+        }
+    }
+
+    @objc func offerAirDropPause() {
+        guard let window, window.attachedSheet == nil, !OfferSheet.isShowing(on: window) else { return }
+        let needsPassword = !AirDropRadio.ruleWorks()
+        OfferSheet.show(on: window, symbol: "wifi", tint: .systemTeal, title: "Make Wi-Fi mirroring smooth?",
+                        message: "Your Mac's AirDrop radio briefly borrows the Wi-Fi about twice a second, which makes the picture stutter. Mirrorcord can pause it while you mirror over Wi-Fi.",
+                        points: [
+                            .init(symbol: "sparkles", text: "A smooth picture, without the hiccups"),
+                            .init(symbol: "arrow.uturn.backward.circle", text: "Turned back on when you plug in, stop or quit. AirDrop and Handoff pause until then."),
+                            .init(symbol: needsPassword ? "lock" : "checkmark.circle",
+                                  text: needsPassword ? "macOS asks for your password once" : "Already allowed on this Mac: no password needed"),
+                        ],
+                        primary: "Make It Smooth") { [weak self] yes in
+            UserDefaults.standard.set(true, forKey: AirDropRadio.offerKey)
+            guard yes else {
+                Log.info("AirDrop radio: offer declined")
+                self?.mirror.toast("OK. You can change this any time in the Device menu.")
+                return
+            }
+            // After the sheet has gone, so macOS's password box isn't stacked on it.
+            DispatchQueue.main.async { self?.enableAirDropPause() }
+        }
+    }
+
+    private func enableAirDropPause() {
+        if !AirDropRadio.ruleWorks() {
+            if case .failure(let error) = AirDropRadio.installRule() {
+                if error.localizedDescription != "CANCELLED" {
+                    Log.error("AirDrop radio: setup failed: \(error.localizedDescription)")
+                    mirror.toast("Couldn't set that up: \(error.localizedDescription)")
+                } else {
+                    mirror.toast("Nothing changed. The AirDrop radio stays on.")
+                }
+                return
+            }
+        }
+        AirDropRadio.shared.isWanted = true
+        mirror.toast(source == .wifi ? "AirDrop radio paused while mirroring over Wi-Fi" : "The AirDrop radio will pause while mirroring over Wi-Fi")
+        refreshLinkButton()
+    }
+
+    @objc func toggleAirDropPause() {
+        if AirDropRadio.shared.isWanted {
+            AirDropRadio.shared.isWanted = false
+            mirror.toast("AirDrop radio stays on. The Wi-Fi picture may stutter a little.")
+            refreshLinkButton()
+        } else {
+            offerAirDropPause()
+        }
+    }
+
+    /// On the cable, when the phone's "Show this iPhone when on Wi-Fi" is off. Only changes it if the user clicks.
+    @objc func offerWiFiSetup() {
+        guard let window, window.attachedSheet == nil, !OfferSheet.isShowing(on: window), source == .cable,
+              let name = liveName else { return }
+        if mirror.deviceInfo?.wifiConnections == true {
+            mirror.toast("\(name) is ready for Wi-Fi: unplug the cable to switch")
+            return
+        }
+        OfferSheet.show(on: window, symbol: "wifi", tint: .systemBlue, title: "Mirror without the cable?",
+                        message: "Mirrorcord can also show and control \(name) over Wi-Fi, whenever it's unplugged.",
+                        points: [
+                            .init(symbol: "iphone", text: "Turns on \u{201C}Show this iPhone when on Wi-Fi\u{201D} on \(name), the same switch as in Finder"),
+                            .init(symbol: "wifi", text: "The iPhone and this Mac need to be on the same Wi-Fi network"),
+                            .init(symbol: "cable.connector", text: "Plug in again any time: Mirrorcord switches back to the cable"),
+                        ],
+                        primary: "Turn On Wi-Fi") { [weak self] yes in
+            guard yes, let self else { return }
+            self.enableWiFiOnPhone()
+        }
+    }
+
+    private func enableWiFiOnPhone() {
+        guard let unique = capture.deviceUniqueID else { return }
+        let wanted = RemoteControl.normalize(unique)
+        Task.detached { [weak self] in
+            var failure: String?
+            do {
+                guard let device = try USBMux.listDevices().first(where: { $0.connectionType == "USB" && RemoteControl.normalize($0.udid) == wanted }) else {
+                    throw NativeError("the iPhone isn't on the cable")
+                }
+                let lockdown = try Lockdown(device: device)
+                defer { lockdown.close() }
+                try lockdown.enableWiFiConnections()
+                Log.info("Wi-Fi: turned on Show this iPhone when on Wi-Fi (the user clicked Turn On)")
+            } catch {
+                failure = error.localizedDescription
+            }
+            let failed = failure
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                if let failure = failed {
+                    self.mirror.toast("Couldn't turn on Wi-Fi: \(failure)")
+                } else {
+                    self.mirror.deviceInfo?.wifiConnections = true
+                    self.deviceInfo.refreshBasics()
+                    self.refreshLinkButton()
+                    self.mirror.toast("Done. Unplug the cable and Mirrorcord switches to Wi-Fi.")
+                }
+            }
+        }
+    }
+
+    /// Before the app quits: the phone stops sharing its screen, and the AirDrop radio is back on.
+    func prepareToQuit() {
+        wireless.stopNow()
+        AirDropRadio.shared.resumeBeforeQuit()
     }
 
     private func refreshControlUI() {
@@ -291,7 +625,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// The device's name, and today's date on the phone: an iPhone's status bar has no room for it.
     private func updateTitle() {
         guard let liveName else { return }
-        var title = liveName
+        var title = liveName + (source == .wifi ? "  ·  Wi-Fi" : source == .cable ? "  ·  Cable" : "")
         if let info = mirror.deviceInfo, mirror.showsRealStatusBar, mirror.spec.kind == .phone {
             let f = DateFormatter()
             f.timeZone = info.timeZone
@@ -321,7 +655,14 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     @objc func volumeUp() { remote.press(.volumeUp) }
     @objc func volumeDown() { remote.press(.volumeDown) }
     @objc func lockPhone() { remote.lockPhone() }
-    @objc func reconnect() { capture.reconnect() }
+    @objc func reconnect() {
+        if source == .wifi || wireless.isRunning {
+            stopWireless()
+            startWirelessSoon(after: 0)
+        } else {
+            capture.reconnect()
+        }
+    }
 
     @objc func toggleKeepOnTop() {
         keepOnTop.toggle()
@@ -333,6 +674,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         controlEnabled.toggle()
         if case .live = capture.state {
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
+        } else if source == .wifi {
+            remote.setEnabled(controlEnabled, phoneUDID: knownPhone?.udid)
         }
         if !controlEnabled { mirror.toast("Control off: view only") }
         refreshControlUI()
@@ -504,7 +847,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc func saveScreenshot() {
-        guard let image = capture.snapshot() else { mirror.toast("No iPhone picture yet."); return }
+        guard let image = source == .wifi ? wireless.snapshot() : capture.snapshot() else { mirror.toast("No iPhone picture yet."); return }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
@@ -548,8 +891,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone):
             return remote.state.isReady
         case #selector(saveScreenshot), #selector(actualSize):
+            if source == .wifi { return true }
             if case .live = capture.state { return true }
             return false
+        case #selector(toggleUseWiFi): item.state = useWiFi ? .on : .off
+        case #selector(toggleAirDropPause): item.state = AirDropRadio.shared.isWanted ? .on : .off
+        case #selector(offerWiFiSetup): return source == .cable
         default: break
         }
         return true

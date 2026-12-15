@@ -126,6 +126,21 @@ final class RemoteControl {
     var onDeveloperModeOff: (() -> Void)?
     private var toldAboutDeveloperMode = false
 
+    /// The Wi-Fi device the picture uses, when the iPhone is mirrored over Wi-Fi (nil otherwise). Control over Wi-Fi
+    /// always uses the native engine, sharing that device's tunnel.
+    var wirelessDevice: (() -> NativeDevice?)?
+
+    /// The picture's Wi-Fi device appeared or went away: check at once instead of at the next poll.
+    func wirelessDeviceChanged() {
+        guard enabled else { return }
+        if let helper {
+            guard let onWiFi = (helper as? NativeControl)?.wirelessDevice else { return }   // the cable's stays
+            if onWiFi === wirelessDevice?() { return }   // already on this connection
+        }
+        stop()
+        start()
+    }
+
     /// Try again right away, e.g. after the helper was just installed.
     func retryNow() {
         guard enabled else { return }
@@ -179,9 +194,17 @@ final class RemoteControl {
         let wanted = preferredUDID.map { Self.normalize($0) }
         let device = usb.first(where: { wanted != nil && Self.normalize($0.udid) == wanted }) ?? usb.first
         guard let device else {
+            if let wireless = wirelessDevice?(), !wireless.tunnel.isClosed, !usesWDA {
+                await checkHelper(udid: wireless.lockdown.udid, wireless: wireless)
+                return
+            }
             if helper != nil { helper?.onExit = nil; helper?.stop(); helper = nil }
             state = .noPhone
             return
+        }
+        if let native = helper as? NativeControl, native.wirelessDevice != nil {
+            // The cable is back: control moves to it.
+            helper?.onExit = nil; helper?.stop(); helper = nil
         }
         deviceID.value = device.deviceID
         if usesWDA { await checkWDA() } else { await checkHelper(udid: device.udid) }
@@ -193,14 +216,19 @@ final class RemoteControl {
 
     // MARK: Native / touch helper backend
 
-    private func checkHelper(udid: String) async {
-        if let helper, helper.isRunning { if !state.isReady { state = .ready(iOS: nil) }; return }
+    private func checkHelper(udid: String, wireless: NativeDevice? = nil) async {
+        if let helper, helper.isRunning {
+            let onDevice = (helper as? NativeControl)?.wirelessDevice
+            if onDevice === wireless { if !state.isReady { state = .ready(iOS: nil) }; return }
+            helper.onExit = nil; helper.stop(); self.helper = nil   // the connection changed under it
+        }
         guard !helperStarting else { return }
         if setupRunning, Engine.current == .python { return }
         helperStarting = true
         state = .connecting
         let startedIn = generation
-        var candidates: [ControlBackend] = Engine.current == .native ? [NativeControl()] : [TouchHelper()]
+        var candidates: [ControlBackend] = wireless.map { [NativeControl(sharedDevice: $0)] }
+            ?? (Engine.current == .native ? [NativeControl()] : [TouchHelper()])
         while !candidates.isEmpty {
             let helper = candidates.removeFirst()
             helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }
@@ -222,7 +250,7 @@ final class RemoteControl {
                 helperMissing = false
                 toldAboutDeveloperMode = false
                 state = .ready(iOS: nil)
-                Log.info("control: using \(helper is NativeControl ? "native control" : "the Python touch helper")")
+                Log.info("control: using \(helper is NativeControl ? "native control" : "the Python touch helper")\(wireless != nil ? " over Wi-Fi" : "")")
                 onToast?("Control ready: click to tap, drag to swipe, type to type")
                 helperStarting = false
                 return
@@ -232,7 +260,7 @@ final class RemoteControl {
                 guard generation == startedIn else { return }   // stopped or switched meanwhile: not ours to report
                 let final = error.localizedDescription.hasPrefix("DEVMODE")
                     || ((error as? TouchHelper.HelperError)?.notInstalled ?? false)
-                if !candidates.isEmpty, !final, TouchHelper.locate() != nil {
+                if !candidates.isEmpty, !final, wireless == nil, TouchHelper.locate() != nil {
                     Log.error("native control failed (\(error.localizedDescription)); trying the Python touch helper")
                     continue
                 }
@@ -413,7 +441,7 @@ final class RemoteControl {
     private func hintNotReady() {
         switch state {
         case .off: onToast?("Control is off. Turn it on with the hand button or Device > Control iPhone.")
-        case .noPhone: onToast?("Plug the iPhone in with a USB cable to control it.")
+        case .noPhone: onToast?("Plug the iPhone in, or wait for it on Wi-Fi, to control it.")
         case .helperNotRunning(let why): onToast?("Control isn't running: \(why)")
         case .connecting: onToast?("Still connecting to the iPhone…")
         case .failed(let message): onToast?("Control problem: \(message)")

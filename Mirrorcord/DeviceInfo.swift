@@ -10,6 +10,8 @@ struct DeviceInfo: Equatable {
     var locale = Locale.current
     /// The phone's clock minus the Mac's, in seconds.
     var clockOffset: TimeInterval = 0
+    /// "Show this iPhone when on Wi-Fi": Wi-Fi mirroring needs it. nil until known.
+    var wifiConnections: Bool?
     var batteryPercent: Int?
     var charging = false
     var fullyCharged = false
@@ -19,6 +21,8 @@ struct DeviceInfo: Equatable {
 /// then the battery again every 5 seconds. Callbacks arrive on the main queue.
 final class DeviceInfoMonitor {
     var onUpdate: ((DeviceInfo) -> Void)?
+    /// Over Wi-Fi: a lockdown connection to the phone (called on the monitor's queue). nil = USB only.
+    var wirelessLockdown: (() -> Lockdown?)?
 
     private let queue = DispatchQueue(label: "io.github.az-13.mirrorcord.deviceinfo", qos: .utility)
     private var timer: DispatchSourceTimer?
@@ -26,6 +30,9 @@ final class DeviceInfoMonitor {
     private var info = DeviceInfo()
     private var haveBasics = false
     private var ticks = 0
+
+    /// Reads the model and settings again at the next poll (after "Show this iPhone when on Wi-Fi" was turned on).
+    func refreshBasics() { queue.async { [self] in haveBasics = false } }
 
     /// Starts watching the device with this UDID (the capture device's unique ID). Safe to call again.
     func start(udid: String) {
@@ -57,10 +64,15 @@ final class DeviceInfoMonitor {
         guard let udid else { return }
         ticks += 1
         do {
-            let devices = try USBMux.listDevices()
-            guard let device = devices.first(where: { RemoteControl.normalize($0.udid) == udid && $0.connectionType == "USB" })
-                    ?? devices.first(where: { RemoteControl.normalize($0.udid) == udid }) else { return }
-            let lockdown = try Lockdown(device: device)
+            let devices = (try? USBMux.listDevices()) ?? []
+            let lockdown: Lockdown
+            if let device = devices.first(where: { RemoteControl.normalize($0.udid) == udid && $0.connectionType == "USB" }) {
+                lockdown = try Lockdown(device: device)
+            } else if let wireless = wirelessLockdown?() {
+                lockdown = wireless
+            } else {
+                return
+            }
             defer { lockdown.close() }
             var next = info
             // Model and clock settings: at the start, then every 5 minutes (time zone or 24-hour setting may change).
@@ -75,6 +87,7 @@ final class DeviceInfoMonitor {
                         next.clockOffset = abs(offset) > 2 ? offset : 0
                     }
                 }
+                if !lockdown.link.isWiFi { next.wifiConnections = lockdown.wifiConnectionsEnabled() }
                 if let intl = try? lockdown.value(domain: "com.apple.international") as? [String: Any],
                    let id = intl["Locale"] as? String {
                     next.locale = Locale(identifier: id)

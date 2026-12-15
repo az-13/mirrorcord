@@ -1,11 +1,13 @@
 import Foundation
+import QuartzCore
 
-/// The iPhone's CoreDevice tunnel over USB, run entirely inside this process.
+/// The iPhone's CoreDevice tunnel, over USB or Wi-Fi, run entirely inside this process.
 ///
 /// lockdown starts `CoreDeviceProxy`; after a short JSON handshake that connection carries raw IPv6 packets between a
 /// private address for this Mac and one for the phone. A kernel tunnel interface would need root, so the TCP that rides
-/// on those packets is done here instead. The link underneath is itself TCP over USB (lossless and in order), so this
-/// TCP is deliberately small: no reordering, no congestion control, and a plain timer for the rare resend.
+/// on those packets is done here instead. The link underneath is itself TCP (over USB or Wi-Fi: lossless and in order),
+/// so this TCP is deliberately small: no reordering, no congestion control, and a plain timer for the rare resend.
+/// UDP is here too, for the Wi-Fi picture: the phone sends its video as RTP to a port in this process.
 final class UserTunnel {
     static let serviceName = "com.apple.internal.devicecompute.CoreDeviceProxy"
 
@@ -20,22 +22,29 @@ final class UserTunnel {
     private let writeLock = NSLock()
     private let lock = NSLock()
     private var connections: [UInt16: TCPConnection] = [:]
+    /// UDP ports open in this process: datagrams for them go to the handler, on the tunnel's reader thread.
+    private var udpHandlers: [UInt16: (Data, UInt16) -> Void] = [:]
+    /// A segment not acknowledged for this long is sent again. Wi-Fi can hold packets for most of a second.
+    let resendAfter: TimeInterval
+    /// When the phone last sent anything: the Wi-Fi picture's watchdog reads it.
+    private(set) var lastReceived = CACurrentMediaTime()
     private var closed = false
     private var timer: DispatchSourceTimer?
     private(set) var closeReason: String?
-    private var closeHandler: ((String) -> Void)?
+    private var closeHandlers: [(String) -> Void] = []
     var isClosed: Bool { lock.lock(); defer { lock.unlock() }; return closed }
     /// Called once, on a background thread, when the tunnel goes down (the phone was unplugged, for example).
-    /// Set it after a tunnel already went down and it is called at once.
+    /// Each handler added is called; one added after the tunnel went down is called at once.
     func onClose(_ handler: @escaping (String) -> Void) {
         lock.lock()
         let already = closed
-        if !already { closeHandler = handler }
+        if !already { closeHandlers.append(handler) }
         lock.unlock()
         if already { handler(closeReason ?? "the tunnel closed") }
     }
 
     init(lockdown: Lockdown) throws {
+        resendAfter = lockdown.link.isWiFi ? 1.0 : 0.5
         stream = try lockdown.connect(try lockdown.startService(Self.serviceName))
         let request = try JSONSerialization.data(withJSONObject: ["type": "clientHandshakeRequest", "mtu": 16000])
         var length = UInt16(request.count).bigEndian
@@ -77,14 +86,14 @@ final class UserTunnel {
         closed = true
         let all = Array(connections.values)
         connections.removeAll()
-        let handler = closeHandler
-        closeHandler = nil
+        let handlers = closeHandlers
+        closeHandlers = []
         lock.unlock()
         guard !wasClosed else { return }
         timer?.cancel()
         stream.close()
         for c in all { c.fail("the tunnel closed") }
-        handler?(closeReason ?? "the tunnel closed")
+        for handler in handlers { handler(closeReason ?? "the tunnel closed") }
     }
 
     /// Opens a TCP connection to `port` on the phone and waits for it to be established.
@@ -93,7 +102,8 @@ final class UserTunnel {
         guard !closed else { lock.unlock(); throw NativeError("the tunnel is closed") }
         var localPort = UInt16.random(in: 49152...65000)
         while connections[localPort] != nil { localPort = UInt16.random(in: 49152...65000) }
-        let connection = TCPConnection(tunnel: self, localPort: localPort, remotePort: port, mss: max(536, mtu - 60))
+        let connection = TCPConnection(tunnel: self, localPort: localPort, remotePort: port, mss: max(536, mtu - 60),
+                                       resendAfter: resendAfter)
         connections[localPort] = connection
         lock.unlock()
         do {
@@ -107,6 +117,27 @@ final class UserTunnel {
 
     func remove(_ connection: TCPConnection) {
         lock.lock(); connections.removeValue(forKey: connection.localPort); lock.unlock()
+    }
+
+    // MARK: UDP
+
+    /// Opens a UDP port in this process; `handler` gets each datagram and the phone's source port, on the tunnel's
+    /// reader thread (keep it quick: everything else waits behind it).
+    func openUDP(_ handler: @escaping (Data, UInt16) -> Void) -> UInt16 {
+        lock.lock(); defer { lock.unlock() }
+        var port = UInt16.random(in: 50000...60000)
+        while udpHandlers[port] != nil || connections[port] != nil { port = UInt16.random(in: 50000...60000) }
+        udpHandlers[port] = handler
+        return port
+    }
+
+    func closeUDP(_ port: UInt16) {
+        lock.lock(); udpHandlers.removeValue(forKey: port); lock.unlock()
+    }
+
+    func sendUDP(from sourcePort: UInt16, to destinationPort: UInt16, _ payload: Data) throws {
+        try sendPacket(UDPDatagram.packet(from: localAddress, to: serverAddress, sourcePort: sourcePort,
+                                          destinationPort: destinationPort, payload: payload))
     }
 
     func sendPacket(_ packet: Data) throws {
@@ -125,7 +156,19 @@ final class UserTunnel {
                 let header = try stream.readExactly(40)
                 let length = Int(header[header.startIndex + 4]) << 8 | Int(header[header.startIndex + 5])
                 let payload = length > 0 ? try stream.readExactly(length) : Data()
-                guard header[header.startIndex + 6] == 6 else { continue }   // only TCP is used
+                lastReceived = CACurrentMediaTime()
+                let next = header[header.startIndex + 6]
+                if next == 17 {   // UDP: the Wi-Fi picture
+                    guard payload.count >= 8 else { continue }
+                    let base = payload.startIndex
+                    let source = UInt16(payload[base]) << 8 | UInt16(payload[base + 1])
+                    let destination = UInt16(payload[base + 2]) << 8 | UInt16(payload[base + 3])
+                    let udpLength = min(Int(payload[base + 4]) << 8 | Int(payload[base + 5]), payload.count)
+                    lock.lock(); let handler = udpHandlers[destination]; lock.unlock()
+                    if let handler, udpLength >= 8 { handler(payload.subdata(in: base + 8 ..< base + udpLength), source) }
+                    continue
+                }
+                guard next == 6 else { continue }
                 guard let segment = TCPSegment(payload) else { continue }
                 lock.lock(); let connection = connections[segment.destinationPort]; lock.unlock()
                 connection?.handle(segment)
@@ -140,6 +183,32 @@ final class UserTunnel {
         var address = in6_addr()
         guard inet_pton(AF_INET6, text, &address) == 1 else { return nil }
         return withUnsafeBytes(of: &address) { Array($0) }
+    }
+}
+
+/// IPv6 + UDP, checksum included (it is mandatory over IPv6).
+enum UDPDatagram {
+    static func packet(from source: [UInt8], to destination: [UInt8], sourcePort: UInt16, destinationPort: UInt16,
+                       payload: Data) -> Data {
+        let length = 8 + payload.count
+        var udp: [UInt8] = [UInt8(sourcePort >> 8), UInt8(sourcePort & 0xFF), UInt8(destinationPort >> 8),
+                            UInt8(destinationPort & 0xFF), UInt8(length >> 8), UInt8(length & 0xFF), 0, 0]
+        udp += payload
+        var sum: UInt32 = 0
+        func add(_ bytes: [UInt8]) {
+            var i = 0
+            while i + 1 < bytes.count { sum &+= UInt32(bytes[i]) << 8 | UInt32(bytes[i + 1]); i += 2 }
+            if i < bytes.count { sum &+= UInt32(bytes[i]) << 8 }
+        }
+        add(source); add(destination)
+        add([0, 0, UInt8(length >> 8), UInt8(length & 0xFF), 0, 0, 0, 17])
+        add(udp)
+        while sum >> 16 != 0 { sum = (sum & 0xFFFF) + (sum >> 16) }
+        var checksum = ~UInt16(sum)
+        if checksum == 0 { checksum = 0xFFFF }
+        udp[6] = UInt8(checksum >> 8); udp[7] = UInt8(checksum & 0xFF)
+        let ip: [UInt8] = [0x60, 0, 0, 0, UInt8(length >> 8), UInt8(length & 0xFF), 17, 64]
+        return Data(ip + source + destination + udp)
     }
 }
 
@@ -207,6 +276,7 @@ final class TCPConnection: ByteStream {
     let remotePort: UInt16
     private unowned let tunnel: UserTunnel
     private let mss: Int
+    private let resendAfter: TimeInterval
     private let cond = NSCondition()
     private let sendLock = NSLock()
     private var state = State.synSent
@@ -222,8 +292,9 @@ final class TCPConnection: ByteStream {
     private var failure: String?
     private static let window: UInt16 = 65535
 
-    init(tunnel: UserTunnel, localPort: UInt16, remotePort: UInt16, mss: Int) {
+    init(tunnel: UserTunnel, localPort: UInt16, remotePort: UInt16, mss: Int, resendAfter: TimeInterval = 0.5) {
         self.tunnel = tunnel
+        self.resendAfter = resendAfter
         self.localPort = localPort
         self.remotePort = remotePort
         self.mss = min(mss, 16000)
@@ -310,7 +381,7 @@ final class TCPConnection: ByteStream {
 
     func retransmitIfNeeded() {
         cond.lock()
-        guard state == .established, !unacked.isEmpty, Date().timeIntervalSince(lastProgress) > 0.5 else { cond.unlock(); return }
+        guard state == .established, !unacked.isEmpty, Date().timeIntervalSince(lastProgress) > resendAfter else { cond.unlock(); return }
         let chunk = unacked.prefix(mss)
         let segment = packet(seq: sndUna, flags: TCPSegment.ack | TCPSegment.psh, payload: Data(chunk))
         lastProgress = Date()

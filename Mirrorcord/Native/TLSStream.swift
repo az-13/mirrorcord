@@ -48,6 +48,12 @@ final class SocketStream: ByteStream {
 
     func write(_ data: Data) throws { try USBMux.writeAll(fd, data) }
 
+    /// A blocking read that gets nothing for this long fails (a TLS stream doesn't use this: it polls instead).
+    func setReadTimeout(_ seconds: Int) {
+        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    }
+
     /// Waits until the socket has something to read (or was closed). `timeoutMs` -1 waits forever.
     func waitReadable(timeoutMs: Int32) -> Bool {
         var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)

@@ -49,6 +49,16 @@ final class NativeControl: ControlBackend {
     private var spareKeyboard: VirtualKeyboard.Connections?
     private let warmQueue = DispatchQueue(label: "io.github.az-13.mirrorcord.native.keyboard-prep", qos: .userInitiated)
     private var quitObserver: NSObjectProtocol?
+    /// Over Wi-Fi: the device the picture already uses. Control shares its tunnel and leaves it open on stop, and
+    /// the picture's screen stream is what lets keys through, so the keyboard starts no stream of its own.
+    private let sharedDevice: NativeDevice?
+
+    init(sharedDevice: NativeDevice? = nil) {
+        self.sharedDevice = sharedDevice
+    }
+
+    /// The Wi-Fi device this control runs on, if any.
+    var wirelessDevice: NativeDevice? { sharedDevice }
 
     func start(udid: String?) async throws {
         let started = CACurrentMediaTime()
@@ -62,6 +72,22 @@ final class NativeControl: ControlBackend {
     }
 
     private func connect(udid: String?) throws {
+        if let shared = sharedDevice {
+            guard !shared.tunnel.isClosed else { throw NativeError("the Wi-Fi connection closed") }
+            guard shared.has(IndigoHID.serviceName) else {
+                throw NativeError("the iPhone doesn't offer touch input over Wi-Fi yet")
+            }
+            let hid = try IndigoHID(device: shared)
+            let orientation = (try? CoreDevice.orientation(shared)) ?? "rot0"
+            lock.lock()
+            device = shared
+            self.hid = hid
+            self.orientation = orientation
+            lock.unlock()
+            shared.tunnel.onClose { [weak self] reason in self?.lost("the Wi-Fi connection dropped (\(reason))") }
+            prepareKeyboard(shared)
+            return
+        }
         var device = try NativeDevice(udid: udid, revealDeveloperMode: true)
         var ready = false
         defer { if !ready { device.close() } }
@@ -123,6 +149,7 @@ final class NativeControl: ControlBackend {
         let device = self.device, hid = self.hid, pasteboard = self.pasteboard, keyboard = self.keyboard
         let spare = self.spareKeyboard
         self.device = nil; self.hid = nil; self.pasteboard = nil; self.keyboard = nil; self.spareKeyboard = nil
+        let ownsDevice = sharedDevice == nil
         lock.unlock()
         isRunning = false
         if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
@@ -131,7 +158,7 @@ final class NativeControl: ControlBackend {
             spare?.close()
             hid?.close()
             pasteboard?.close()
-            device?.close()
+            if ownsDevice { device?.close() }
         }
     }
 
@@ -316,7 +343,7 @@ final class NativeControl: ControlBackend {
             keyboard?.close()
             let started = CACurrentMediaTime()
             lock.lock(); let spare = spareKeyboard; spareKeyboard = nil; lock.unlock()
-            keyboard = try VirtualKeyboard(device: device, connections: spare)
+            keyboard = try VirtualKeyboard(device: device, connections: spare, startsStream: sharedDevice == nil)
             let steps = keyboard!.timings.map { String(format: "%@ %.2f", $0.0, $0.1) }.joined(separator: ", ")
             Log.info(String(format: "native keyboard ready in %.2fs (%@, then settling)", CACurrentMediaTime() - started, steps))
             lock.lock(); self.keyboard = keyboard; lock.unlock()

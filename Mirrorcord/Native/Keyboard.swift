@@ -21,6 +21,8 @@ final class VirtualKeyboard {
     private let display: RemoteXPCConnection   // the stream lives as long as this connection
     private let hid: RemoteXPCConnection
     let serviceID: UInt64
+    /// False over Wi-Fi: the picture's stream is already running, and stopping streams would stop the picture.
+    private let ownsStream: Bool
     private var closed = false
     private let lock = NSLock()
 
@@ -44,7 +46,9 @@ final class VirtualKeyboard {
     }
 
     /// `connections`: a pair opened earlier, used if still open (otherwise new ones are opened).
-    init(device: NativeDevice, connections spare: Connections? = nil) throws {
+    /// `startsStream`: false when a screen stream to this Mac is already running (the Wi-Fi picture).
+    init(device: NativeDevice, connections spare: Connections? = nil, startsStream: Bool = true) throws {
+        ownsStream = startsStream
         var t = Date(), steps: [(String, Double)] = []
         func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
         // Both connections before the stream: opening one while the stream pours video into the tunnel is slower.
@@ -60,11 +64,13 @@ final class VirtualKeyboard {
             mark("connect")
         }
         do {
-            UserDefaults.standard.set(true, forKey: Self.streamFlag)
-            _ = try CoreDevice.invoke(display, feature: "com.apple.coredevice.feature.startmediastream",
-                                      action: "com.apple.coredevice.action.mediastreamstart",
-                                      input: MediaStream.videoRequest(tunnel: device.tunnel), timeout: 15)
-            mark("stream start")
+            if startsStream {
+                UserDefaults.standard.set(true, forKey: Self.streamFlag)
+                _ = try CoreDevice.invoke(display, feature: "com.apple.coredevice.feature.startmediastream",
+                                          action: "com.apple.coredevice.action.mediastreamstart",
+                                          input: MediaStream.videoRequest(tunnel: device.tunnel), timeout: 15)
+                mark("stream start")
+            }
             // backboardd re-checks the HID surfaces against the stream asynchronously; nothing reports when.
             // pymobiledevice3 waits 0.5 s here; on an iPhone SE (iOS 27) keys landed with no wait at all.
             Thread.sleep(forTimeInterval: Self.settle("keyboardStreamSettle", 0.05))
@@ -73,7 +79,7 @@ final class VirtualKeyboard {
             mark("create keyboard")
         } catch {
             hid.close()
-            Self.stopStream(on: display)
+            if startsStream { Self.stopStream(on: display) }
             display.close()
             throw error
         }
@@ -116,7 +122,7 @@ final class VirtualKeyboard {
         try? send([])
         Thread.sleep(forTimeInterval: 0.1)   // dtuhidd handles messages asynchronously
         hid.close()
-        Self.stopStream(on: display)
+        if ownsStream { Self.stopStream(on: display) }
         display.close()
     }
 
@@ -241,8 +247,11 @@ final class VirtualKeyboard {
 /// a binary plist holding small hand-built protobufs, as AVConference builds them (layout from pymobiledevice3's
 /// media_stream_offer, itself from captures of Xcode).
 enum MediaStream {
-    static func videoRequest(tunnel: UserTunnel) -> XPC {
-        let offer = negotiatorOffer(callID: UUID().uuidString, sessionID: UInt32.random(in: 0...UInt32.max))
+    /// `receiverPort`: where the video goes. The keyboard passes none: nothing listens there and the packets are
+    /// dropped. `h264Only`: offer only the codec bank that makes the phone send H.264 (the Wi-Fi picture: every Mac
+    /// decodes it in hardware).
+    static func videoRequest(tunnel: UserTunnel, receiverPort: UInt16? = nil, h264Only: Bool = false) -> XPC {
+        let offer = negotiatorOffer(callID: UUID().uuidString, sessionID: UInt32.random(in: 0...UInt32.max), h264Only: h264Only)
         return .dict([
             ("clientSupportedFeatures", .uint64(140)),
             ("direction", .string("output")),
@@ -255,14 +264,14 @@ enum MediaStream {
                 ("avcMediaStreamOptionClientSessionID", .dict([("uuid", .uuid(UUID()))])),
             ])),
             ("receiverIP", .string(tunnel.localAddressText)),
-            ("receiverPort", .uint64(UInt64.random(in: 50000...60000))),   // nothing listens: packets are dropped
+            ("receiverPort", .uint64(UInt64(receiverPort ?? UInt16.random(in: 50000...60000)))),
             ("senderIP", .string(tunnel.serverAddressText)),
             ("timeout", .uint64(20)),
             ("type", .string("video")),
         ])
     }
 
-    static func negotiatorOffer(callID: String, sessionID: UInt32) -> Data {
+    static func negotiatorOffer(callID: String, sessionID: UInt32, h264Only: Bool = false) -> Data {
         var endpoint = Proto.varint(1, 0)
         endpoint += Proto.varint(2, 1)
         endpoint += Proto.string(3, "Mac15,9")
@@ -271,13 +280,15 @@ enum MediaStream {
         let offer: [String: Any] = [
             "avcMediaStreamOptionRemoteEndpointInfo": endpoint,
             "avcMediaStreamNegotiatorMode": 5,   // video
-            "avcMediaStreamNegotiatorMediaBlob": zlibCompress(mediaBlob(sessionID: sessionID)),
+            "avcMediaStreamNegotiatorMediaBlob": zlibCompress(mediaBlob(sessionID: sessionID, h264Only: h264Only)),
             "avcMediaStreamOptionCallID": callID.uppercased(),
         ]
         return (try? PropertyListSerialization.data(fromPropertyList: offer, format: .binary, options: 0)) ?? Data()
     }
 
-    static func mediaBlob(sessionID: UInt32) -> Data {
+    /// The bank labels follow pymobiledevice3, which has them the wrong way round: measured on iOS 27, the bank with
+    /// payload type 123 makes the phone send H.264 and the one with 100 makes it send HEVC. Offered both, it picks HEVC.
+    static func mediaBlob(sessionID: UInt32, h264Only: Bool = false) -> Data {
         func resEntry(_ pair: UInt64) -> Data {
             var d = Proto.varint(1, 1)
             d += Proto.varint(2, pair)
@@ -295,8 +306,8 @@ enum MediaStream {
         var video = Proto.tag(1, 0)
         video += Proto.paddedVarint(UInt64(sessionID), width: 5)
         video += Proto.varint(2, 0)                                        // allowRTCPFB
-        video += Proto.bytes(3, codecBank(123, "FLS;SW:1;", 1, pairs: 4))   // HEVC
-        video += Proto.bytes(3, codecBank(100, "FLS;SW:1;", 14, pairs: 2))  // AVC
+        video += Proto.bytes(3, codecBank(123, "FLS;SW:1;", 1, pairs: 4))   // "HEVC": H.264 in fact
+        if !h264Only { video += Proto.bytes(3, codecBank(100, "FLS;SW:1;", 14, pairs: 2)) }  // "AVC": HEVC in fact
         video += Proto.varint(7, 0)                                        // ltrpEnabled
         video += Proto.varint(8, 63)
         video += Proto.varint(10, 1)                                       // fecEnabled

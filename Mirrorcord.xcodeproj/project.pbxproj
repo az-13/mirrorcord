@@ -10,18 +10,24 @@
 		0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A741A8E56EE8FAC2B9D1854F /* RemoteXPC.swift */; };
 		03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */; };
 		04184B393D125BBD4DB66C1C /* StatusBarPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDC068803F0F099EF12652E /* StatusBarPainter.swift */; };
+		0536176E9B2B3D7D24F29FB1 /* AirDropRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5EA0C0A4B7626DC89497A3E /* AirDropRadio.swift */; };
 		11B6B2144B914039285EC4B4 /* WelcomeWindow.png in Resources */ = {isa = PBXBuildFile; fileRef = 2211E34570353B46684BC0B6 /* WelcomeWindow.png */; };
+		162935E59832FEAE6C294EB8 /* WiFiFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2BFF466538295FFB403CF /* WiFiFinder.swift */; };
 		166E8C0371A37BB519D86E7A /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA0D8980F86DBB334648DAB /* Log.swift */; };
 		306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */; };
+		38F9D29237236303FBBB0FBA /* Heartbeat.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */; };
 		457275ACC0CBC805AAFADA22 /* Lockdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7586D70D0661E96740FA1EF /* Lockdown.swift */; };
 		47B1360EDF504A2B6AB67394 /* TouchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */; };
+		4CB69A5DDE0C36D9BBDF91D2 /* WirelessSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49E96AEA11675A14B9D8615 /* WirelessSession.swift */; };
 		5613166E32D2BF1AA18025AF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */; };
 		591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E07BFECD3B9D9E9E129CAAC /* NativeTouch.swift */; };
 		659CFDD6398D4D9B4183A504 /* USBMux.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8B81409029A6E85705AD59 /* USBMux.swift */; };
+		6C5E6D8E53381114E3EF9771 /* OfferSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455E4529BFF254FEB0DAFDEE /* OfferSheet.swift */; };
 		6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */; };
 		7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F691001DF2EE5C00FABEEA /* DirectVideo.swift */; };
 		81EC617D5D1FC9B281F1EA6D /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */; };
 		86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */; };
+		86B90B25811E464E1A87E723 /* WiFiVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D388675F24BFD91B2F90DB5 /* WiFiVideo.swift */; };
 		898EFB2A828D43D27FDF9B75 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80166F59940B0EC726A8E32 /* MirrorView.swift */; };
 		953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */; };
 		9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */; };
@@ -50,6 +56,8 @@
 		29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
 		2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControl.swift; sourceTree = "<group>"; };
 		3A797055B494BECA20C7B7AD /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
+		455E4529BFF254FEB0DAFDEE /* OfferSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfferSheet.swift; sourceTree = "<group>"; };
+		4D388675F24BFD91B2F90DB5 /* WiFiVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiVideo.swift; sourceTree = "<group>"; };
 		4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperImage.swift; sourceTree = "<group>"; };
 		4EC47164494685C6619C772A /* UserTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserTunnel.swift; sourceTree = "<group>"; };
 		5BDC068803F0F099EF12652E /* StatusBarPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarPainter.swift; sourceTree = "<group>"; };
@@ -64,9 +72,13 @@
 		A7586D70D0661E96740FA1EF /* Lockdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lockdown.swift; sourceTree = "<group>"; };
 		AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHelper.swift; sourceTree = "<group>"; };
 		AF5A1D72E8D00D8DE43EC989 /* install-helper.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "install-helper.sh"; sourceTree = "<group>"; };
+		B49E96AEA11675A14B9D8615 /* WirelessSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessSession.swift; sourceTree = "<group>"; };
+		C1D2BFF466538295FFB403CF /* WiFiFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiFinder.swift; sourceTree = "<group>"; };
 		C80166F59940B0EC726A8E32 /* MirrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorView.swift; sourceTree = "<group>"; };
+		CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Heartbeat.swift; sourceTree = "<group>"; };
 		D0827B37B31435D85AFE3169 /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
 		D2624E248581658D4598338E /* TLSStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSStream.swift; sourceTree = "<group>"; };
+		D5EA0C0A4B7626DC89497A3E /* AirDropRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirDropRadio.swift; sourceTree = "<group>"; };
 		E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindowController.swift; sourceTree = "<group>"; };
 		E90EA154C503E93B5460A1FF /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		F07FED160B50BEABA43F9DFE /* mirrorcord_helper.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = mirrorcord_helper.py; sourceTree = "<group>"; };
@@ -147,6 +159,7 @@
 				2211E34570353B46684BC0B6 /* WelcomeWindow.png */,
 				7C0DFA4B1E304612E0E60C52 /* Control */,
 				759E9AF34B1E333F1A493348 /* Native */,
+				B153ECE7C289A99A216FAF3C /* Wireless */,
 			);
 			path = Mirrorcord;
 			sourceTree = "<group>";
@@ -157,6 +170,19 @@
 				AF5A1D72E8D00D8DE43EC989 /* install-helper.sh */,
 			);
 			path = scripts;
+			sourceTree = "<group>";
+		};
+		B153ECE7C289A99A216FAF3C /* Wireless */ = {
+			isa = PBXGroup;
+			children = (
+				D5EA0C0A4B7626DC89497A3E /* AirDropRadio.swift */,
+				CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */,
+				455E4529BFF254FEB0DAFDEE /* OfferSheet.swift */,
+				C1D2BFF466538295FFB403CF /* WiFiFinder.swift */,
+				4D388675F24BFD91B2F90DB5 /* WiFiVideo.swift */,
+				B49E96AEA11675A14B9D8615 /* WirelessSession.swift */,
+			);
+			path = Wireless;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -229,11 +255,13 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0536176E9B2B3D7D24F29FB1 /* AirDropRadio.swift in Sources */,
 				F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */,
 				306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */,
 				F7D7AD374E960DA4D5499930 /* DeviceInfo.swift in Sources */,
 				86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */,
 				7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */,
+				38F9D29237236303FBBB0FBA /* Heartbeat.swift in Sources */,
 				9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */,
 				F85EE2338E2B36CC5854896C /* Latency.swift in Sources */,
 				457275ACC0CBC805AAFADA22 /* Lockdown.swift in Sources */,
@@ -242,6 +270,7 @@
 				03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */,
 				B49F87A96668FAE4AD51852B /* NativeControl.swift in Sources */,
 				591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */,
+				6C5E6D8E53381114E3EF9771 /* OfferSheet.swift in Sources */,
 				F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */,
 				953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */,
 				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
@@ -254,6 +283,9 @@
 				F432EA16B2BD9D3B084E085B /* UpdateChecker.swift in Sources */,
 				C8B88E450912253DF78C7FA8 /* UserTunnel.swift in Sources */,
 				81EC617D5D1FC9B281F1EA6D /* WDAClient.swift in Sources */,
+				162935E59832FEAE6C294EB8 /* WiFiFinder.swift in Sources */,
+				86B90B25811E464E1A87E723 /* WiFiVideo.swift in Sources */,
+				4CB69A5DDE0C36D9BBDF91D2 /* WirelessSession.swift in Sources */,
 				AD7994D630210336D0A060BC /* XPC.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -288,6 +320,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Mirrorcord/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Mirrorcord;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
@@ -331,6 +364,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Mirrorcord/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Mirrorcord;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
