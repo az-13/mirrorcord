@@ -2,22 +2,32 @@ import AppKit
 import AVFoundation
 import UniformTypeIdentifiers
 
-/// The one window: live iPhone screen on top, a slim strip of iPhone buttons underneath.
+/// The one window, shaped like the phone: the live screen with the phone's rounded corners, and above it a bar
+/// (the window's buttons, Home Screen, App Switcher and a menu of the rest) that shows while the pointer is over the
+/// window. While there's no picture, frosted glass with "Connecting to…" or a short message fills the phone.
 @MainActor
 final class MirrorWindowController: NSWindowController, NSWindowDelegate {
-    static let stripHeight: CGFloat = 40
+    /// The bar above the phone, where the window's close, minimize and zoom buttons sit.
+    static let barHeight: CGFloat = 28
 
     let capture = ScreenCapture()
     let remote = RemoteControl()
     /// The picture over Wi-Fi, while the cable is out.
     let wireless = WirelessSession()
     private let mirror = MirrorView()
-    private let strip = NSStackView()
-    private var controlButton: NSButton!
-    private var pinButton: NSButton!
-    /// Cable or Wi-Fi, at a glance (and the way to the Wi-Fi offers).
-    private var linkButton: NSButton!
-    private var phoneButtons: [NSButton] = []
+    /// Behind the bar: the dark glass of the window's frame, shown with the bar.
+    private let chrome = NSVisualEffectView()
+    private let bar = PhoneBar()
+    /// Only there when control needs attention (off, connecting, failed): nothing shows when all is well.
+    private var controlButton: BarButton!
+    private var moreButton: BarButton!
+    private var phoneButtons: [BarButton] = []
+    private var barShown = true
+    private var pointerInside = false
+    private var hideBarWork: DispatchWorkItem?
+    private var moreMenuOpen = false
+    /// Keeps the colours of each new picture for the glass (see ScreenTint).
+    private let tintSampler = TintSampler()
     private var displayObservation: NSKeyValueObservation?
     private let installer = HelperInstaller()
     private let deviceInfo = DeviceInfoMonitor()
@@ -68,13 +78,19 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     /// Nothing connects until `use(_:)`: the choice of cable or Wi-Fi comes first.
     init() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 640 + Self.stripHeight),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 640 + Self.barHeight),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Mirrorcord"
+        window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(calibratedWhite: 0.09, alpha: 1)
+        // Clear, so only the phone (and the bar, while it shows) is drawn: the window takes the phone's shape, and
+        // its shadow follows it.
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
         window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = PhoneWindowRoot()
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 240, height: 240)
         window.collectionBehavior = [.fullScreenAuxiliary]
@@ -84,6 +100,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         sizeWindow(keepLongSide: nil)
         window.center()
         window.setFrameAutosaveName("MirrorcordMain")
+        sizeWindow(keepLongSide: nil, animate: false)   // the saved frame keeps its place; the shape is the phone's
+        setBar(visible: false, animated: false)
         applyKeepOnTop()
         wire()
     }
@@ -129,76 +147,169 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Layout
 
     private func buildContent() {
-        guard let content = window?.contentView else { return }
+        guard let content = window?.contentView as? PhoneWindowRoot else { return }
+        content.wantsLayer = true
+        content.onHover = { [weak self] inside in self?.pointer(inside: inside) }
+
+        chrome.blendingMode = .behindWindow
+        chrome.material = .hudWindow
+        chrome.state = .active
+        chrome.wantsLayer = true
+        chrome.layer?.cornerCurve = .continuous
+        chrome.layer?.masksToBounds = true
+        chrome.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(chrome)
+
         mirror.translatesAutoresizingMaskIntoConstraints = false
         mirror.remote = remote
         mirror.previewLayer.session = capture.session
         content.addSubview(mirror)
 
-        func button(_ symbol: String, _ tip: String, _ action: Selector) -> NSButton {
-            let b = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: tip)!, target: self, action: action)
-            b.isBordered = false
-            b.toolTip = tip
-            b.contentTintColor = NSColor(calibratedWhite: 0.85, alpha: 1)
-            b.symbolConfiguration = .init(pointSize: 15, weight: .regular)
-            b.setButtonType(.momentaryChange)
-            b.widthAnchor.constraint(equalToConstant: 28).isActive = true
-            return b
-        }
-        let home = button("house", "Home (⇧⌘H)", #selector(pressHome))
-        let switcher = button("square.stack", "App Switcher (⌃⇧⌘H)", #selector(openAppSwitcher))
-        let volDown = button("speaker.wave.1", "Volume Down (⌘↓)", #selector(volumeDown))
-        let volUp = button("speaker.wave.3", "Volume Up (⌘↑)", #selector(volumeUp))
-        let lock = button("lock", "Lock iPhone (⌘L)", #selector(lockPhone))
-        phoneButtons = [home, switcher, volDown, volUp, lock]
-        let shot = button("camera", "Save Screenshot to Desktop (⌘S)", #selector(saveScreenshot))
-        linkButton = button("cable.connector", "", #selector(linkButtonClicked))
-        linkButton.isHidden = true
-        pinButton = button("pin", "Keep on Top (⌥⌘T)", #selector(toggleKeepOnTop))
-        controlButton = button("hand.tap", "Control iPhone (⌘K)", #selector(toggleControl))
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        for v in phoneButtons + [spacer, linkButton!, shot, pinButton!, controlButton!] as [NSView] { strip.addArrangedSubview(v) }
-        strip.orientation = .horizontal
-        strip.spacing = 6
-        strip.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
-        strip.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(strip)
+        let home = BarButton("house", "Home Screen (⇧⌘H)", target: self, action: #selector(pressHome))
+        let switcher = BarButton("square.on.square", "App Switcher (⌃⇧⌘H)", target: self, action: #selector(openAppSwitcher))
+        phoneButtons = [home, switcher]
+        moreButton = BarButton("ellipsis.circle", "More", target: self, action: #selector(showMoreMenu(_:)))
+        controlButton = BarButton("hand.tap", "Control iPhone (⌘K)", target: self, action: #selector(toggleControl))
+        let buttons = NSStackView(views: [controlButton, moreButton, home, switcher])
+        buttons.orientation = .horizontal
+        buttons.spacing = 2
+        buttons.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(buttons)
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(bar)
 
         NSLayoutConstraint.activate([
+            chrome.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            chrome.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            chrome.topAnchor.constraint(equalTo: content.topAnchor),
+            chrome.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: content.topAnchor),
+            bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
+            buttons.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
+            buttons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             mirror.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             mirror.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            mirror.topAnchor.constraint(equalTo: content.topAnchor),
-            mirror.bottomAnchor.constraint(equalTo: strip.topAnchor),
-            strip.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            strip.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            strip.heightAnchor.constraint(equalToConstant: Self.stripHeight),
+            mirror.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.barHeight),
+            mirror.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         refreshControlUI()
     }
 
-    /// Resizes the window so the iPhone image fills it exactly. When the phone rotates, the long side is kept.
-    private func sizeWindow(keepLongSide: CGFloat?) {
+    // MARK: The bar
+
+    /// The pointer came over the window (show the bar) or left it (hide it a moment later).
+    private func pointer(inside: Bool) {
+        pointerInside = inside
+        hideBarWork?.cancel()
+        if inside {
+            setBar(visible: true, animated: true)
+        } else {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, !self.pointerInside, !self.moreMenuOpen else { return }
+                self.setBar(visible: false, animated: true)
+            }
+            hideBarWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+        }
+    }
+
+    private func setBar(visible: Bool, animated: Bool) {
+        guard let window, visible != barShown || !animated else { return }
+        barShown = visible
+        let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+        let alpha: CGFloat = visible ? 1 : 0
+        if visible { lights.forEach { $0.isHidden = false }; bar.isHidden = false; chrome.isHidden = false }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = animated ? (visible ? 0.18 : 0.3) : 0
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            bar.animator().alphaValue = alpha
+            chrome.animator().alphaValue = alpha
+            lights.forEach { $0.animator().alphaValue = alpha }
+        }, completionHandler: { [weak self] in
+            guard let self, let window = self.window else { return }
+            if !self.barShown {
+                // Hidden, not just clear: nothing invisible takes clicks above the phone.
+                lights.forEach { $0.isHidden = true }
+                self.bar.isHidden = true
+                self.chrome.isHidden = true
+            }
+            window.invalidateShadow()
+        })
+    }
+
+    /// Volume, lock, screenshot, keep on top, control and the connection: everything that isn't on the bar itself.
+    @objc private func showMoreMenu(_ sender: NSButton) {
+        let menu = NSMenu()
+        func add(_ title: String, _ action: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command],
+                 on: Bool = false) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = mods
+            item.target = self
+            item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+        let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+        let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        add("Volume Up", #selector(volumeUp), up)
+        add("Volume Down", #selector(volumeDown), down)
+        add("Lock", #selector(lockPhone), "l")
+        menu.addItem(.separator())
+        add("Save Screenshot to Desktop", #selector(saveScreenshot), "s")
+        add("Keep on Top", #selector(toggleKeepOnTop), "t", [.command, .option], on: keepOnTop)
+        add("Control iPhone", #selector(toggleControl), "k", on: remote.state != .off)
+        menu.addItem(.separator())
+        add("Connect With Cable", #selector(connectWithCable), on: connection == .cable)
+        add("Connect Over Wi-Fi", #selector(connectOverWiFi), on: connection == .wifi)
+        if connection == .wifi {
+            add("Pause AirDrop Radio on Wi-Fi", #selector(toggleAirDropPause), on: AirDropRadio.shared.isWanted)
+        }
+        moreMenuOpen = true
+        // Just below the button, like a pull-down.
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY + 4 : -4), in: sender)
+        moreMenuOpen = false
+        if !pointerInside { pointer(inside: false) }
+    }
+
+    /// The phone's rounded corners, matched to the model and the window's size.
+    private func updateCorners() {
+        let width = mirror.bounds.width > 0 ? mirror.bounds.width : (window?.frame.width ?? 360)
+        let radius = mirror.spec.windowCornerRadius(forWidth: width)
+        guard abs(radius - mirror.cornerRadius) > 0.25 || chrome.layer?.cornerRadius != radius else { return }
+        mirror.cornerRadius = radius
+        chrome.layer?.cornerRadius = radius
+        window?.invalidateShadow()
+    }
+
+    /// Resizes the window so the phone fills it exactly, with room for the bar above. When the phone rotates, the
+    /// long side is kept.
+    private func sizeWindow(keepLongSide: CGFloat?, animate: Bool = true) {
         let video = mirror.videoSize
         guard let window, video.width > 0, video.height > 0 else { return }
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let maxW = screen.width - 40, maxH = screen.height - 40 - Self.stripHeight - 28
+        let maxW = screen.width - 40, maxH = screen.height - 40 - Self.barHeight
         let portrait = video.height >= video.width
-        var long = keepLongSide ?? min(portrait ? screen.height * 0.72 : screen.width * 0.6, 760)
+        // Without a size to keep, the phone keeps its present height (or gets a comfortable one).
+        let present = max(window.frame.width, window.frame.height - Self.barHeight)
+        var long = keepLongSide ?? (present > 240 ? present : min(portrait ? screen.height * 0.72 : screen.width * 0.6, 760))
         var w: CGFloat, h: CGFloat
         if portrait { h = long; w = long * video.width / video.height } else { w = long; h = long * video.height / video.width }
         if w > maxW { let k = maxW / w; w *= k; h *= k }
         if h > maxH { let k = maxH / h; w *= k; h *= k }
         long = max(w, h)
-        let content = NSSize(width: w.rounded(), height: (h + Self.stripHeight).rounded())
-        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content))
+        // The content fills the whole window (full-size content view): window = phone + bar.
+        var frame = NSRect(x: 0, y: 0, width: w.rounded(), height: (h + Self.barHeight).rounded())
         let old = window.frame
         frame.origin = NSPoint(x: old.midX - frame.width / 2, y: old.maxY - frame.height)   // keep top edge in place
         frame.origin.x = min(max(frame.origin.x, screen.minX), screen.maxX - frame.width)
         frame.origin.y = min(max(frame.origin.y, screen.minY), screen.maxY - frame.height)
-        window.setFrame(frame, display: true, animate: window.isVisible)
+        if frame != old { window.setFrame(frame, display: true, animate: animate && window.isVisible) }
+        window.contentView?.layoutSubtreeIfNeeded()
+        updateCorners()
     }
+
+    func windowDidResize(_ notification: Notification) { updateCorners() }
 
     // MARK: Drawing only what can be seen
 
@@ -215,9 +326,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         let video = mirror.videoSize
         guard video.width > 0 else { return frameSize }
-        var content = sender.contentRect(forFrameRect: NSRect(origin: .zero, size: frameSize)).size
-        content.height = (content.width * video.height / video.width + Self.stripHeight).rounded()
-        return sender.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size
+        return NSSize(width: frameSize.width, height: (frameSize.width * video.height / video.width + Self.barHeight).rounded())
     }
 
     // MARK: Wiring
@@ -229,16 +338,18 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         deviceInfo.onUpdate = { [weak self] info in
             self?.mirror.deviceInfo = info
             self?.updateTitle()
-            self?.refreshLinkButton()
+            self?.updateCorners()   // the model decides how round the corners are
         }
         let probe = remote.probe
         capture.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
         let direct = mirror.direct
         let statusBar = mirror.statusBar
+        let tint = tintSampler
         capture.onSampleBuffer = { sampleBuffer in
             guard direct.wantsFrame() else { return }   // window hidden, or behind another app and this frame is extra
             statusBar.paint(sampleBuffer)   // the real time and battery go into the frame before it's shown
             direct.enqueue(sampleBuffer)
+            tint.offer(sampleBuffer)
         }
         UserDefaults.standard.register(defaults: ["directDisplay": true])   // measured: shown ~12 ms after arrival
         mirror.usesDirectDisplay = UserDefaults.standard.directDisplay
@@ -249,7 +360,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // Wi-Fi: the same drawing path as the cable's direct display. The phone shows its real status bar over Wi-Fi,
         // so nothing is painted into these frames.
         wireless.wantsFrame = { direct.wantsFrame() }
-        wireless.onSampleBuffer = { sampleBuffer in direct.enqueue(sampleBuffer) }
+        wireless.onSampleBuffer = { sampleBuffer in
+            direct.enqueue(sampleBuffer)
+            tint.offer(sampleBuffer)
+        }
         wireless.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
         wireless.onVideoSizeChange = { [weak self] size in
             guard let self, self.source == .wifi || self.wireless.isRunning else { return }
@@ -277,8 +391,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func videoSizeChanged(_ size: CGSize) {
         guard let window else { return }
         let rotated = (size.width > size.height) != (mirror.videoSize.width > mirror.videoSize.height)
-        let oldContent = window.contentRect(forFrameRect: window.frame).size
-        let oldLong = max(oldContent.width, oldContent.height - Self.stripHeight)
+        let oldLong = max(window.frame.width, window.frame.height - Self.barHeight)
         mirror.videoSize = size
         sizeWindow(keepLongSide: oldLong)
         if rotated { remote.screenGeometryChanged() }
@@ -288,7 +401,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         guard connection != .wifi else {   // the cable's picture is on hold
             if source != .wifi { wifiWaiting() }
             refreshControlUI()
-            refreshLinkButton()
             return
         }
         stopWireless()
@@ -312,7 +424,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                       detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.",
                                       button: ("Use Wi-Fi Instead", { [weak self] in self?.use(.wifi) }), busy: true)
             } else {
-                mirror.showEmptyState(symbol: "iphone", title: "", detail: "")   // the choice card is on top
+                mirror.showGlass()   // the choice card is on top
             }
             window?.title = "Mirrorcord"
             liveName = nil
@@ -321,11 +433,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.deviceInfo = nil
         case .waitingForFrames(let name):
             mirror.isLive = false
-            mirror.showEmptyState(symbol: "iphone", title: "Connecting to \(name)…",
-                                  detail: "Getting the picture. The first time can take about 10 seconds. Keep the iPhone unlocked.",
-                                  busy: true)
+            mirror.showConnecting(to: name)
         case .live(let name):
             mirror.isLive = true
+            sizeWindow(keepLongSide: nil)
+            tintSampler.live(true)
             source = .cable
             liveName = name
             updateTitle()
@@ -340,7 +452,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   detail: message, button: ("Try Again", { [weak self] in self?.capture.reconnect() }))
         }
         refreshControlUI()
-        refreshLinkButton()
     }
 
     // MARK: Wi-Fi
@@ -433,6 +544,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             source = .wifi
             mirror.usesDirectDisplay = true   // the capture preview layer has nothing to show over Wi-Fi
             mirror.isLive = true
+            sizeWindow(keepLongSide: nil)
+            tintSampler.live(true)
             liveName = name
             updateTitle()
             if let window, !ConnectionChooser.isShowing(on: window) { window.makeFirstResponder(mirror) }
@@ -459,7 +572,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             showWiFiWaiting()
         }
         refreshControlUI()
-        refreshLinkButton()
     }
 
     /// The Wi-Fi picture went away (the session keeps looking).
@@ -508,8 +620,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   detail: "To use Wi-Fi, this Mac needs to meet the iPhone over the cable first. Plug it in, unlock it, and tap Trust if it asks.",
                                   button: useCable, busy: true)
         case .connecting(let name):
-            mirror.showEmptyState(symbol: "wifi", title: "Connecting to \(name) over Wi-Fi…",
-                                  detail: "Getting the picture. Keep the iPhone unlocked.", busy: true)
+            mirror.showConnecting(to: name)
         case .failed(let name, let message):
             mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Can't show \(name) over Wi-Fi",
                                   detail: message, button: useCable)
@@ -616,39 +727,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Cable / Wi-Fi indicator and the Wi-Fi offers
 
-    private func refreshLinkButton() {
-        guard linkButton != nil else { return }
-        let gray = NSColor(calibratedWhite: 0.85, alpha: 1)
-        switch source {
-        case .none:
-            linkButton.isHidden = true
-        case .cable:
-            linkButton.isHidden = false
-            linkButton.image = NSImage(systemSymbolName: "cable.connector", accessibilityDescription: "Cable")
-            linkButton.contentTintColor = gray
-            linkButton.toolTip = "On the cable. Click to switch to Wi-Fi."
-        case .wifi:
-            linkButton.isHidden = false
-            let paused = AirDropRadio.shared.isWanted
-            linkButton.image = NSImage(systemSymbolName: "wifi", accessibilityDescription: "Wi-Fi")
-            linkButton.contentTintColor = paused ? .systemTeal : gray
-            linkButton.toolTip = paused
-                ? "On Wi-Fi. The AirDrop radio is paused for a smooth picture. Click to turn it back on."
-                : "On Wi-Fi. Click to make the picture smoother."
-        }
-    }
-
-    @objc func linkButtonClicked() {
-        switch source {
-        case .wifi:
-            if AirDropRadio.shared.isWanted { toggleAirDropPause() } else { offerAirDropPause() }
-        case .cable:
-            askHowToConnect()
-        case .none:
-            break
-        }
-    }
-
     /// Once, a few seconds into the first Wi-Fi session: offer to pause the AirDrop radio.
     private func offerAirDropPauseSoon() {
         guard !AirDropRadio.shared.isWanted, !UserDefaults.standard.bool(forKey: AirDropRadio.offerKey) else { return }
@@ -670,7 +748,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                         message: "Your Mac's AirDrop radio briefly borrows the Wi-Fi about twice a second, which makes the picture stutter. Mirrorcord can pause it while you mirror over Wi-Fi.",
                         points: [
                             .init(symbol: "sparkles", text: "A smooth picture, without the hiccups"),
-                            .init(symbol: "arrow.uturn.backward.circle", text: "Turned back on when you plug in, stop or quit. AirDrop and Handoff pause until then."),
+                            .init(symbol: "arrow.uturn.backward.circle", text: "Stays off while Mirrorcord is open, and comes back on when you quit. AirDrop and Handoff pause until then."),
                             .init(symbol: needsPassword ? "lock" : "checkmark.circle",
                                   text: needsPassword ? "macOS asks for your password once" : "Already allowed on this Mac: no password needed"),
                         ],
@@ -700,14 +778,14 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         }
         AirDropRadio.shared.isWanted = true
         mirror.toast(source == .wifi ? "AirDrop radio paused while mirroring over Wi-Fi" : "The AirDrop radio will pause while mirroring over Wi-Fi")
-        refreshLinkButton()
+        refreshControlUI()
     }
 
     @objc func toggleAirDropPause() {
         if AirDropRadio.shared.isWanted {
             AirDropRadio.shared.isWanted = false
             mirror.toast("AirDrop radio stays on. The Wi-Fi picture may stutter a little.")
-            refreshLinkButton()
+            refreshControlUI()
         } else {
             offerAirDropPause()
         }
@@ -724,8 +802,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let state = remote.state
         var (color, tip): (NSColor, String)
         switch state {
-        case .off: (color, tip) = (NSColor(calibratedWhite: 0.55, alpha: 1), "Control is off. Click to control the iPhone (⌘K).")
-        case .noPhone: (color, tip) = (.systemOrange, "Control: waiting for the iPhone on USB.")
+        case .off: (color, tip) = (NSColor(calibratedWhite: 0.75, alpha: 1), "Control is off. Click to control the iPhone (⌘K).")
+        case .noPhone: (color, tip) = (.systemOrange, "Control: waiting for the iPhone.")
         case .helperNotRunning(let why): (color, tip) = (.systemOrange, "Control isn't running: \(why). Retrying…")
         case .connecting: (color, tip) = (.systemYellow, "Control: connecting…")
         case .ready(let ios):
@@ -735,17 +813,21 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         }
         if installer.isRunning { (color, tip) = (.systemYellow, "Setting up the Python engine: \(installer.currentStep ?? "starting…")") }
         else if remote.helperMissing { tip = "The Python engine isn't set up yet. Click to set it up." }
-        controlButton.contentTintColor = color
+        controlButton.tint = color
         controlButton.image = NSImage(systemSymbolName: state == .off ? "hand.tap" : "hand.tap.fill", accessibilityDescription: tip)
         controlButton.toolTip = tip
-        for b in phoneButtons { b.alphaValue = state.isReady ? 1 : 0.45 }
-        pinButton.image = NSImage(systemSymbolName: keepOnTop ? "pin.fill" : "pin", accessibilityDescription: "Keep on Top")
-        pinButton.contentTintColor = keepOnTop ? .controlAccentColor : NSColor(calibratedWhite: 0.85, alpha: 1)
+        // Like Apple's: nothing to see while control just works. The hand shows when control needs a look, and
+        // never before there's a picture.
+        controlButton.isHidden = !mirror.isLive || (state.isReady && !installer.isRunning)
+        for b in phoneButtons { b.looksEnabled = state.isReady }
+        let paused = source == .wifi && AirDropRadio.shared.isWanted
+        moreButton.toolTip = source == .wifi ? (paused ? "More · on Wi-Fi, AirDrop radio paused" : "More · on Wi-Fi")
+                                             : source == .cable ? "More · on the cable" : "More"
     }
 
     private func applyKeepOnTop() {
         window?.level = keepOnTop ? .floating : .normal
-        if pinButton != nil { refreshControlUI() }
+        if controlButton != nil { refreshControlUI() }
     }
 
     /// The device's name, and today's date on the phone: an iPhone's status bar has no room for it.

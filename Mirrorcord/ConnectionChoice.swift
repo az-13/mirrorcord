@@ -167,18 +167,18 @@ final class ConnectionChooser: NSView {
     private var highlighted: Connection { didSet { refresh() } }
 
     static func isShowing(on window: NSWindow) -> Bool {
-        window.contentView?.subviews.contains { $0 is ConnectionChooser } ?? false
+        window.phoneHost?.subviews.contains { $0 is ConnectionChooser } ?? false
     }
 
     /// Takes the card away without an answer (the choice was made somewhere else).
     static func remove(from window: NSWindow) {
-        window.contentView?.subviews.filter { $0 is ConnectionChooser }.forEach { ($0 as? ConnectionChooser)?.finish(nil, answer: false) }
+        window.phoneHost?.subviews.filter { $0 is ConnectionChooser }.forEach { ($0 as? ConnectionChooser)?.finish(nil, answer: false) }
     }
 
     /// `completion(choice)`, or `completion(nil)` when cancelled (Esc or Cancel; only offered when `cancellable`).
     static func show(on window: NSWindow, suggested: Connection, cancellable: Bool,
                      completion: @escaping (Connection?) -> Void) {
-        guard let content = window.contentView, !isShowing(on: window) else { return }
+        guard let content = window.phoneHost, !isShowing(on: window) else { return }
         let chooser = ConnectionChooser(suggested: suggested, cancellable: cancellable)
         chooser.completion = completion
         chooser.translatesAutoresizingMaskIntoConstraints = false
@@ -199,16 +199,8 @@ final class ConnectionChooser: NSView {
         self.cancellable = cancellable
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(calibratedWhite: 0, alpha: 0.55).cgColor   // dims what's behind
+        addFrostedBackdrop()   // frosts what's behind, inside the phone's corners
         card.wantsLayer = true
-        card.layer?.backgroundColor = NSColor(calibratedWhite: 0.12, alpha: 1).cgColor
-        card.layer?.cornerRadius = 16
-        card.layer?.borderWidth = 1
-        card.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.08).cgColor
-        card.shadow = NSShadow()
-        card.layer?.shadowOpacity = 0.5
-        card.layer?.shadowRadius = 18
-        card.layer?.shadowOffset = CGSize(width: 0, height: -4)
         card.appearance = NSAppearance(named: .darkAqua)
 
         let heading = NSTextField(labelWithString: "How do you want to connect?")

@@ -30,6 +30,7 @@
 		86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */; };
 		86B90B25811E464E1A87E723 /* WiFiVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D388675F24BFD91B2F90DB5 /* WiFiVideo.swift */; };
 		898EFB2A828D43D27FDF9B75 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80166F59940B0EC726A8E32 /* MirrorView.swift */; };
+		8DD59755EBEE83D609230E42 /* PhoneLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8694FE11ADDF210085C949B1 /* PhoneLook.swift */; };
 		953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */; };
 		9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */; };
 		9E14D3BA080B8C1F8A2FF431 /* install-helper.sh in Resources */ = {isa = PBXBuildFile; fileRef = AF5A1D72E8D00D8DE43EC989 /* install-helper.sh */; };
@@ -66,6 +67,7 @@
 		5E07BFECD3B9D9E9E129CAAC /* NativeTouch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouch.swift; sourceTree = "<group>"; };
 		6995D537D45E9058A26FF0D0 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		6AA0D8980F86DBB334648DAB /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		8694FE11ADDF210085C949B1 /* PhoneLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLook.swift; sourceTree = "<group>"; };
 		9CE52099EA03F2D1587A0670 /* Mirrorcord.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mirrorcord.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDAClient.swift; sourceTree = "<group>"; };
 		A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
@@ -156,6 +158,7 @@
 				C80166F59940B0EC726A8E32 /* MirrorView.swift */,
 				E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */,
 				04D1C0747650803D6236CD7D /* Onboarding.swift */,
+				8694FE11ADDF210085C949B1 /* PhoneLook.swift */,
 				A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */,
 				5BDC068803F0F099EF12652E /* StatusBarPainter.swift */,
 				E90EA154C503E93B5460A1FF /* UpdateChecker.swift */,
@@ -276,6 +279,7 @@
 				591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */,
 				6C5E6D8E53381114E3EF9771 /* OfferSheet.swift in Sources */,
 				F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */,
+				8DD59755EBEE83D609230E42 /* PhoneLook.swift in Sources */,
 				953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */,
 				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
 				0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */,

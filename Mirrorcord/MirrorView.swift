@@ -18,7 +18,19 @@ final class MirrorView: NSView {
     weak var remote: RemoteControl?
     /// Size of the iPhone stream in pixels; used to find the letterboxed video rectangle.
     var videoSize = CGSize(width: 750, height: 1334) { didSet { needsLayout = true } }
-    var isLive = false { didSet { overlay.isHidden = isLive; updateVideoLayers(); needsLayout = true } }
+    var isLive = false {
+        didSet {
+            guard isLive != oldValue else { return }
+            updateVideoLayers()
+            needsLayout = true
+            if isLive { reveal() } else { conceal() }
+        }
+    }
+
+    /// How round the phone's corners are, in this view's points (set by the window as it resizes).
+    var cornerRadius: CGFloat = 12 {
+        didSet { layer?.cornerRadius = cornerRadius }
+    }
 
     // MARK: Real status bar
 
@@ -63,6 +75,8 @@ final class MirrorView: NSView {
     }
 
     private let overlay = EmptyStateView()
+    /// Over the picture as it arrives: blurs it, then clears, so the picture sharpens into view.
+    private let revealBlur = NSVisualEffectView()
     private let toastView = ToastView()
     private let touchDot = CAShapeLayer()
     /// Draw a circle where you click (off unless turned on in Window > Show Clicks).
@@ -90,7 +104,10 @@ final class MirrorView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
+        layer?.backgroundColor = NSColor.clear.cgColor   // black once the picture is live
+        layer?.masksToBounds = true
+        layer?.cornerRadius = cornerRadius
+        layer?.cornerCurve = .continuous
         previewLayer.videoGravity = .resizeAspect
         previewLayer.backgroundColor = NSColor.black.cgColor
         previewLayer.isHidden = true
@@ -105,11 +122,22 @@ final class MirrorView: NSView {
         touchDot.isHidden = true
         layer?.addSublayer(touchDot)
 
+        revealBlur.blendingMode = .withinWindow
+        revealBlur.material = .hudWindow
+        revealBlur.state = .active
+        revealBlur.appearance = NSAppearance(named: .darkAqua)
+        revealBlur.isHidden = true
+        revealBlur.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(revealBlur)
         overlay.translatesAutoresizingMaskIntoConstraints = false
         addSubview(overlay)
         toastView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(toastView)
         NSLayoutConstraint.activate([
+            revealBlur.leadingAnchor.constraint(equalTo: leadingAnchor),
+            revealBlur.trailingAnchor.constraint(equalTo: trailingAnchor),
+            revealBlur.topAnchor.constraint(equalTo: topAnchor),
+            revealBlur.bottomAnchor.constraint(equalTo: bottomAnchor),
             overlay.leadingAnchor.constraint(equalTo: leadingAnchor),
             overlay.trailingAnchor.constraint(equalTo: trailingAnchor),
             overlay.topAnchor.constraint(equalTo: topAnchor),
@@ -133,11 +161,60 @@ final class MirrorView: NSView {
         previewLayer.frame = bounds
         direct.layer.frame = bounds
         CATransaction.commit()
+        toastView.maxWidth = bounds.width - 24
         statusBar.setGeometry(isLive ? .make(spec: spec, pictureSize: videoSize) : nil)
     }
 
     func showEmptyState(symbol: String, title: String, detail: String, button: (String, () -> Void)? = nil, busy: Bool = false) {
-        overlay.configure(symbol: symbol, title: title, detail: detail, button: button, busy: busy)
+        overlay.show(.message(symbol: symbol, title: title, detail: detail, button: button, busy: busy))
+    }
+
+    /// "Connecting to <name>", large, on the glass: what shows while the picture is on its way.
+    func showConnecting(to name: String) { overlay.show(.connecting(name: name)) }
+
+    /// Just the glass, with nothing on it (a card is about to go on top).
+    func showGlass() { overlay.show(.blank) }
+
+    // MARK: The picture arriving and leaving
+
+    /// The picture is here: it shows blurred, then sharpens, while the glass fades away.
+    private func reveal() {
+        layer?.backgroundColor = NSColor.black.cgColor
+        revealBlur.alphaValue = 1
+        revealBlur.isHidden = false
+        // The first frame takes a moment to be drawn: start once it's there.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self, self.isLive else { return }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.3
+                self.overlay.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                guard let self, self.isLive else { return }
+                self.overlay.isHidden = true
+            })
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.65
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                self.revealBlur.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                guard let self, self.isLive else { return }
+                self.revealBlur.isHidden = true
+            })
+        }
+    }
+
+    /// The picture went away: back to the glass.
+    private func conceal() {
+        revealBlur.isHidden = true
+        overlay.isHidden = false
+        overlay.refreshTint()
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.25
+            self.overlay.animator().alphaValue = 1
+        }, completionHandler: { [weak self] in
+            guard let self, !self.isLive else { return }
+            self.layer?.backgroundColor = NSColor.clear.cgColor
+        })
     }
 
     func toast(_ text: String) { toastView.show(text) }
@@ -404,69 +481,183 @@ final class MirrorView: NSView {
     override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool { true }
 }
 
-// MARK: - Empty state ("Plug in your iPhone…")
+// MARK: - The glass ("Connecting to iPhone", "Plug in your iPhone…")
 
+/// What fills the phone while there's no picture: frosted glass that the desktop shows through, tinted with the
+/// phone's own colours (see `ScreenTint`), and on it either "Connecting to <name>" in large type or a short message
+/// with a button.
 final class EmptyStateView: NSView {
+    enum Content {
+        case blank
+        case connecting(name: String)
+        case message(symbol: String, title: String, detail: String, button: (String, () -> Void)?, busy: Bool)
+    }
+
+    private let glass = NSVisualEffectView()
+    private let tint = NSView()
+    private let scrim = NSView()
+    private let content = NSStackView()
     private let icon = NSImageView()
+    private let caption = NSTextField(labelWithString: "")
     private let title = NSTextField(labelWithString: "")
     private let detail = NSTextField(wrappingLabelWithString: "")
     private let spinner = NSProgressIndicator()
-    private let button = NSButton(title: "", target: nil, action: nil)
+    private let button = GlassButton("", target: nil, action: nil)
     private var buttonAction: (() -> Void)?
+    /// What's on the glass now, to tell a real change (crossfaded) from the same message again (left alone).
+    private var shown = ""
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(calibratedWhite: 0.09, alpha: 1).cgColor
-        icon.symbolConfiguration = .init(pointSize: 64, weight: .thin)
-        icon.contentTintColor = NSColor(calibratedWhite: 0.75, alpha: 1)
-        title.font = .systemFont(ofSize: 17, weight: .semibold)
+        appearance = NSAppearance(named: .darkAqua)
+
+        glass.blendingMode = .behindWindow
+        glass.material = .hudWindow
+        glass.state = .active
+        tint.wantsLayer = true
+        tint.layer?.contentsGravity = .resize
+        tint.layer?.magnificationFilter = .linear
+        tint.alphaValue = 0
+        scrim.wantsLayer = true
+        scrim.layer?.backgroundColor = NSColor(calibratedWhite: 0, alpha: 0.18).cgColor
+        for v in [glass, tint, scrim] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(v)
+            NSLayoutConstraint.activate([
+                v.leadingAnchor.constraint(equalTo: leadingAnchor), v.trailingAnchor.constraint(equalTo: trailingAnchor),
+                v.topAnchor.constraint(equalTo: topAnchor), v.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+        }
+
+        let softShadow = NSShadow()
+        softShadow.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.35)
+        softShadow.shadowBlurRadius = 10
+        softShadow.shadowOffset = NSSize(width: 0, height: -1)
+
+        icon.symbolConfiguration = .init(pointSize: 40, weight: .light)
+        icon.contentTintColor = .white
+        icon.shadow = softShadow
+        caption.font = .systemFont(ofSize: 13, weight: .medium)
+        caption.textColor = NSColor(calibratedWhite: 1, alpha: 0.75)
+        caption.alignment = .center
+        caption.shadow = softShadow
         title.textColor = .white
         title.alignment = .center
+        title.lineBreakMode = .byTruncatingTail
+        title.shadow = softShadow
         detail.font = .systemFont(ofSize: 13)
-        detail.textColor = NSColor(calibratedWhite: 0.75, alpha: 1)
+        detail.textColor = NSColor(calibratedWhite: 1, alpha: 0.78)
         detail.alignment = .center
         detail.maximumNumberOfLines = 0
+        detail.shadow = softShadow
+        // Long names and messages truncate or wrap; they never push the window wider than the phone.
+        for label in [caption, title, detail] { label.setContentCompressionResistancePriority(.init(490), for: .horizontal) }
         spinner.style = .spinning
         spinner.controlSize = .small
-        spinner.appearance = NSAppearance(named: .darkAqua)
-        button.bezelStyle = .rounded
         button.target = self
         button.action = #selector(buttonPressed)
-        let stack = NSStackView(views: [icon, title, detail, spinner, button])
-        stack.orientation = .vertical
-        stack.spacing = 12
-        stack.alignment = .centerX
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+
+        for v in [icon, caption, title, detail, spinner, button] as [NSView] { content.addArrangedSubview(v) }
+        content.orientation = .vertical
+        content.alignment = .centerX
+        content.spacing = 10
+        content.setCustomSpacing(2, after: caption)
+        content.setCustomSpacing(14, after: icon)
+        content.setCustomSpacing(18, after: detail)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40),
-            detail.widthAnchor.constraint(lessThanOrEqualToConstant: 280),
+            content.centerXAnchor.constraint(equalTo: centerXAnchor),
+            // A little above the middle, where the eye goes on a phone.
+            NSLayoutConstraint(item: content, attribute: .centerY, relatedBy: .equal, toItem: self,
+                               attribute: .centerY, multiplier: 0.86, constant: 0),
+            content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -48),
+            title.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -48),
+            detail.widthAnchor.constraint(lessThanOrEqualToConstant: 270),
         ])
+        refreshTint()
+        show(.blank)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         // Let clicks fall through except on the button.
+        guard !isHidden else { return nil }
         let hit = super.hitTest(point)
-        return hit === button ? hit : (isHidden ? nil : self)
+        return hit === button ? hit : self
     }
 
-    func configure(symbol: String, title: String, detail: String, button: (String, () -> Void)?, busy: Bool) {
-        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        self.title.stringValue = title
-        self.detail.stringValue = detail
-        if busy { spinner.startAnimation(nil); spinner.isHidden = false } else { spinner.stopAnimation(nil); spinner.isHidden = true }
-        if let button {
-            self.button.title = button.0
-            buttonAction = button.1
-            self.button.isHidden = false
-        } else {
-            self.button.isHidden = true
-            buttonAction = nil
+    /// Loads the latest colours.
+    func refreshTint() {
+        tint.layer?.contents = ScreenTint.image()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil, tint.alphaValue == 0 else { return }
+        // First the clear glass, then the colours come up through it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.8
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                self?.tint.animator().alphaValue = 0.9
+            }
+        }
+    }
+
+    func show(_ new: Content) {
+        let key: String
+        switch new {
+        case .blank: key = "blank"
+        case .connecting(let name): key = "connecting \(name)"
+        case .message(let symbol, let title, let detail, let button, let busy):
+            key = [symbol, title, detail, button?.0 ?? "", busy ? "busy" : ""].joined(separator: "|")
+        }
+        if case .message(_, _, _, let button, _) = new { buttonAction = button?.1 }
+        guard key != shown else { return }
+        let first = shown.isEmpty
+        shown = key
+        guard !first, window != nil, !isHidden else { apply(new); return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.12
+            self.content.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            self?.apply(new)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.25
+                self?.content.animator().alphaValue = 1
+            }
+        })
+    }
+
+    private func apply(_ new: Content) {
+        icon.isHidden = true; caption.isHidden = true; title.isHidden = true
+        detail.isHidden = true; button.isHidden = true
+        spinner.stopAnimation(nil); spinner.isHidden = true
+        switch new {
+        case .blank:
+            break
+        case .connecting(let name):
+            caption.stringValue = "Connecting to"
+            caption.isHidden = false
+            title.font = .systemFont(ofSize: 28, weight: .semibold)
+            title.stringValue = name
+            title.isHidden = false
+        case .message(let symbol, let titleText, let detailText, let buttonInfo, let busy):
+            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            icon.isHidden = false
+            title.font = .systemFont(ofSize: 20, weight: .semibold)
+            title.stringValue = titleText
+            title.isHidden = titleText.isEmpty
+            detail.stringValue = detailText
+            detail.isHidden = detailText.isEmpty
+            if let buttonInfo {
+                button.label = buttonInfo.0
+                button.isHidden = false
+            }
+            if busy { spinner.isHidden = false; spinner.startAnimation(nil) }
         }
     }
 
@@ -485,17 +676,22 @@ final class ToastView: NSVisualEffectView {
         blendingMode = .withinWindow
         state = .active
         wantsLayer = true
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = 15
+        layer?.cornerCurve = .continuous
         appearance = NSAppearance(named: .vibrantDark)
         label.font = .systemFont(ofSize: 12, weight: .medium)
         label.textColor = .white
         label.alignment = .center
         label.maximumNumberOfLines = 3
+        // A long message wraps; it never pushes the window wider (a window gives way to anything above priority 500).
+        // Just below a window's own size (500): the message keeps its natural width when there's room, but never
+        // pushes the window wider. Long ones wrap at the phone's width (see layout).
+        label.setContentCompressionResistancePriority(.init(490), for: .horizontal)
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             label.topAnchor.constraint(equalTo: topAnchor, constant: 7),
             label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -7),
         ])
@@ -503,6 +699,16 @@ final class ToastView: NSVisualEffectView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Long messages wrap at the widest the toast can be on the phone (the phone's width less the margins).
+    var maxWidth: CGFloat = 300 {
+        didSet {
+            let wrap = max(80, maxWidth - 28)
+            guard abs(label.preferredMaxLayoutWidth - wrap) > 0.5 else { return }
+            label.preferredMaxLayoutWidth = wrap
+            label.invalidateIntrinsicContentSize()
+        }
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 

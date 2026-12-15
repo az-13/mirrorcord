@@ -14,7 +14,7 @@ final class OfferSheet: NSView {
 
     /// True while an offer is showing on `window`.
     static func isShowing(on window: NSWindow) -> Bool {
-        window.contentView?.subviews.contains { $0 is OfferSheet } ?? false
+        window.phoneHost?.subviews.contains { $0 is OfferSheet } ?? false
     }
 
     /// Shows the card over `window`'s content. `completion(true)` when the main button is clicked; not called if the
@@ -22,7 +22,7 @@ final class OfferSheet: NSView {
     static func show(on window: NSWindow, symbol: String, tint: NSColor, title: String, message: String,
                      points: [Point], primary: String, secondary: String = "Not Now",
                      completion: @escaping (Bool) -> Void) {
-        guard let content = window.contentView, !isShowing(on: window) else { return }
+        guard let content = window.phoneHost, !isShowing(on: window) else { return }
         let offer = OfferSheet(symbol: symbol, tint: tint, title: title, message: message, points: points,
                                primary: primary, secondary: secondary)
         offer.completion = completion
@@ -42,16 +42,8 @@ final class OfferSheet: NSView {
                  secondary: String) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(calibratedWhite: 0, alpha: 0.55).cgColor   // dims the picture behind
+        addFrostedBackdrop()   // frosts what's behind, inside the phone's corners
         card.wantsLayer = true
-        card.layer?.backgroundColor = NSColor(calibratedWhite: 0.12, alpha: 0.97).cgColor
-        card.layer?.cornerRadius = 16
-        card.layer?.borderWidth = 1
-        card.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.08).cgColor
-        card.shadow = NSShadow()
-        card.layer?.shadowOpacity = 0.5
-        card.layer?.shadowRadius = 18
-        card.layer?.shadowOffset = CGSize(width: 0, height: -4)
         card.appearance = NSAppearance(named: .darkAqua)
 
         // The icon: a white symbol on a soft gradient disc.
