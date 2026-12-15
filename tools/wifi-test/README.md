@@ -138,7 +138,16 @@ kit would trigger a privacy prompt). `Start Wi-Fi Test.command`:
   again.
 
 Logs go to `~/Library/Application Support/Mirrorcord Wi-Fi Test/logs`: per-second fps and stalls from the viewer,
-input requests sent and refused (counts only), and connection events. Keys typed are never logged.
+input requests sent and refused (counts only), and connection events. Keys typed are never logged. Each run also keeps a timing log of every video packet
+(`<run>-timing-<attempt>.csv`, about 45 MB an hour, the newest 10 kept) for `trace_report.py`. Without it, a pause
+in the viewer can't be told apart from a still screen.
+
+The user's touch test (15 Dec, radio off, 84 s with picture, 283 touches sent, none refused) had 17 pauses over
+100 ms in 13 of those seconds. Most came at moments when the screen was barely changing (0.0–0.5 Mbit/s), so they
+were probably not stutters. One looked real: while the screen was changing a lot (4–5 Mbit/s, no touches), frames
+dropped to 23 and then 14 per second, with gaps up to 463 ms, and then came 97 in one second. That is a hold-up and
+then a burst, about half a second. That run had no timing log, so it can't say whether the Wi-Fi or the phone's
+encoder held them up.
 
 When the user first tried scrolling, the phone didn't respond. Each input request takes 2–4 ms to the server
 (measured against a stand-in), so sending was not the problem. The likely cause: the window then ignored mouse
