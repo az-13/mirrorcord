@@ -113,11 +113,9 @@ Wireless is only smooth with the Mac's AirDrop radio idle. The options, cheapest
 ## Try it yourself: the test kit
 
 `./make-kit.sh` puts a double-click kit in `~/Mirrorcord Wi-Fi Test` (not the Desktop: macOS guards it, and the
-kit would trigger a privacy prompt). `Start Wi-Fi Test.command`:
+kit would trigger a privacy prompt). `Start Wi-Fi Test.command` leaves the AirDrop radio alone (the user
+chose not to switch it off) and:
 
-- asks whether to switch the Mac's AirDrop radio off while it runs (one admin password). A small loop then runs as
-  root, switches the radio off whenever it finds it on and logs each time, and switches it back on within 2 s of the
-  launcher ending. That log answers whether macOS fights back during a long session.
 - finds the phone with no cable: the last address that worked, then every iPhone heard on Bonjour
   (`_apple-mobdev2`). iOS uses a private Wi-Fi address on each network, so the pair record's Wi-Fi MAC can't
   identify the phone. Each candidate is offered this Mac's pair record, and only the paired phone accepts it
@@ -130,12 +128,26 @@ kit would trigger a privacy prompt). `Start Wi-Fi Test.command`:
   again.
 
 Logs go to `~/Library/Application Support/Mirrorcord Wi-Fi Test/logs`: per-second fps and stalls from the viewer,
-connection events, and the radio log. Keys typed are never logged.
+and connection events. Keys typed are never logged.
 
 Checked so far (15 Dec 2026, no cable): found the phone in 0.8 s, tunnel up in 1.9 s, picture within 5 s,
 50–60 fps. The window landed on the built-in screen. `WV_SELFTEST=1` sent a tap, a drag, a key and Home to a
-stand-in server, and all were correct and in order. Not yet tried by me: input on the real phone (left to the user),
-the trackpad scroll, and the radio loop as root (dry-run only). The library also holds a power assertion that
+stand-in server, and all were correct and in order. Not yet tried by me: input on the real phone (left to the user)
+and the trackpad scroll.
+
+**Making it faster with the radio on** (15 Dec, Wi-Fi, H.264, 40 s runs, back to back):
+
+| | Hiccups | Capture → Mac p50 / p95 | Arrival → picture ready p50 / p95 | Control p50 / p95 |
+|---|---|---|---|---|
+| Viewer decoding one frame at a time (`WV_SYNC=1`) | 2.32 /s | 58 / 274 ms | 6.7 / 49 ms | 29 / 233 ms |
+| Viewer decoding asynchronously, newest frame only (now the default) | 2.23 /s | 57 / 260 ms | 6.6 / 20 ms | 35 / 291 ms |
+| The same plus Xcode-style RCTL feedback (`WT_RCTL=1`) | 2.51 /s | 52 / 299 ms | 7.1 / 19 ms | 26 / 238 ms |
+
+After a hiccup the frames come in a burst. Decoding them one round trip at a time put up to 50 ms more on the
+newest one. Now the burst is decoded back to back, and only its newest frame is output, which saves about 30 ms at
+p95. RCTL feedback changed nothing. The rest is the radio: the Mac's AirDrop is set to "Contacts Only" and Handoff is
+on, and either keeps AWDL listening. `awdl0` carried no packets while idle, so no app was using it. Untested: whether
+AirDrop "No One" plus Handoff off lets it go quiet without the admin command. The library also holds a power assertion that
 keeps the phone's screen awake while the test runs.
 
 ## How to run

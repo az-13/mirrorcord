@@ -14,6 +14,7 @@ let runFor = args.count > 2 ? Double(args[2]) ?? 0 : 0
 let headless = args.count > 3 && args[3] == "headless"   // decode and measure only: no window, no Dock icon
 let h264 = ProcessInfo.processInfo.environment["WV_CODEC"] == "h264"   // the H.264 relay of wifi_stream.py
 let controlBase = ProcessInfo.processInfo.environment["WV_CONTROL"]       // e.g. http://127.0.0.1:8080
+let syncDecode = ProcessInfo.processInfo.environment["WV_SYNC"] != nil   // the old one-frame-at-a-time decoding, to compare
 let reconnects = controlBase != nil || ProcessInfo.processInfo.environment["WV_RECONNECT"] != nil
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -120,9 +121,11 @@ final class Viewer: NSObject, URLSessionDataDelegate {
 
     // Stats for the current second, and for the whole run (only seconds with motion count there).
     var frames = 0, bytes = 0, keys = 0, errors = 0
-    var gaps: [Double] = [], decodes: [Double] = []
+    var gaps: [Double] = [], decodes: [Double] = [], lags: [Double] = []   // lag: arrival in the viewer -> picture ready
     var lastArrival = 0.0
+    var decodeSeq = 0, shownSeq = 0
     var tick = now(), cpu0 = cpuSeconds(), started = now()
+    var runLags: [Double] = []
     var runGaps: [Double] = [], runDecodes: [Double] = [], runCPU: [Double] = [], runFPS: [Double] = [], runMbps: [Double] = []
     var runStalls = 0, runErrors = 0
 
@@ -140,15 +143,22 @@ final class Viewer: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         connected = true
+        let arrived = now()
         buf.append(data)
-        while buf.count >= 5 {
+        func complete(_ d: Data) -> Int? {   // length of the first whole message in d, if there is one
+            guard d.count >= 5 else { return nil }
+            let s = d.startIndex
+            let len = Int(d[s]) << 24 | Int(d[s + 1]) << 16 | Int(d[s + 2]) << 8 | Int(d[s + 3])
+            return d.count >= 4 + len ? len : nil
+        }
+        while let len = complete(buf) {
             let s = buf.startIndex
-            let len = Int(buf[s]) << 24 | Int(buf[s + 1]) << 16 | Int(buf[s + 2]) << 8 | Int(buf[s + 3])
-            guard buf.count >= 4 + len else { break }
             let type = buf[s + 4]
             let payload = buf.subdata(in: s + 5 ..< s + 4 + len)
             buf = buf.subdata(in: s + 4 + len ..< buf.endIndex)
-            handle(type, payload)
+            // After a Wi-Fi hiccup frames arrive in a burst: decode them all (each needs the one before), but only the
+            // newest needs to reach the screen.
+            handle(type, payload, arrived: arrived, newest: complete(buf) == nil)
         }
     }
 
@@ -160,7 +170,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
         DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.connect() }
     }
 
-    func handle(_ type: UInt8, _ payload: Data) {
+    func handle(_ type: UInt8, _ payload: Data, arrived: Double, newest: Bool) {
         switch type {
         case 0, 1, 2:
             let t = now()
@@ -178,7 +188,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
             units.removeAll { parameterSetTypes.contains(nalType($0)) }
             var au = Data()
             for u in units { var n = UInt32(u.count).bigEndian; au.append(Data(bytes: &n, count: 4)); au.append(u) }
-            decode(au)
+            decode(au, arrived: arrived, display: newest || syncDecode)
         case 3:
             if let json = try? JSONSerialization.jsonObject(with: payload) as? [String: Any] {
                 if let d = json["description"] as? String, let hvcC = Data(base64Encoded: d) {
@@ -215,7 +225,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
         session = s
     }
 
-    func decode(_ au: Data) {
+    func decode(_ au: Data, arrived: Double, display: Bool) {
         guard let fd = format, !au.isEmpty else { return }
         if session == nil || !VTDecompressionSessionCanAcceptFormatDescription(session!, formatDescription: fd) { makeSession(fd) }
         guard let session else { return }
@@ -232,13 +242,35 @@ final class Viewer: NSObject, URLSessionDataDelegate {
                                   sampleSizeArray: &size, sampleBufferOut: &sample)
         guard let sample else { return }
         let t0 = now()
-        var decodedAt = 0.0, image: CVImageBuffer?, failed = false
-        let st = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { status, _, img, _, _ in
-            decodedAt = now(); image = img; failed = status != noErr || img == nil
+        if syncDecode {
+            var decodedAt = 0.0, image: CVImageBuffer?, failed = false
+            let st = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { status, _, img, _, _ in
+                decodedAt = now(); image = img; failed = status != noErr || img == nil
+            }
+            if st != noErr || failed || image == nil { errors += 1; return }
+            decodes.append((decodedAt - t0) * 1000); lags.append((decodedAt - arrived) * 1000)
+            show(image!)
+            return
         }
-        if st != noErr || failed || image == nil { errors += 1; return }
-        decodes.append((decodedAt - t0) * 1000)
-        let pb = image!
+        // Asynchronous: the decoder (mostly in VTDecoderXPCService) works on a burst back to back instead of one
+        // round trip per frame. Frames that a newer one in the same burst will replace aren't output at all.
+        decodeSeq += 1
+        let seq = decodeSeq
+        var flags: VTDecodeFrameFlags = [._EnableAsynchronousDecompression, ._1xRealTimePlayback]
+        if !display { flags.insert(._DoNotOutputFrame) }
+        let st = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: flags, infoFlagsOut: nil) { status, _, img, _, _ in
+            let t = now()
+            self.queue.addOperation {
+                if status != noErr { self.errors += 1; return }
+                self.decodes.append((t - t0) * 1000)
+                if img != nil { self.lags.append((t - arrived) * 1000) }
+            }
+            if let img { self.show(img, seq: seq) }
+        }
+        if st != noErr { errors += 1 }
+    }
+
+    func show(_ pb: CVPixelBuffer, seq: Int = 0) {
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
         if !printedSize { printedSize = true; print("decoded frame size: \(w)x\(h)") }
         if headless { return }
@@ -247,6 +279,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
             ?? CGRect(x: 0, y: 0, width: 1, height: 1)
         let aspect = CGFloat(Double(w) * crop.width / (Double(h) * crop.height))
         DispatchQueue.main.async {
+            if seq != 0 { guard seq > self.shownSeq else { return }; self.shownSeq = seq }   // never step back to an older frame
             self.onAspect?(aspect)
             CATransaction.begin(); CATransaction.setDisableActions(true)
             self.layer.contents = surface
@@ -268,19 +301,21 @@ final class Viewer: NSObject, URLSessionDataDelegate {
         let status = !connected ? "connecting to the iPhone…" : frames == 0 ? "connected" : String(format: "%.0f fps", fps)
         DispatchQueue.main.async { self.onStatus?(status) }
         if frames >= 20 {  // a second with motion
+            runLags += lags
             runGaps += gaps; runDecodes += decodes; runCPU.append(cpu); runFPS.append(fps); runMbps.append(mbps); runStalls += stalls
         }
         runErrors += errors
-        frames = 0; bytes = 0; keys = 0; errors = 0; gaps = []; decodes = []; tick = t; cpu0 = cpuSeconds()
+        frames = 0; bytes = 0; keys = 0; errors = 0; gaps = []; decodes = []; lags = []; tick = t; cpu0 = cpuSeconds()
         if runFor > 0, t - started >= runFor { summary(); exit(0) }
     }
 
     func summary() {
         guard !runFPS.isEmpty else { print("SUMMARY: no seconds with motion (move something on the phone)"); return }
         let avg = { (xs: [Double]) in xs.reduce(0, +) / Double(xs.count) }
-        print(String(format: "SUMMARY over %d seconds with motion: %.1f fps avg, frame gap p50 %.0f / p95 %.0f / max %.0f ms, %d stalls >100 ms, decode avg %.1f ms (p95 %.1f), %.1f Mbit/s, viewer CPU %.0f%% avg, errors %d",
+        print(String(format: "SUMMARY over %d seconds with motion: %.1f fps avg, frame gap p50 %.0f / p95 %.0f / max %.0f ms, %d stalls >100 ms, decode avg %.1f ms (p95 %.1f), %.1f Mbit/s, viewer CPU %.0f%% avg, errors %d; arrival in viewer -> picture ready p50 %.1f / p95 %.1f / max %.1f ms (%@)",
                      runFPS.count, avg(runFPS), pct(runGaps, 0.5), pct(runGaps, 0.95), runGaps.max() ?? 0, runStalls,
-                     avg(runDecodes), pct(runDecodes, 0.95), avg(runMbps), avg(runCPU), runErrors))
+                     avg(runDecodes), pct(runDecodes, 0.95), avg(runMbps), avg(runCPU), runErrors,
+                     pct(runLags, 0.5), pct(runLags, 0.95), runLags.max() ?? 0, syncDecode ? "one frame at a time" : "asynchronous, newest only"))
     }
 }
 

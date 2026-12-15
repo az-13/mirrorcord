@@ -18,9 +18,6 @@ window. The first time, macOS may ask whether Terminal can open it: choose Open.
 Before you start: the iPhone and this Mac must be on the same Wi-Fi, and the iPhone unlocked at least once since
 it last restarted. No cable needed.
 
-AirDrop radio: the test asks whether to switch off the Mac's AirDrop radio while it runs (this makes the video
-smooth; it needs your Mac password). AirDrop, Handoff and Sidecar pause until you close the test.
-
 Using the phone:
   Click                  tap
   Click and drag         swipe
@@ -33,6 +30,6 @@ Using the phone:
 
 The phone's screen stays on while the test runs, so it uses more battery than usual.
 
-Stop: close the phone window. The AirDrop radio comes back on by itself within a few seconds.
+Stop: close the phone window.
 TXT
 print "Kit ready in $DEST"
