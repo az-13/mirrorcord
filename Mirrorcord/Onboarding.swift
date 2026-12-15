@@ -1,20 +1,23 @@
 import AppKit
 
-/// The welcome window: connecting the iPhone, then choosing the control engine. Shown on first launch, and again from
-/// Help > Welcome to Mirrorcord…
+/// The welcome window: cable or Wi-Fi, connecting the iPhone that way, then the control engine. Shown on first
+/// launch, and again from Help > Welcome to Mirrorcord…
 @MainActor
 final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     static let currentVersion = 1
     static var isNeeded: Bool { UserDefaults.standard.integer(forKey: "onboardingVersion") < currentVersion }
 
-    /// The window is up on the connect step: a good moment to start the picture (macOS asks for Camera access then).
-    var onConnectPage: (() -> Void)?
-    /// The window closed, finished or early, with the engine picked on the second step.
-    var onFinish: ((RemoteControl.Engine) -> Void)?
+    /// The window is on the connect step: time to connect the chosen way (on the cable, macOS asks for Camera access
+    /// then).
+    var onConnectPage: ((Connection) -> Void)?
+    /// The window closed, finished or early, with the choices made.
+    var onFinish: ((RemoteControl.Engine, Connection) -> Void)?
     /// The connection line under the steps: text and dot colour.
     var phoneStatus: (() -> (String, NSColor))?
 
     private var engine = RemoteControl.Engine.current
+    private var connection = Connection.last ?? .cable
+    private var tiles: [ChoiceTile] = []
     private var page = 0
     private var pages: [NSView] = []
     private let pageHost = NSView()
@@ -41,11 +44,6 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func showWindow(_ sender: Any?) {
-        super.showWindow(sender)
-        if page == 0 { onConnectPage?() }
-    }
 
     // MARK: Layout
 
@@ -91,7 +89,33 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
             buttons.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
 
-        pages = [connectPage(), enginePage()]
+        pages = [choicePage(), connectPage(), enginePage()]
+    }
+
+    private func choicePage() -> NSView {
+        tiles = [Connection.cable, .wifi].map { choice in
+            let tile = ChoiceTile(choice, dark: false, width: textWidth)
+            tile.isSelected = choice == connection
+            tile.onClick = { [weak self] in self?.choose(choice) }
+            return tile
+        }
+        let ask = NSTextField(labelWithString: "How do you want to connect?")
+        ask.font = .boldSystemFont(ofSize: 13)
+        return column([
+            title("Welcome to Mirrorcord"),
+            body("See and control your iPhone from this Mac. Click to tap, drag or swipe with two fingers to scroll, "
+                 + "and type to type."),
+            ask,
+            tiles[0],
+            tiles[1],
+            body("Mirrorcord asks again each time it opens, so you can switch whenever you like.", secondary: true),
+        ], gaps: [8, 20, 8, 8, 12])
+    }
+
+    private func choose(_ choice: Connection) {
+        connection = choice
+        tiles.forEach { $0.isSelected = $0.connection == choice }
+        pages[1] = connectPage()
     }
 
     private func connectPage() -> NSView {
@@ -105,23 +129,40 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         status.spacing = 6
         status.widthAnchor.constraint(lessThanOrEqualToConstant: textWidth).isActive = true
 
-        let steps = NSStackView(views: [
-            step(1, "Connect your iPhone to this Mac with a USB cable."),
+        if connection == .cable {
+            let steps = stack([
+                step(1, "Connect your iPhone to this Mac with a USB cable."),
+                step(2, "Unlock the iPhone. If it asks whether to trust this computer, tap Trust."),
+                step(3, "When macOS asks to use the camera and microphone, click OK. A connected iPhone's screen counts "
+                     + "as a camera and its sound as a microphone. Nothing is recorded."),
+            ])
+            return column([
+                title("Connect with the cable"),
+                body("Mirrorcord shows the iPhone as soon as it's plugged in."),
+                steps,
+                status,
+            ], gaps: [8, 18, 18])
+        }
+        let steps = stack([
+            step(1, "Plug your iPhone into this Mac with a USB cable, just this once."),
             step(2, "Unlock the iPhone. If it asks whether to trust this computer, tap Trust."),
-            step(3, "When macOS asks to use the camera and microphone, click OK. A connected iPhone's screen counts "
-                 + "as a camera and its sound as a microphone. Nothing is recorded."),
+            step(3, "In the Mirrorcord window, click Turn On Wi-Fi if it asks. Then unplug the cable."),
         ])
-        steps.orientation = .vertical
-        steps.alignment = .leading
-        steps.spacing = 10
-
         return column([
-            title("Welcome to Mirrorcord"),
-            body("See and control your iPhone from this Mac. Click to tap, drag or swipe with two fingers to scroll, "
-                 + "and type to type."),
+            title("Set up Wi-Fi"),
+            body("The cable is needed once, so this Mac and the iPhone can meet. After that, the iPhone shows up "
+                 + "whenever it's on the same Wi-Fi network as this Mac."),
             steps,
             status,
         ], gaps: [8, 18, 18])
+    }
+
+    private func stack(_ rows: [NSView]) -> NSStackView {
+        let list = NSStackView(views: rows)
+        list.orientation = .vertical
+        list.alignment = .leading
+        list.spacing = 10
+        return list
     }
 
     private func enginePage() -> NSView {
@@ -162,7 +203,8 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         nextButton.title = newPage == pages.count - 1 ? "Get Started" : "Continue"
         statusTimer?.invalidate()
         statusTimer = nil
-        if newPage == 0 {
+        if newPage == 1 {
+            onConnectPage?(connection)
             tick()
             statusTimer = Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         }
@@ -192,7 +234,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         statusTimer?.invalidate()
         statusTimer = nil
         UserDefaults.standard.set(Self.currentVersion, forKey: "onboardingVersion")
-        onFinish?(engine)
+        onFinish?(engine, connection)
     }
 
     // MARK: Text

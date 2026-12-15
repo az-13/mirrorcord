@@ -19,9 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.info("Mirrorcord \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") starting on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         AirDropRadio.shared.recoverAtLaunch()
         let firstRun = OnboardingWindowController.isNeeded
-        windowController = MirrorWindowController(startCapture: !firstRun)
+        windowController = MirrorWindowController()
         NSApp.mainMenu = buildMenu()
-        if firstRun { showWelcome() } else { windowController.showWindow(nil) }
+        if firstRun {
+            showWelcome()
+        } else {
+            windowController.showWindow(nil)
+            windowController.askHowToConnect()   // every launch: cable or Wi-Fi?
+        }
         NSApp.activate(ignoringOtherApps: true)
         UpdateChecker.checkInBackground()
     }
@@ -41,15 +46,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(URL(string: "https://github.com/az-13/mirrorcord/issues/new?template=bug_report.yml")!)
     }
 
-    /// The welcome screen. On first launch it comes alone; the iPhone window appears when it closes.
+    /// The welcome screen. On first launch it comes alone (it asks cable or Wi-Fi); the iPhone window appears when it
+    /// closes.
     @objc func showWelcome() {
         if let onboarding { onboarding.window?.makeKeyAndOrderFront(nil); return }
         let main = windowController!
         let controller = OnboardingWindowController()
         controller.phoneStatus = { main.connectionSummary }
-        controller.onConnectPage = { main.startCapture() }
-        controller.onFinish = { [weak self] engine in
-            main.startCapture()
+        controller.onConnectPage = { connection in main.use(connection) }
+        controller.onFinish = { [weak self] engine, connection in
+            main.use(connection)
             main.showWindow(nil)
             main.setEngine(engine)
             DispatchQueue.main.async { self?.onboarding = nil }
@@ -119,8 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Mute iPhone Sound on Mac", #selector(MirrorWindowController.toggleSound)),
             item("Reconnect", #selector(MirrorWindowController.reconnect), "r"),
             .separator(),
-            item("Use Wi-Fi When Unplugged", #selector(MirrorWindowController.toggleUseWiFi)),
-            item("Set Up Wi-Fi for This iPhone…", #selector(MirrorWindowController.offerWiFiSetup)),
+            item("Connect With Cable", #selector(MirrorWindowController.connectWithCable)),
+            item("Connect Over Wi-Fi", #selector(MirrorWindowController.connectOverWiFi)),
             item("Pause AirDrop Radio on Wi-Fi", #selector(MirrorWindowController.toggleAirDropPause)),
             .separator(),
             item("Show Latency…", #selector(MirrorWindowController.showLatency)),

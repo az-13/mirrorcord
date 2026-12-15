@@ -11,6 +11,7 @@
 		03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */; };
 		04184B393D125BBD4DB66C1C /* StatusBarPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDC068803F0F099EF12652E /* StatusBarPainter.swift */; };
 		0536176E9B2B3D7D24F29FB1 /* AirDropRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5EA0C0A4B7626DC89497A3E /* AirDropRadio.swift */; };
+		0AF25C06D4F40EEAEF44FBFA /* ConnectionChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F2EAC8154CE114A7B0A226 /* ConnectionChoice.swift */; };
 		11B6B2144B914039285EC4B4 /* WelcomeWindow.png in Resources */ = {isa = PBXBuildFile; fileRef = 2211E34570353B46684BC0B6 /* WelcomeWindow.png */; };
 		162935E59832FEAE6C294EB8 /* WiFiFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2BFF466538295FFB403CF /* WiFiFinder.swift */; };
 		166E8C0371A37BB519D86E7A /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA0D8980F86DBB334648DAB /* Log.swift */; };
@@ -56,6 +57,7 @@
 		29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
 		2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControl.swift; sourceTree = "<group>"; };
 		3A797055B494BECA20C7B7AD /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
+		43F2EAC8154CE114A7B0A226 /* ConnectionChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionChoice.swift; sourceTree = "<group>"; };
 		455E4529BFF254FEB0DAFDEE /* OfferSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfferSheet.swift; sourceTree = "<group>"; };
 		4D388675F24BFD91B2F90DB5 /* WiFiVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiVideo.swift; sourceTree = "<group>"; };
 		4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperImage.swift; sourceTree = "<group>"; };
@@ -146,6 +148,7 @@
 			children = (
 				6995D537D45E9058A26FF0D0 /* AppDelegate.swift */,
 				1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */,
+				43F2EAC8154CE114A7B0A226 /* ConnectionChoice.swift */,
 				3A797055B494BECA20C7B7AD /* DeviceInfo.swift */,
 				0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */,
 				18F691001DF2EE5C00FABEEA /* DirectVideo.swift */,
@@ -257,6 +260,7 @@
 			files = (
 				0536176E9B2B3D7D24F29FB1 /* AirDropRadio.swift in Sources */,
 				F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */,
+				0AF25C06D4F40EEAEF44FBFA /* ConnectionChoice.swift in Sources */,
 				306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */,
 				F7D7AD374E960DA4D5499930 /* DeviceInfo.swift in Sources */,
 				86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */,

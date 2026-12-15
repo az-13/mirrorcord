@@ -129,6 +129,8 @@ final class RemoteControl {
     /// The Wi-Fi device the picture uses, when the iPhone is mirrored over Wi-Fi (nil otherwise). Control over Wi-Fi
     /// always uses the native engine, sharing that device's tunnel.
     var wirelessDevice: (() -> NativeDevice?)?
+    /// Wi-Fi was chosen: control goes over Wi-Fi even when the cable is plugged in (it may only be charging).
+    var wirelessOnly = false
 
     /// The picture's Wi-Fi device appeared or went away: check at once instead of at the next poll.
     func wirelessDeviceChanged() {
@@ -190,7 +192,7 @@ final class RemoteControl {
     /// Finds the phone on USB, then makes sure the chosen control path is up.
     private func checkConnection() async {
         let devices = await Task.detached { (try? USBMux.listDevices()) ?? [] }.value
-        let usb = devices.filter { $0.connectionType == "USB" }
+        let usb = wirelessOnly ? [] : devices.filter { $0.connectionType == "USB" }
         let wanted = preferredUDID.map { Self.normalize($0) }
         let device = usb.first(where: { wanted != nil && Self.normalize($0.udid) == wanted }) ?? usb.first
         guard let device else {

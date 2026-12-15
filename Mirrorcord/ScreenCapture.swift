@@ -33,6 +33,18 @@ final class ScreenCapture: NSObject {
     private(set) var deviceName: String?
     private(set) var deviceUniqueID: String?
 
+    /// On hold while Wi-Fi is the chosen connection: the cable's screen device is let go and not picked up again.
+    var onHold = false {
+        didSet {
+            guard onHold != oldValue else { return }
+            if onHold {
+                deviceWentAway()
+            } else if discovery != nil {
+                rescan(reason: "cable chosen")
+            }
+        }
+    }
+
     var soundVolume: Float = 1 {
         didSet { let v = soundVolume; sessionQueue.async { self.applySound(volume: v) } }
     }
@@ -151,6 +163,7 @@ final class ScreenCapture: NSObject {
     }
 
     func rescan(reason: String) {
+        guard !onHold else { return }
         if let current = currentDevice, current.isConnected { return }
         guard let device = candidateDevices().first else {
             if currentDevice == nil, state != .permissionDenied { state = .waitingForDevice }
