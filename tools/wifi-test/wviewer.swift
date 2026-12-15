@@ -10,6 +10,7 @@ let args = CommandLine.arguments
 let base = args.count > 1 ? args[1] : "http://127.0.0.1:8080"
 let runFor = args.count > 2 ? Double(args[2]) ?? 0 : 0
 let headless = args.count > 3 && args[3] == "headless"   // decode and measure only: no window, no Dock icon
+let h264 = ProcessInfo.processInfo.environment["WV_CODEC"] == "h264"   // the H.264 relay of wifi_stream.py
 setvbuf(stdout, nil, _IOLBF, 0)
 
 func now() -> Double { CACurrentMediaTime() }
@@ -37,7 +38,9 @@ func nalUnits(_ d: Data) -> [Data] {
     }
     return out
 }
-func nalType(_ n: Data) -> Int { Int(n[n.startIndex] >> 1) & 0x3F }
+func nalType(_ n: Data) -> Int { h264 ? Int(n[n.startIndex] & 0x1F) : Int(n[n.startIndex] >> 1) & 0x3F }
+/// NAL types of the parameter sets: SPS 7 and PPS 8 for H.264; VPS 32, SPS 33 and PPS 34 for HEVC.
+let parameterSetTypes = h264 ? 7 ... 8 : 32 ... 34
 
 /// VPS (32), SPS (33) and PPS (34) from an hvcC record.
 func parameterSets(hvcC d: Data) -> [Int: Data] {
@@ -61,6 +64,22 @@ func parameterSets(hvcC d: Data) -> [Int: Data] {
 }
 
 func makeFormat(_ ps: [Int: Data]) -> CMVideoFormatDescription? {
+    if h264 {
+        guard let s = ps[7], let p = ps[8] else { return nil }
+        let sets = [[UInt8](s), [UInt8](p)]
+        var fd: CMVideoFormatDescription?
+        let status = sets[0].withUnsafeBufferPointer { a in
+            sets[1].withUnsafeBufferPointer { b -> OSStatus in
+                let ptrs = [a.baseAddress!, b.baseAddress!]
+                let sizes = [a.count, b.count]
+                return CMVideoFormatDescriptionCreateFromH264ParameterSets(
+                    allocator: nil, parameterSetCount: 2, parameterSetPointers: ptrs, parameterSetSizes: sizes,
+                    nalUnitHeaderLength: 4, formatDescriptionOut: &fd)
+            }
+        }
+        if status != noErr { print("format error \(status)") }
+        return fd
+    }
     guard let v = ps[32], let s = ps[33], let p = ps[34] else { return nil }
     let sets = [[UInt8](v), [UInt8](s), [UInt8](p)]
     var fd: CMVideoFormatDescription?
@@ -89,6 +108,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
     var displaySize: (Int, Int)?
     var shownBuffer: CVPixelBuffer?
     var printedSize = false
+    var printedDecoder = false
 
     // Stats for the current second, and for the whole run (only seconds with motion count there).
     var frames = 0, bytes = 0, keys = 0, errors = 0
@@ -101,7 +121,8 @@ final class Viewer: NSObject, URLSessionDataDelegate {
     init(layer: CALayer) { self.layer = layer }
 
     func start() {
-        print("HEVC hardware decode on this Mac: \(VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC))")
+        print("hardware decode on this Mac: HEVC \(VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)),"
+              + " H.264 \(VTIsHardwareDecodeSupported(kCMVideoCodecType_H264)); decoding \(h264 ? "H.264" : "HEVC")")
         let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: queue)
         session.dataTask(with: URL(string: base + "/stream.bin")!).resume()
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in self.queue.addOperation { self.report() } }
@@ -137,11 +158,11 @@ final class Viewer: NSObject, URLSessionDataDelegate {
             if type != 1 {
                 keys += 1
                 var changed = false
-                for u in units where (32 ... 34).contains(nalType(u)) && ps[nalType(u)] != u { ps[nalType(u)] = u; changed = true }
+                for u in units where parameterSetTypes.contains(nalType(u)) && ps[nalType(u)] != u { ps[nalType(u)] = u; changed = true }
                 if changed || format == nil, let fd = makeFormat(ps) { format = fd }
                 if type == 2 { session = nil }
             }
-            units.removeAll { (32 ... 34).contains(nalType($0)) }
+            units.removeAll { parameterSetTypes.contains(nalType($0)) }
             var au = Data()
             for u in units { var n = UInt32(u.count).bigEndian; au.append(Data(bytes: &n, count: 4)); au.append(u) }
             decode(au)
@@ -171,7 +192,13 @@ final class Viewer: NSObject, URLSessionDataDelegate {
                                               imageBufferAttributes: attrs as CFDictionary, outputCallback: nil,
                                               decompressionSessionOut: &s)
         if st != noErr { print("decoder error \(st)") }
-        if let s { VTSessionSetProperty(s, key: kVTDecompressionPropertyKey_RealTime, value: kCFBooleanTrue) }
+        if let s {
+            VTSessionSetProperty(s, key: kVTDecompressionPropertyKey_RealTime, value: kCFBooleanTrue)
+            var hw: CFTypeRef?
+            VTSessionCopyProperty(s, key: kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder,
+                                  allocator: nil, valueOut: &hw)
+            if !printedDecoder { printedDecoder = true; print("decoder session uses hardware: \((hw as? Bool).map { "\($0)" } ?? "unknown")") }
+        }
         session = s
     }
 

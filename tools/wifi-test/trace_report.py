@@ -1,7 +1,7 @@
 """Summarise a WT_TRACE file from wifi_stream.py: is the picture smooth, how late is it, and where do pauses
 come from?   Usage: python3 trace_report.py <trace.csv>
 
-Video is RTP payload type 100 (HEVC on iOS 27). The phone also sends 16-byte PT 101 packets ~100 times a second on
+Video is RTP payload type 100 (HEVC) or 123 (H.264, see wifi_stream.py's WT_CODEC). The phone also sends 16-byte PT 101 packets ~100 times a second on
 a side stream; they are counted, not analysed. When the stream server restarts a stalled stream the phone starts a
 new SSRC: each one is a "stretch", analysed on its own and then pooled.
 
@@ -99,3 +99,14 @@ if lat:
           f"  p99 {q(lat, .99):.0f}  max {max(lat):.0f} ms")
 else:
     print("no RTCP sender reports for the video: no latency figure")
+
+# Codec check from the first bytes of the video payloads (NAL,<pt>,<byte0>,<byte1> lines): HEVC payload headers are
+# two bytes with the type in bits 1-6 of byte 0 and byte 1 = 0x01 (layer 0, temporal id 1); H.264 has one byte with
+# the type in bits 0-4 (FU-A = 28, STAP-A = 24).
+nal = [(int(r[1]), int(r[2]), int(r[3])) for r in rows if r[0] == "NAL" and len(r) == 4]
+if nal:
+    hevc = sum(1 for _, b0, b1 in nal if b1 == 1 and not b0 & 0x80 and (b0 >> 1) & 0x3F in (1, 19, 20, 32, 33, 34, 39, 48, 49))
+    avc = sum(1 for _, b0, _ in nal if not b0 & 0x80 and b0 & 0x1F in (1, 5, 6, 7, 8, 24, 28))
+    pts = sorted({pt for pt, _, _ in nal})
+    print(f"codec check on {len(nal)} payloads (PT {pts}): {hevc} look like HEVC, {avc} like H.264"
+          f" -> {'HEVC' if hevc > avc else 'H.264' if avc > hevc else 'unclear'}")

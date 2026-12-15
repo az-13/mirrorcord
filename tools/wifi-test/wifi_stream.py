@@ -10,7 +10,8 @@ Environment:
   WT_TRACE=<file> log every video RTP packet ("arrival s,RTP ts,marker,seq,bytes,pt,ssrc") and every RTCP
                   sender report ("SR,arrival s,ntp s,RTP ts,ssrc") for trace_report.py.
   WT_RCTL=1       also send Xcode-style receiver feedback (AVConference RCTL packets).
-  WT_CODEC=avc    offer only the H.264 (AVC) codec bank instead of HEVC + AVC, and report what the phone picks.
+  WT_CODEC=h264   offer only the codec bank that makes the phone send H.264, and serve that stream (depacketized
+                  here) on http://127.0.0.1:<port+1>/ for `WV_CODEC=h264 wviewer`. WT_CODEC=hevc: only the HEVC bank.
 
 Read-only towards the phone apart from what the stream itself needs: never pairs (autopair=False), changes no
 settings, sends no touches, presses no buttons. Written for pymobiledevice3 11.45.
@@ -98,6 +99,7 @@ async def usb_provider(serial, autopair, remotepairing_fallback=True):
 class TracedTransport:
     def __init__(self, inner, log) -> None:
         self._inner, self._log = inner, log
+        self._probed = 0
 
     def __getattr__(self, name):
         return getattr(self._inner, name)
@@ -105,6 +107,8 @@ class TracedTransport:
     async def recv(self, bufsize: int = 65535) -> bytes:
         data = await self._inner.recv(bufsize)
         t = time.time()
+        if H264 is not None and len(data) >= 12 and (data[1] & 0x7F) == 123:
+            H264.packet(data)
         if len(data) >= 12:
             pt = data[1] & 0x7F
             if pt == 72 and len(data) >= 20:  # RTCP sender report (PT 200 shows as 72 after the marker bit)
@@ -112,9 +116,130 @@ class TracedTransport:
                 self._log.write(f"SR,{t:.6f},{ntp:.6f},{int.from_bytes(data[16:20], 'big')},"
                                 f"{int.from_bytes(data[4:8], 'big')}\n")
             elif not 64 <= pt <= 95:
+                hl = 12 + (data[0] & 0x0F) * 4
+                if data[0] & 0x10 and len(data) >= hl + 4:  # header extension
+                    hl += 4 + int.from_bytes(data[hl + 2:hl + 4], "big") * 4
+                if len(data) > hl + 2 and len(data) > 16 and self._probed < 300:
+                    self._probed += 1
+                    self._log.write(f"NAL,{pt},{data[hl]},{data[hl + 1]}\n")
                 self._log.write(f"{t:.6f},{int.from_bytes(data[4:8], 'big')},{(data[1] >> 7) & 1},"
                                 f"{int.from_bytes(data[2:4], 'big')},{len(data)},{pt},{int.from_bytes(data[8:12], 'big')}\n")
         return data
+
+
+class H264Relay:
+    """RTP (RFC 6184: single NAL, STAP-A, FU-A) -> access units of 4-byte-length-prefixed NAL units, served with the
+    same framing as the library's /stream.bin ([u32 length][type: 0 key, 1 delta][AU]). A viewer that connects late
+    first gets everything since the last keyframe."""
+
+    def __init__(self) -> None:
+        self.fu = bytearray()
+        self.nals: list = []
+        self.last_seq = None
+        self.corrupt = False
+        self.gop: list = []
+        self.clients: set = set()
+        self.footers: dict = {}
+        self.types: dict = {}
+        self.dropped = 0
+        self.first: list = []
+        self.odd: list = []
+
+    def packet(self, data: bytes) -> None:
+        hl = 12 + (data[0] & 0x0F) * 4
+        if data[0] & 0x10:
+            hl += 4 + int.from_bytes(data[hl + 2:hl + 4], "big") * 4
+        payload, marker, seq = data[hl:], data[1] >> 7, int.from_bytes(data[2:4], "big")
+        if self.last_seq is not None and seq != (self.last_seq + 1) & 0xFFFF:
+            self.corrupt, self.fu = True, bytearray()
+        self.last_seq = seq
+        if payload:
+            kind = payload[0] & 0x1F
+            if 1 <= kind <= 23:
+                self.nals.append(bytes(payload))
+            elif kind == 24:  # STAP-A
+                i = 1
+                while i + 2 <= len(payload):
+                    n = int.from_bytes(payload[i:i + 2], "big")
+                    self.nals.append(bytes(payload[i + 2:i + 2 + n]))
+                    i += 2 + n
+            elif kind not in (24, 28) and len(self.odd) < 5:
+                self.odd.append(bytes(payload[:24]).hex())
+            if kind == 28 and len(payload) > 2:  # FU-A
+                header = payload[1]
+                if header & 0x80:
+                    self.fu = bytearray([(payload[0] & 0xE0) | (header & 0x1F)]) + payload[2:]
+                elif self.fu:
+                    self.fu += payload[2:]
+                if header & 0x40 and self.fu:
+                    self.nals.append(bytes(self.fu))
+                    self.fu = bytearray()
+        if marker:
+            nals, self.nals = self.nals, []
+            for nal in nals:
+                self.types[nal[0] & 0x1F] = self.types.get(nal[0] & 0x1F, 0) + 1
+            if len(self.first) < 3:
+                self.first.append([(nal[0] & 0x1F, len(nal)) for nal in nals])
+            if self.corrupt or not nals:
+                self.dropped += self.corrupt
+                self.corrupt = False
+                return
+            for nal in nals:  # remember slice endings, to spot a constant footer like the HEVC one
+                if nal[0] & 0x1F in (1, 5) and len(nal) > 40:
+                    self.footers[nal[-14:]] = self.footers.get(nal[-14:], 0) + 1
+            nals = [x for nal in nals for x in self.unwrap_parameter_sets(nal)]
+            key = any(nal[0] & 0x1F == 5 for nal in nals)
+            au = b"".join(len(n).to_bytes(4, "big") + n for n in nals)
+            msg = (len(au) + 1).to_bytes(4, "big") + (b"\x00" if key else b"\x01") + au
+            if key:
+                self.gop = []
+            if key or self.gop:
+                self.gop = (self.gop + [msg])[-900:]
+            for writer in list(self.clients):
+                try:
+                    writer.write(msg)
+                except Exception:
+                    self.clients.discard(writer)
+
+    @staticmethod
+    def unwrap_parameter_sets(nal: bytes) -> list:
+        """The phone sends no SPS/PPS NAL units. Each keyframe starts with a NAL of type 18 (reserved in H.264) that
+        holds a QuickTime 'avc1' sample description; its 'avcC' record carries the SPS and PPS. Turn it into those."""
+        if nal[0] & 0x1F != 18 or b"avcC" not in nal:
+            return [nal]
+        c = nal[nal.index(b"avcC") + 4:]
+        out, i = [], 5
+        for _ in range(2):  # SPS list, then PPS list
+            if i >= len(c):
+                break
+            count = c[i] & (0x1F if not out else 0xFF)
+            i += 1
+            for _ in range(count):
+                n = int.from_bytes(c[i:i + 2], "big")
+                out.append(bytes(c[i + 2:i + 2 + n]))
+                i += 2 + n
+        return out or [nal]
+
+    async def serve(self, port: int) -> None:
+        async def client(reader, writer):
+            await reader.read(4096)
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n")
+            for msg in self.gop:
+                writer.write(msg)
+            self.clients.add(writer)
+
+        await asyncio.start_server(client, "127.0.0.1", port)
+        say(f"H.264 relay on http://127.0.0.1:{port}/")
+
+    def report(self) -> None:
+        say(f"H.264 NAL types seen: {dict(sorted(self.types.items()))}; access units dropped after a gap: {self.dropped};"
+            f" first access units (type, bytes): {self.first}; other payloads: {self.odd}")
+        if self.footers:
+            tail, n = max(self.footers.items(), key=lambda kv: kv[1])
+            say(f"H.264 slices ending in the same 14 bytes: {n} of {sum(self.footers.values())} ({tail.hex()})")
+
+
+H264 = None
 
 
 def install_trace(path: str) -> None:
@@ -128,26 +253,43 @@ def install_trace(path: str) -> None:
     ss.open_media_receiver = traced
 
 
-def install_codec_report(avc_only: bool) -> None:
-    """Print the codec the phone picks from each answer; with avc_only, offer only the H.264 bank."""
-    if avc_only:
-        real_bank = offer._codec_bank
+def install_codec_choice(only: str) -> None:
+    """WT_CODEC=h264|hevc: offer a single codec bank instead of the library's two, so the phone has nothing else to
+    pick. Prints the codec part of every answer.
 
-        def bank(payload_type, features, f4, *, res_pair_count):
-            if payload_type == 123:  # drop the HEVC bank by giving it a payload type nobody negotiates
-                return real_bank(127, "FLS;", f4, res_pair_count=res_pair_count)
-            return real_bank(payload_type, features, f4, res_pair_count=res_pair_count)
+    pymobiledevice3 11.45 labels its banks the wrong way round. Measured on iOS 27.0 (payload bytes checked):
+    the bank it calls HEVC (payload type 123, codec field 1) makes the phone send H.264, and the bank it calls AVC
+    (payload type 100, codec field 14) makes it send HEVC. Offered both, the phone picks 100 = HEVC."""
+    if only in ("h264", "hevc"):
+        def build(session_id, *, allow_rtcp_fb=False, tiles_per_frame=1, ltrp_enabled=False, fec_enabled=True,
+                  rtx_enabled=False, hevc_payload_type=123, avc_payload_type=100,
+                  hevc_features=offer._DEFAULT_HEVC_FEATURES, avc_features=offer._DEFAULT_AVC_FEATURES,
+                  decoder_name=offer.DEFAULT_DECODER_NAME, timestamp=offer._CAPTURED_VIDEO_TIMESTAMP,
+                  bitrate_tiers=offer._DEFAULT_VIDEO_BITRATE_TIERS):
+            # Same VideoSettings as media_stream_offer.build_media_blob_video, minus the other bank.
+            bank = (offer._codec_bank(hevc_payload_type, hevc_features, 1, res_pair_count=4) if only == "h264"
+                    else offer._codec_bank(avc_payload_type, avc_features, 14, res_pair_count=2))
+            settings = (offer._tag(1, 0) + offer._varint_padded(session_id, 5)
+                        + offer._f_varint(2, 1 if allow_rtcp_fb else 0)
+                        + offer._f_bytes(3, bank)
+                        + (offer._f_varint(6, tiles_per_frame) if tiles_per_frame != 1 else b"")
+                        + offer._f_varint(7, 1 if ltrp_enabled else 0)
+                        + offer._f_varint(8, 63)
+                        + (offer._f_varint(10, 1) if fec_enabled else b"")
+                        + (offer._f_varint(11, 1) if rtx_enabled else b"")
+                        + offer._f_varint(12, 1))
+            return offer._build_top_level(settings_field=5, settings_body=settings, decoder_name=decoder_name,
+                                          timestamp=timestamp, bitrate_tiers=bitrate_tiers)
 
-        offer._codec_bank = bank
+        offer.build_media_blob_video = build
+        say(f"offering only the codec bank that gives {'H.264' if only == 'h264' else 'HEVC'}")
 
-    real_start = ds.DisplayService.start_video_stream if hasattr(ds.DisplayService, "start_video_stream") else None
-    if real_start is None:
-        return
+    real_start = ds.DisplayService.start_video_stream
 
     async def start(self, *a, **kw):
         answer = await real_start(self, *a, **kw)
         cfg = answer.get("connection", {}).get("streamConfig", {}) if isinstance(answer, dict) else {}
-        keys = {k: v for k, v in cfg.items() if re.search(r"(?i)payload|codec|width|height|fps|framerate|bitrate", k)}
+        keys = {k: v for k, v in cfg.items() if re.search(r"(?i)payload|codec|width|height|framerate", k)}
         say(f"phone's answer: {keys}")
         return answer
 
@@ -182,9 +324,13 @@ async def main() -> None:
     via = sys.argv[1] if len(sys.argv) > 1 else "wifi"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8080
     ut._create_no_root_tunnel_provider = wifi_provider if via == "wifi" else usb_provider
-    if os.environ.get("WT_TRACE"):
-        install_trace(os.environ["WT_TRACE"])
-    install_codec_report(os.environ.get("WT_CODEC") == "avc")
+    if os.environ.get("WT_TRACE") or os.environ.get("WT_CODEC") == "h264":  # the H.264 relay rides on the trace hook
+        install_trace(os.environ.get("WT_TRACE") or os.devnull)
+    install_codec_choice(os.environ.get("WT_CODEC", ""))
+    global H264
+    if os.environ.get("WT_CODEC") == "h264":
+        H264 = H264Relay()
+        await H264.serve(port + 1)
 
     t0 = time.perf_counter()
     tunnel = ut.UserspaceRsdTunnel(autopair=False)
@@ -198,6 +344,8 @@ async def main() -> None:
         say(f"serving on http://127.0.0.1:{port}/")
         await server.serve()
     finally:
+        if H264 is not None:
+            H264.report()
         await tunnel.aclose()
 
 
