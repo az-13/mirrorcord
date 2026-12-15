@@ -31,7 +31,7 @@
 </p>
 
 <p align="center"><sub>真实截图：iPhone SE（第二代，iOS 27），由一台 Early 2015 MacBook Pro 控制。
-窗口标题里的手机名称已替换为“iPhone”。9:41 的时间和满格电量是 iOS 在屏幕被采集时自己显示的演示状态栏。</sub></p>
+窗口标题里的手机名称已替换为“iPhone”。这些截图摄于 1.2.4 之前，所以显示的是 iOS 的 9:41 演示状态栏，而不是真实的时间和电量。</sub></p>
 
 <p align="center">
   <img src="docs/demo.gif" alt="Mirrorcord 演示：在 Mac 上点击 iPhone 计算器的按键，用 Mac 键盘输入数字，长按调出拷贝菜单，以及截图按钮" width="375">
@@ -46,6 +46,8 @@ Mac 键盘可以直接往 iPhone 里打字，长按会调出“拷贝”，相�
 - 🖱️ **完整控制**：点击 = 轻点，拖动 = 滑动，支持触控板双指滑动，右键或按住 = 长按
 - ⌨️ **直接打字**到 iPhone，⌘V 可以把 Mac 剪贴板的内容发过去
 - 🔘 **实体按键**：主屏幕、App 切换器、音量加减和锁屏，可以用工具栏，也可以用快捷键
+- 🕘 **真实的时间和电量**：iOS 在每次 USB 采集时都显示 9:41 和满格电量。Mirrorcord 用 iOS 自己的样式
+  把手机真实的时间和电量画回去，日期显示在窗口标题里
 - 🔊 **iPhone 的声音在 Mac 上播放**，可以一键静音
 - ⚡ **两种控制引擎**：内置的 Native 引擎（快，什么都不用装）或 Python 引擎（pymobiledevice3）。
   在欢迎界面或 Device > Control Engine 菜单里选择
@@ -169,9 +171,11 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 [“效果如何？”](https://github.com/az-13/mirrorcord/discussions/1)讨论帖，**Help > Report a Problem…** 会打开
 问题反馈表单。
 
-**为什么镜像出来的 iPhone 显示 9:41 和满格电量。** 只要屏幕通过 USB 被采集，iOS 自己就会这样显示，
-和用 QuickTime Player 时一样。它会显示一个整洁的“演示”状态栏，让录屏更干净。手机真实的时间和电量不受影响，
-任何 App 都关不掉这个行为。
+**时间和电量。** 只要屏幕通过 USB 被采集（QuickTime Player 也一样），iOS 就会显示一个整洁的“演示”状态栏：
+9:41、满格电量。Mac 上没有办法关掉它，所以 Mirrorcord 把它盖掉：通过 USB 读取手机真实的时钟和电量
+（和访达用的是同一个配对连接，不需要开发者模式），在每一帧显示之前重新画上去，字重和电池形状都照着
+它替换掉的那个 9:41 来。大约占用一个 CPU 核心的 5%，不增加延迟。信号和 Wi-Fi 仍然是满格：iPhone 不会通过
+USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS 的 9:41。
 
 限制：
 

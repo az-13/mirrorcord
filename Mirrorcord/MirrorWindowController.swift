@@ -16,6 +16,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private var phoneButtons: [NSButton] = []
     private var displayObservation: NSKeyValueObservation?
     private let installer = HelperInstaller()
+    private let deviceInfo = DeviceInfoMonitor()
+    private var dateTimer: Timer?
+    private var liveName: String?
 
     private(set) var keepOnTop = UserDefaults.standard.bool(forKey: "keepOnTop") {
         didSet { UserDefaults.standard.set(keepOnTop, forKey: "keepOnTop"); applyKeepOnTop() }
@@ -45,7 +48,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         buildContent()
-        sizeWindow(forVideo: mirror.videoSize, keepLongSide: nil)
+        sizeWindow(keepLongSide: nil)
         window.center()
         window.setFrameAutosaveName("MirrorcordMain")
         applyKeepOnTop()
@@ -126,7 +129,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Resizes the window so the iPhone image fills it exactly. When the phone rotates, the long side is kept.
-    private func sizeWindow(forVideo video: CGSize, keepLongSide: CGFloat?) {
+    private func sizeWindow(keepLongSide: CGFloat?) {
+        let video = mirror.videoSize
         guard let window, video.width > 0, video.height > 0 else { return }
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let maxW = screen.width - 40, maxH = screen.height - 40 - Self.stripHeight - 28
@@ -165,13 +169,21 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             let oldContent = window.contentRect(forFrameRect: window.frame).size
             let oldLong = max(oldContent.width, oldContent.height - Self.stripHeight)
             self.mirror.videoSize = size
-            self.sizeWindow(forVideo: size, keepLongSide: oldLong)
+            self.sizeWindow(keepLongSide: oldLong)
             if rotated { self.remote.screenGeometryChanged() }
+        }
+        deviceInfo.onUpdate = { [weak self] info in
+            self?.mirror.deviceInfo = info
+            self?.updateTitle()
         }
         let probe = remote.probe
         capture.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
         let direct = mirror.direct
-        capture.onSampleBuffer = { sampleBuffer in direct.enqueue(sampleBuffer) }
+        let statusBar = mirror.statusBar
+        capture.onSampleBuffer = { sampleBuffer in
+            statusBar.paint(sampleBuffer)   // the real time and battery go into the frame before it's shown
+            direct.enqueue(sampleBuffer)
+        }
         UserDefaults.standard.register(defaults: ["directDisplay": true])   // measured: shown ~12 ms after arrival
         mirror.usesDirectDisplay = UserDefaults.standard.directDisplay
         let mirrorView = mirror
@@ -209,7 +221,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your iPhone",
                                   detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.", busy: true)
             window?.title = "Mirrorcord"
+            liveName = nil
             remote.setEnabled(false, phoneUDID: nil)
+            deviceInfo.stop()
+            mirror.deviceInfo = nil
         case .waitingForFrames(let name):
             mirror.isLive = false
             mirror.showEmptyState(symbol: "iphone", title: "Connecting to \(name)…",
@@ -217,7 +232,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   busy: true)
         case .live(let name):
             mirror.isLive = true
-            window?.title = name
+            liveName = name
+            updateTitle()
+            if let udid = capture.deviceUniqueID { deviceInfo.start(udid: udid) }
             window?.makeFirstResponder(mirror)
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
             noteLiveSession()
@@ -256,6 +273,32 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func applyKeepOnTop() {
         window?.level = keepOnTop ? .floating : .normal
         if pinButton != nil { refreshControlUI() }
+    }
+
+    /// The device's name, and today's date on the phone: an iPhone's status bar has no room for it.
+    private func updateTitle() {
+        guard let liveName else { return }
+        var title = liveName
+        if let info = mirror.deviceInfo, mirror.showsRealStatusBar, mirror.spec.kind == .phone {
+            let f = DateFormatter()
+            f.timeZone = info.timeZone
+            f.locale = info.locale
+            f.setLocalizedDateFormatFromTemplate("EEEdMMM")
+            title += "  ·  " + f.string(from: Date().addingTimeInterval(info.clockOffset))
+        }
+        if window?.title != title { window?.title = title }
+        if dateTimer == nil {
+            dateTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+                DispatchQueue.main.async { self?.updateTitle() }
+            }
+        }
+    }
+
+    @objc func toggleRealStatusBar() {
+        mirror.showsRealStatusBar.toggle()
+        updateTitle()
+        mirror.toast(mirror.showsRealStatusBar ? "Showing the iPhone's real time and battery"
+                                               : "Showing iOS's own 9:41 status bar")
     }
 
     // MARK: Actions (also reached from the menu bar)
@@ -477,7 +520,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     @objc func actualSize() {
         // 1 Mac point = 1 iPhone point (the iPhone screen at 2x is shown at its natural size).
         let video = mirror.videoSize
-        sizeWindow(forVideo: video, keepLongSide: max(video.width, video.height) / 2)
+        sizeWindow(keepLongSide: max(video.width, video.height) / 2)
     }
 
     func validate(_ item: NSMenuItem) -> Bool {
@@ -486,6 +529,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case #selector(toggleControl): item.state = controlEnabled ? .on : .off
         case #selector(toggleSound): item.state = soundMuted ? .on : .off
         case #selector(toggleShowClicks): item.state = mirror.showsClicks ? .on : .off
+        case #selector(toggleRealStatusBar): item.state = mirror.showsRealStatusBar ? .on : .off
         case #selector(useNativeEngine): item.state = RemoteControl.Engine.current == .native ? .on : .off
         case #selector(usePythonEngine): item.state = RemoteControl.Engine.current == .python ? .on : .off
         case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone):

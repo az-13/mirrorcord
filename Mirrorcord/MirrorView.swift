@@ -18,7 +18,38 @@ final class MirrorView: NSView {
     weak var remote: RemoteControl?
     /// Size of the iPhone stream in pixels; used to find the letterboxed video rectangle.
     var videoSize = CGSize(width: 750, height: 1334) { didSet { needsLayout = true } }
-    var isLive = false { didSet { overlay.isHidden = isLive; updateVideoLayers() } }
+    var isLive = false { didSet { overlay.isHidden = isLive; updateVideoLayers(); needsLayout = true } }
+
+    // MARK: Real status bar
+
+    /// Paints the phone's real time and battery over iOS's 9:41 in each frame (see StatusBarPainter).
+    let statusBar = StatusBarPainter()
+
+    /// Model, clock and battery from the device (nil until lockdown has answered).
+    var deviceInfo: DeviceInfo? {
+        didSet {
+            guard let deviceInfo else { return }
+            statusBar.update(info: deviceInfo)
+            if deviceInfo.productType != oldValue?.productType || deviceInfo.deviceClass != oldValue?.deviceClass {
+                needsLayout = true   // where the status bar is depends on the model
+            }
+        }
+    }
+
+    /// Show the real time and battery instead of iOS's 9:41 (Window > Show Real Time and Battery).
+    var showsRealStatusBar = UserDefaults.standard.object(forKey: "showRealStatusBar") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(showsRealStatusBar, forKey: "showRealStatusBar")
+            statusBar.enabled = showsRealStatusBar
+        }
+    }
+
+    /// The connected model, or a best guess from the picture's shape until lockdown says which it is.
+    var spec: DeviceSpec {
+        let ratio = max(videoSize.width, videoSize.height) / max(1, min(videoSize.width, videoSize.height))
+        let deviceClass = deviceInfo?.deviceClass ?? (ratio < 1.6 ? "iPad" : "iPhone")
+        return DeviceSpec.lookup(productType: deviceInfo?.productType, deviceClass: deviceClass, videoSize: videoSize)
+    }
 
     private func updateVideoLayers() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -63,6 +94,7 @@ final class MirrorView: NSView {
         layer?.addSublayer(previewLayer)
         direct.layer.isHidden = true
         layer?.addSublayer(direct.layer)
+        statusBar.enabled = showsRealStatusBar
 
         touchDot.fillColor = NSColor.white.withAlphaComponent(0.35).cgColor
         touchDot.strokeColor = NSColor.white.withAlphaComponent(0.8).cgColor
@@ -98,6 +130,7 @@ final class MirrorView: NSView {
         previewLayer.frame = bounds
         direct.layer.frame = bounds
         CATransaction.commit()
+        statusBar.setGeometry(isLive ? .make(spec: spec, pictureSize: videoSize) : nil)
     }
 
     func showEmptyState(symbol: String, title: String, detail: String, button: (String, () -> Void)? = nil, busy: Bool = false) {

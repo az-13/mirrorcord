@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         submenu("Window", [
             item("Keep on Top", #selector(MirrorWindowController.toggleKeepOnTop), "t", [.command, .option]),
+            item("Show Real Time and Battery", #selector(MirrorWindowController.toggleRealStatusBar)),
             item("Show Clicks", #selector(MirrorWindowController.toggleShowClicks)),
             item("Actual Size", #selector(MirrorWindowController.actualSize), "0"),
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

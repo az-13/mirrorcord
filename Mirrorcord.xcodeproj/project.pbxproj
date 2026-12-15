@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A741A8E56EE8FAC2B9D1854F /* RemoteXPC.swift */; };
 		03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */; };
+		04184B393D125BBD4DB66C1C /* StatusBarPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDC068803F0F099EF12652E /* StatusBarPainter.swift */; };
 		11B6B2144B914039285EC4B4 /* WelcomeWindow.png in Resources */ = {isa = PBXBuildFile; fileRef = 2211E34570353B46684BC0B6 /* WelcomeWindow.png */; };
 		166E8C0371A37BB519D86E7A /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA0D8980F86DBB334648DAB /* Log.swift */; };
 		306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */; };
@@ -20,6 +21,7 @@
 		6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */; };
 		7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F691001DF2EE5C00FABEEA /* DirectVideo.swift */; };
 		81EC617D5D1FC9B281F1EA6D /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */; };
+		86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */; };
 		898EFB2A828D43D27FDF9B75 /* MirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80166F59940B0EC726A8E32 /* MirrorView.swift */; };
 		953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */; };
 		9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */; };
@@ -33,20 +35,24 @@
 		F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D1C0747650803D6236CD7D /* Onboarding.swift */; };
 		F432EA16B2BD9D3B084E085B /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90EA154C503E93B5460A1FF /* UpdateChecker.swift */; };
 		F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6995D537D45E9058A26FF0D0 /* AppDelegate.swift */; };
+		F7D7AD374E960DA4D5499930 /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A797055B494BECA20C7B7AD /* DeviceInfo.swift */; };
 		F85EE2338E2B36CC5854896C /* Latency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0333A5ADD7D925CABDB51349 /* Latency.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0333A5ADD7D925CABDB51349 /* Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Latency.swift; sourceTree = "<group>"; };
 		04D1C0747650803D6236CD7D /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
+		0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceModels.swift; sourceTree = "<group>"; };
 		18F691001DF2EE5C00FABEEA /* DirectVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectVideo.swift; sourceTree = "<group>"; };
 		1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1F8B81409029A6E85705AD59 /* USBMux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBMux.swift; sourceTree = "<group>"; };
 		2211E34570353B46684BC0B6 /* WelcomeWindow.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = WelcomeWindow.png; sourceTree = "<group>"; };
 		29C418FAD6D5EBFB3F6105BD /* Keyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
 		2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeControl.swift; sourceTree = "<group>"; };
+		3A797055B494BECA20C7B7AD /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
 		4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperImage.swift; sourceTree = "<group>"; };
 		4EC47164494685C6619C772A /* UserTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserTunnel.swift; sourceTree = "<group>"; };
+		5BDC068803F0F099EF12652E /* StatusBarPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarPainter.swift; sourceTree = "<group>"; };
 		5E07BFECD3B9D9E9E129CAAC /* NativeTouch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouch.swift; sourceTree = "<group>"; };
 		6995D537D45E9058A26FF0D0 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		6AA0D8980F86DBB334648DAB /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
@@ -128,12 +134,15 @@
 			children = (
 				6995D537D45E9058A26FF0D0 /* AppDelegate.swift */,
 				1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */,
+				3A797055B494BECA20C7B7AD /* DeviceInfo.swift */,
+				0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */,
 				18F691001DF2EE5C00FABEEA /* DirectVideo.swift */,
 				6AA0D8980F86DBB334648DAB /* Log.swift */,
 				C80166F59940B0EC726A8E32 /* MirrorView.swift */,
 				E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */,
 				04D1C0747650803D6236CD7D /* Onboarding.swift */,
 				A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */,
+				5BDC068803F0F099EF12652E /* StatusBarPainter.swift */,
 				E90EA154C503E93B5460A1FF /* UpdateChecker.swift */,
 				2211E34570353B46684BC0B6 /* WelcomeWindow.png */,
 				7C0DFA4B1E304612E0E60C52 /* Control */,
@@ -222,6 +231,8 @@
 			files = (
 				F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */,
 				306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */,
+				F7D7AD374E960DA4D5499930 /* DeviceInfo.swift in Sources */,
+				86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */,
 				7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */,
 				9B5EB04DC137595B35C80B89 /* Keyboard.swift in Sources */,
 				F85EE2338E2B36CC5854896C /* Latency.swift in Sources */,
@@ -236,6 +247,7 @@
 				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
 				0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */,
 				EA04D2D1F6B1BBC1429CCEC4 /* ScreenCapture.swift in Sources */,
+				04184B393D125BBD4DB66C1C /* StatusBarPainter.swift in Sources */,
 				E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */,
 				47B1360EDF504A2B6AB67394 /* TouchHelper.swift in Sources */,
 				659CFDD6398D4D9B4183A504 /* USBMux.swift in Sources */,
@@ -271,7 +283,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -286,7 +298,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
 				PRODUCT_NAME = Mirrorcord;
 			};
@@ -314,7 +326,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -329,7 +341,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
 				PRODUCT_NAME = Mirrorcord;
 			};

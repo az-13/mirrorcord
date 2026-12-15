@@ -29,8 +29,8 @@ Useful? A ⭐ star on GitHub helps other people find it.</p>
 </p>
 
 <p align="center"><sub>Real captures from an iPhone SE (2nd gen) on iOS 27, controlled from an Early 2015 MacBook Pro.
-The phone's name in the window titles was replaced with "iPhone". The 9:41 clock and full battery are iOS's own
-demo status bar for screen capture.</sub></p>
+The phone's name in the window titles was replaced with "iPhone". These were taken before 1.2.4, so they show
+iOS's 9:41 demo status bar instead of the real time and battery.</sub></p>
 
 <p align="center">
   <img src="docs/demo.gif" alt="Mirrorcord in action: clicking Calculator buttons on the iPhone from the Mac, typing digits on the Mac keyboard, a long press that opens Copy, and the screenshot button" width="375">
@@ -45,6 +45,8 @@ the Mac keyboard types into the iPhone, a long press opens Copy, and the camera 
 - 🖱️ **Full control:** click to tap, drag to swipe, two-finger trackpad swipes, right-click or hold for long press
 - ⌨️ **Typing** straight into the iPhone, plus ⌘V to send the Mac's clipboard
 - 🔘 **Hardware buttons:** Home, App Switcher, Volume Up/Down and Lock, from the toolbar or with shortcuts
+- 🕘 **The real time and battery:** iOS shows 9:41 and a full battery in every USB capture. Mirrorcord puts the
+  phone's real time and battery back, in iOS's own style, and the date goes in the window title
 - 🔊 **iPhone sound on your Mac**, with a mute toggle
 - ⚡ **Two control engines:** the built-in Native engine (fast, nothing to install) or the Python one
   (pymobiledevice3). Pick one on the welcome screen or in Device > Control Engine
@@ -176,9 +178,12 @@ the Mirrorcord version and, like any web request, your IP address, and nothing a
 [how did it go?](https://github.com/az-13/mirrorcord/discussions/1) thread, and **Help > Report a Problem…** opens
 the bug report form.
 
-**Why the mirrored iPhone shows 9:41 and a full battery.** iOS does this itself whenever its screen is captured over
-USB, the same as with QuickTime Player. It shows a tidy "demo" status bar so recordings look clean. The phone's real
-time and battery are unchanged, and no app can turn this off.
+**The time and battery.** Whenever its screen is captured over USB (QuickTime Player too), iOS draws a tidy "demo"
+status bar: 9:41, full battery. Nothing on the Mac can switch that off, so Mirrorcord paints over it. It reads the
+phone's real clock and battery over USB (the same paired connection Finder uses; no Developer Mode needed) and redraws
+them into each frame before it is shown, copying iOS's own font weight and battery shape from the 9:41 it replaces.
+It costs about 5% of one CPU core and no delay. Signal and Wi-Fi stay at full bars: the iPhone doesn't share those
+over USB. Window > Show Real Time and Battery switches back to iOS's 9:41.
 
 Limits:
 
@@ -321,6 +326,9 @@ session expires, the USB link to macOS's iPhone service, and the port forwarder.
   Frames are requested as
   `420v`: the iPhone's "native" format is a muxed audio+video stream (`muxx`), and asking for it gives no frames.
   Every 10 s the log records frame rate, frame age and dropped frames.
+- **Status bar:** `Mirrorcord/StatusBarPainter.swift` finds iOS's demo time and battery in each frame, erases them,
+  and draws the real ones from `Mirrorcord/DeviceInfo.swift` (lockdown values: clock, time zone, battery).
+  `Mirrorcord/DeviceModels.swift` says where each iPhone and iPad keeps its status bar.
 - **Welcome screen:** `Mirrorcord/Onboarding.swift`.
 - **Control:** `Mirrorcord/Control/`
   - `NativeControl.swift` connects to the phone and sends touches, buttons, keys and the clipboard.
