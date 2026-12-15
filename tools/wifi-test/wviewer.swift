@@ -4,6 +4,7 @@
 // WV_CODEC=h264: read wifi_stream.py's H.264 relay. WV_CONTROL=<server URL>: clicks, drags, trackpad scrolls and
 // typing go to the phone through that server's /touch, /key and /button, and the window reconnects by itself.
 import AppKit
+import CoreImage
 import CoreMedia
 import QuartzCore
 import VideoToolbox
@@ -14,6 +15,7 @@ let runFor = args.count > 2 ? Double(args[2]) ?? 0 : 0
 let headless = args.count > 3 && args[3] == "headless"   // decode and measure only: no window, no Dock icon
 let h264 = ProcessInfo.processInfo.environment["WV_CODEC"] == "h264"   // the H.264 relay of wifi_stream.py
 let controlBase = ProcessInfo.processInfo.environment["WV_CONTROL"]       // e.g. http://127.0.0.1:8080
+let snapshotPath = ProcessInfo.processInfo.environment["WV_SNAPSHOT"]   // write the first picture there as PNG, to look at
 let syncDecode = ProcessInfo.processInfo.environment["WV_SYNC"] != nil   // the old one-frame-at-a-time decoding, to compare
 let reconnects = controlBase != nil || ProcessInfo.processInfo.environment["WV_RECONNECT"] != nil
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -272,7 +274,15 @@ final class Viewer: NSObject, URLSessionDataDelegate {
 
     func show(_ pb: CVPixelBuffer, seq: Int = 0) {
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
-        if !printedSize { printedSize = true; print("decoded frame size: \(w)x\(h)") }
+        if !printedSize {
+            printedSize = true
+            print("decoded frame size: \(w)x\(h)")
+            if let snapshotPath, let cg = CIContext().createCGImage(CIImage(cvPixelBuffer: pb), from: CGRect(x: 0, y: 0, width: w, height: h)),
+               let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: snapshotPath) as CFURL, "public.png" as CFString, 1, nil) {
+                CGImageDestinationAddImage(dest, cg, nil)
+                print("snapshot written: \(CGImageDestinationFinalize(dest))")
+            }
+        }
         if headless { return }
         let surface = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue()
         let crop: CGRect = displaySize.map { CGRect(x: 0, y: 0, width: min(1, Double($0.0) / Double(w)), height: min(1, Double($0.1) / Double(h))) }

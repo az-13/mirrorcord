@@ -404,6 +404,25 @@ async def main() -> None:
         # WT_RCTL=1: send the receiver feedback Xcode's own mirror sends (AVConference RCTL), a library option.
         server = ScreenStreamServer(rsd, http_port=port, audio_default_on=False,
                                     rctl_enabled=bool(os.environ.get("WT_RCTL")))
+
+        async def warm_touch() -> None:
+            # The server opens the phone's touch and button services only when the first input arrives, which takes
+            # a moment: that first gesture then reaches the phone squashed or not at all (seen: a lost first swipe).
+            # Open them as soon as the stream is flowing instead (starting a stream closes them again). This sends
+            # nothing to the phone.
+            for _ in range(100):
+                if LAST_RX:
+                    break
+                await asyncio.sleep(0.1)
+            await asyncio.sleep(1.0)
+            t = time.perf_counter()
+            try:
+                await server._ensure_hid()
+                say(f"touch ready in {(time.perf_counter() - t) * 1000:.0f} ms" if not APP else "touch ready")
+            except Exception as e:
+                say(f"couldn't open the touch service yet ({e}); it opens on the first touch instead")
+
+        asyncio.get_running_loop().create_task(warm_touch())
         say("connected: the picture should appear in the phone window" if APP else f"serving on http://127.0.0.1:{port}/")
         await server.serve()
     finally:

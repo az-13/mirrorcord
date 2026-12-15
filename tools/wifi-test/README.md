@@ -158,7 +158,20 @@ viewer had the picture ready 12 ms after arrival at p95. A watcher checked `awdl
 service 5 % of one core. The kit itself, run view-only for 2 minutes with the radio off: 1 hiccup (142 ms) in
 107 s of steady capture, no packets lost, capture → Mac p50 43 / p95 50 ms, picture ready p95 8 ms after arrival.
 The phone's screen was mostly still (0.08 Mbit/s, ~42 fps of small changes), so this doesn't yet show smoothness
-under heavy motion. The library also holds a power assertion that
+under heavy motion.
+
+**Under motion** (radio off, with the user's OK): 40 swipes between the first two home screen pages over 56 s,
+sent through the server's `/touch` like the viewer does. No stalls in 66 s of steady capture, 50–53 fps while
+moving, 1.1 Mbit/s, capture → Mac p50 37 / p95 47 / p99 59 ms, picture ready p95 12 ms after arrival, taps' round
+trip p95 32 ms. The only slow frames (up to 0.4 s) came in the burst as the stream started, before any swiping.
+CPU: tunnel and server 23 %, viewer 7 %, decoder service 7 % of one core.
+
+That run found a bug: the first swipe was lost, so the phone ended one page off (on the widgets screen) and was
+swiped back afterwards. The server opens the phone's touch and button services only when the first input arrives,
+and that first gesture reaches the phone squashed or not at all. `wifi_stream.py` now opens them as soon as the
+stream is flowing (about 270 ms; this sends nothing to the phone). The very next swipe, the first of a fresh
+session, landed. `WV_SNAPSHOT=<file.png>` makes the viewer save its first picture, used here to look at the screen
+before and after touching it. The library also holds a power assertion that
 keeps the phone's screen awake while the test runs.
 
 ## How to run
