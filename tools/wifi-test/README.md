@@ -113,22 +113,35 @@ Wireless is only smooth with the Mac's AirDrop radio idle. The options, cheapest
 ## Try it yourself: the test kit
 
 `./make-kit.sh` puts a double-click kit in `~/Mirrorcord Wi-Fi Test` (not the Desktop: macOS guards it, and the
-kit would trigger a privacy prompt). `Start Wi-Fi Test.command` leaves the AirDrop radio alone (the user
-chose not to switch it off) and:
+kit would trigger a privacy prompt). `Start Wi-Fi Test.command`:
+
+- switches the AirDrop radio off for the session, if the one-time setup has been run
+  (`setup-airdrop-switch.command`, in the kit as "Set Up AirDrop Radio Switch"). The setup asks for the admin
+  password once, checks the rule with `visudo -c`, and installs `/etc/sudoers.d/mirrorcord-airdrop-radio`. That
+  rule allows exactly `ifconfig awdl0 down` and `ifconfig awdl0 up` without a password, for that user only. The
+  launcher then switches the radio off at start, switches it off again within 2 s if macOS turns it on (logged), and
+  switches it back on when the test ends, also if the Terminal window is closed. Without the setup it leaves the radio
+  alone. Checked with a stand-in `sudo`: off at start, on at the end. To undo:
+  `sudo rm /etc/sudoers.d/mirrorcord-airdrop-radio`.
 
 - finds the phone with no cable: the last address that worked, then every iPhone heard on Bonjour
   (`_apple-mobdev2`). iOS uses a private Wi-Fi address on each network, so the pair record's Wi-Fi MAC can't
   identify the phone. Each candidate is offered this Mac's pair record, and only the paired phone accepts it
   (autopair is off, so other phones show nothing).
 - opens the phone in its own window on the built-in screen (H.264, hardware decode). A click is a tap, a drag is
-  a swipe, a two-finger trackpad scroll is a drag, and typing goes to the phone's keyboard. The Phone menu has
+  a swipe, a two-finger trackpad scroll or a burst of mouse-wheel clicks is a drag (one that reaches the
+  screen's edge lifts and starts again in the middle), and typing goes to the phone's keyboard. The Phone menu has
   Home, App Switcher, Lock and volume. Input goes to the stream server's `/touch`, `/key` and `/button` on
   127.0.0.1, one request at a time.
 - reconnects by itself: the script quits after 20 s with nothing from the phone, and the launcher starts it
   again.
 
 Logs go to `~/Library/Application Support/Mirrorcord Wi-Fi Test/logs`: per-second fps and stalls from the viewer,
-and connection events. Keys typed are never logged.
+input requests sent and refused (counts only), and connection events. Keys typed are never logged.
+
+When the user first tried scrolling, the phone didn't respond. Each input request takes 2–4 ms to the server
+(measured against a stand-in), so sending was not the problem. The likely cause: the window then ignored mouse
+wheels (it only took trackpad scrolls and click-drags). It handles both now.
 
 Checked so far (15 Dec 2026, no cable): found the phone in 0.8 s, tunnel up in 1.9 s, picture within 5 s,
 50–60 fps. The window landed on the built-in screen. `WV_SELFTEST=1` sent a tap, a drag, a key and Home to a

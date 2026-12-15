@@ -120,6 +120,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
     var connected = false
     var onStatus: ((String) -> Void)?
     var onAspect: ((CGFloat) -> Void)?
+    var inputCounts: (() -> (Int, Int))?
 
     // Stats for the current second, and for the whole run (only seconds with motion count there).
     var frames = 0, bytes = 0, keys = 0, errors = 0
@@ -308,7 +309,7 @@ final class Viewer: NSObject, URLSessionDataDelegate {
         let line = String(format: "t=%3.0fs  %5.1f fps  gap p50 %3.0f p95 %3.0f max %4.0f ms  stalls>100ms %d  decode avg %4.1f max %4.1f ms  %4.1f Mbit/s  viewer CPU %3.0f%%  keyframes %d  errors %d",
                           t - started, fps, pct(gaps, 0.5), pct(gaps, 0.95), gaps.max() ?? 0, stalls,
                           decodes.isEmpty ? 0 : decodes.reduce(0, +) / Double(decodes.count), decodes.max() ?? 0, mbps, cpu, keys, errors)
-        print(line)
+        if let (sent, failed) = inputCounts?() { print(line + "  input sent \(sent) refused \(failed)") } else { print(line) }
         let status = !connected ? "connecting to the iPhone…" : frames == 0 ? "connected" : String(format: "%.0f fps", fps)
         DispatchQueue.main.async { self.onStatus?(status) }
         if frames >= 20 {  // a second with motion
@@ -347,8 +348,16 @@ final class Control {
     let http = URLSession(configuration: .ephemeral)
     var pending: [(path: String, body: [String: Any], move: Bool)] = []
     var busy = false
+    var sent = 0, failed = 0   // counts only, for the per-second log: never what was typed or where
     let lock = NSLock()
     init(_ base: String) { self.base = base }
+
+    /// Input sent and refused since the last call.
+    func takeCounts() -> (Int, Int) {
+        lock.lock(); defer { lock.unlock() }
+        let c = (sent, failed); sent = 0; failed = 0
+        return c
+    }
 
     func send(_ path: String, _ body: [String: Any], move: Bool = false) {
         lock.lock()
@@ -370,7 +379,12 @@ final class Control {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: item.body)
         req.timeoutInterval = 5
-        http.dataTask(with: req) { _, _, _ in self.next() }.resume()
+        http.dataTask(with: req) { _, response, error in
+            self.lock.lock()
+            if error != nil || (response as? HTTPURLResponse)?.statusCode != 200 { self.failed += 1 } else { self.sent += 1 }
+            self.lock.unlock()
+            self.next()
+        }.resume()
     }
 }
 
@@ -439,23 +453,59 @@ final class PhoneView: NSView {
         touch("release", p)
     }
 
-    /// A two-finger trackpad scroll becomes a finger drag, so lists scroll the way the trackpad scrolls on the Mac.
-    /// The scroll deltas give the content's movement, and on a touch screen the finger moves with the content.
+    /// Scrolling becomes a finger drag, so lists scroll the way they scroll on the Mac. The scroll deltas give the
+    /// content's movement, and on a touch screen the finger moves with the content. A two-finger trackpad scroll is
+    /// one drag from fingers down to fingers up. A mouse wheel has no such phases: each burst of wheel clicks is one
+    /// drag, lifted 0.15 s after the last click. A long scroll that reaches the edge of the screen lifts the finger
+    /// and puts it down again in the middle, like flicking again.
+    var wheelLift: DispatchWorkItem?
     override func scrollWheel(with e: NSEvent) {
-        guard control != nil, e.hasPreciseScrollingDeltas else { return }
-        if e.phase == .began, let p = point(e, clamp: false) {
+        wheel(precise: e.hasPreciseScrollingDeltas, phase: e.phase, at: point(e, clamp: false),
+              dx: e.scrollingDeltaX, dy: e.scrollingDeltaY)
+    }
+
+    func wheel(precise: Bool, phase: NSEvent.Phase, at start: CGPoint?, dx: CGFloat, dy: CGFloat) {
+        guard control != nil else { return }
+        let r = pictureRect
+        func move(_ dx: CGFloat, _ dy: CGFloat) {
+            guard var p = scrollAt else { return }
+            p.x = min(max(p.x + dx / r.width, 0), 1)
+            p.y = min(max(p.y + dy / r.height, 0), 1)
+            if p.x <= 0.02 || p.x >= 0.98 || p.y <= 0.02 || p.y >= 0.98 {
+                touch("release", p)
+                p = CGPoint(x: 0.5, y: 0.5)
+                touch("contact", p)
+            } else {
+                touch("contact", p, move: true)
+            }
             scrollAt = p
-            touch("contact", p)
-        } else if e.phase == .changed, var p = scrollAt {
-            let r = pictureRect
-            p.x = min(max(p.x + e.scrollingDeltaX / r.width, 0), 1)
-            p.y = min(max(p.y + e.scrollingDeltaY / r.height, 0), 1)
-            scrollAt = p
-            touch("contact", p, move: true)
-        } else if e.phase == .ended || e.phase == .cancelled, let p = scrollAt {
-            scrollAt = nil
-            touch("release", p)
         }
+        if precise {
+            if phase == .began, let start {
+                scrollAt = start
+                touch("contact", start)
+            } else if phase == .changed {
+                move(dx, dy)
+            } else if phase == .ended || phase == .cancelled, let p = scrollAt {
+                scrollAt = nil
+                touch("release", p)
+            }
+            return
+        }
+        if scrollAt == nil {
+            guard let start else { return }
+            scrollAt = start
+            touch("contact", start)
+        }
+        move(dx * 12, dy * 12)   // a wheel click is a "line": about 12 points
+        wheelLift?.cancel()
+        let lift = DispatchWorkItem { [weak self] in
+            guard let self, let p = self.scrollAt else { return }
+            self.scrollAt = nil
+            self.touch("release", p)
+        }
+        wheelLift = lift
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: lift)
     }
 
     // Typing: the phone gets the full set of keys held down each time it changes (nothing is logged).
@@ -562,6 +612,7 @@ final class WindowEvents: NSObject, NSWindowDelegate {
 }
 let viewer = Viewer(layer: content)
 viewer.onStatus = { window.title = "\(appName) — \($0)" }
+if let control { viewer.inputCounts = control.takeCounts }
 viewer.onAspect = { if abs(view.aspect - $0) > 0.001 { view.aspect = $0; window.contentAspectRatio = NSSize(width: $0 * 1000, height: 1000) } }
 let events = WindowEvents(viewer)
 window.delegate = events
@@ -587,7 +638,18 @@ if ProcessInfo.processInfo.environment["WV_SELFTEST"] != nil {
                                                               context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0x00)! }
         view.keyDown(with: key(.keyDown)); view.keyUp(with: key(.keyUp))
         buttons?.home()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { exit(0) }
+        // trackpad: fingers down at the middle, content moves up 100 points (finger moves up), fingers up
+        view.wheel(precise: true, phase: .began, at: CGPoint(x: 0.5, y: 0.5), dx: 0, dy: 0)
+        view.wheel(precise: true, phase: .changed, at: nil, dx: 0, dy: -100)
+        view.wheel(precise: true, phase: .ended, at: nil, dx: 0, dy: 0)
+        // mouse wheel: three clicks down at the middle, then a long run that reaches the top edge
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            for _ in 0 ..< 3 { view.wheel(precise: false, phase: [], at: CGPoint(x: 0.5, y: 0.5), dx: 0, dy: -1) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            for _ in 0 ..< 30 { view.wheel(precise: false, phase: [], at: CGPoint(x: 0.5, y: 0.5), dx: 0, dy: -3) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { exit(0) }
     }
 }
 viewer.start()

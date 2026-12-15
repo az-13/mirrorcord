@@ -6,6 +6,11 @@
 # this Mac and trusted before, with "Show this iPhone when on Wi-Fi" on in Finder, and both on the same network.
 # Logs (no names, nothing typed) go to ~/Library/Application Support/Mirrorcord Wi-Fi Test/logs.
 #
+# The Mac's AirDrop radio (awdl0) makes Wi-Fi video stutter about twice a second. If the one-time setup has been run
+# ("Set Up AirDrop Radio Switch"), this switches the radio off while the test runs, switches it off again if macOS
+# turns it on, and switches it back on when the test ends (also if this Terminal window is closed). A restart of
+# the Mac also brings it back. Without the setup it leaves the radio alone.
+#
 # For testing: WT_VIEW_ONLY=1 shows the phone without control.
 emulate -L zsh
 HERE=${0:A:h}
@@ -19,6 +24,20 @@ print "To stop: close the phone window.\n"
 if [[ ! -x $PY ]]; then print "Can't find the Python this test needs ($PY)."; exit 1; fi
 if nc -z 127.0.0.1 8081 2>/dev/null; then print "The test is already running (or something else uses port 8081)."; exit 1; fi
 
+RADIO_GUARD=
+if sudo -n -l /sbin/ifconfig awdl0 down >/dev/null 2>&1; then
+  sudo -n /sbin/ifconfig awdl0 down && print "AirDrop radio: off until you close the phone window."
+  ( while kill -0 $$ 2>/dev/null; do
+      sleep 2
+      if /sbin/ifconfig awdl0 | /usr/bin/grep -q '<UP' && kill -0 $$ 2>/dev/null; then
+        sudo -n /sbin/ifconfig awdl0 down && print -r "$(date +%T) macOS switched the AirDrop radio on; switched it off again" >> "$LOG-airdrop-radio.txt"
+      fi
+    done ) &
+  RADIO_GUARD=$!
+else
+  print "AirDrop radio: left as it is (run \"Set Up AirDrop Radio Switch\" once to switch it automatically)."
+fi
+
 VIEWER=; SERVER=
 stop_server() {
   [[ -n $SERVER ]] || return
@@ -27,7 +46,17 @@ stop_server() {
   kill -TERM $SERVER 2>/dev/null
   SERVER=
 }
-trap 'stop_server; [[ -n $VIEWER ]] && kill $VIEWER 2>/dev/null; exit 0' INT TERM HUP
+finish() {
+  stop_server
+  [[ -n $VIEWER ]] && kill $VIEWER 2>/dev/null
+  if [[ -n $RADIO_GUARD ]]; then
+    kill $RADIO_GUARD 2>/dev/null
+    sudo -n /sbin/ifconfig awdl0 up && print "AirDrop radio: back on."
+    RADIO_GUARD=
+  fi
+}
+trap finish EXIT
+trap 'exit 0' INT TERM HUP
 
 if [[ -n $WT_VIEW_ONLY ]]; then
   WV_CODEC=h264 WV_RECONNECT=1 "$HERE/Wi-Fi Mirror" http://127.0.0.1:8081 > "$LOG-viewer.txt" 2>&1 &
