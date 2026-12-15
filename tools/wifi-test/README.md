@@ -142,12 +142,20 @@ and the trackpad scroll.
 | Viewer decoding one frame at a time (`WV_SYNC=1`) | 2.32 /s | 58 / 274 ms | 6.7 / 49 ms | 29 / 233 ms |
 | Viewer decoding asynchronously, newest frame only (now the default) | 2.23 /s | 57 / 260 ms | 6.6 / 20 ms | 35 / 291 ms |
 | The same plus Xcode-style RCTL feedback (`WT_RCTL=1`) | 2.51 /s | 52 / 299 ms | 7.1 / 19 ms | 26 / 238 ms |
+| Asynchronous viewer, **AirDrop radio off** (`awdl0` down), run 1 | 0 /s | 42 / 49 ms | 3.5 / 12 ms | 26 / 30 ms |
+| The same, run 2 | 0 /s | 42 / 50 ms | 3.5 / 12 ms | 24 / 30 ms |
 
 After a hiccup the frames come in a burst. Decoding them one round trip at a time put up to 50 ms more on the
 newest one. Now the burst is decoded back to back, and only its newest frame is output, which saves about 30 ms at
 p95. RCTL feedback changed nothing. The rest is the radio: the Mac's AirDrop is set to "Contacts Only" and Handoff is
 on, and either keeps AWDL listening. `awdl0` carried no packets while idle, so no app was using it. Untested: whether
-AirDrop "No One" plus Handoff off lets it go quiet without the admin command. The library also holds a power assertion that
+AirDrop "No One" plus Handoff off lets it go quiet without the admin command.
+
+With the radio off (the user switched it off in Terminal), both 45 s runs had no hiccups at all. Frames were
+steady: p95 only about 7 ms above p50, worst 71–97 ms. Taps' round trip was 24–26 ms (p95 30 ms), and the
+viewer had the picture ready 12 ms after arrival at p95. A watcher checked `awdl0` every 2 s for the whole
+2.5 minutes, and macOS never switched it back on by itself. CPU: tunnel and server 18 %, viewer 6 %, decoder
+service 5 % of one core. The library also holds a power assertion that
 keeps the phone's screen awake while the test runs.
 
 ## How to run
