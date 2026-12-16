@@ -39,9 +39,12 @@ extension DeviceSpec {
 // MARK: - The waiting screen's background
 
 /// What's behind "Connecting to…": the iPhone's iOS version's default wallpaper, Light (iOS 18's blue, iOS 26's Sky,
-/// iOS 27's Celosia), the way iPhone Mirroring shows one while it connects. Apple's wallpaper images aren't Mirrorcord's
-/// to ship, so each is just its colours: an 8 x 16 grid, smoothed into a soft gradient. The version is the last one
-/// the phone reported (newest until then).
+/// iOS 27's Celosia), the way iPhone Mirroring shows one while it connects. The version is the last one the phone
+/// reported (newest until then).
+///
+/// Apple's wallpaper images aren't Mirrorcord's to ship, so built in, each is just its colours: an 8 x 16 grid,
+/// smoothed into a soft gradient. If the real image is on this Mac, in Application Support/Mirrorcord/Wallpapers as
+/// iOS18, iOS26 or iOS27 (.png, .jpg or .heic), that's shown instead.
 enum PhoneWallpaper {
     static let versionKey = "lastProductVersion"
 
@@ -59,7 +62,7 @@ enum PhoneWallpaper {
         let version = major >= 27 ? 27 : major >= 26 ? 26 : 18
         lock.lock(); defer { lock.unlock() }
         if let look = made[version] { return look }
-        let look = make(grids[version]!)
+        let look = exact(version) ?? make(grids[version]!)
         made[version] = look
         return look
     }
@@ -125,6 +128,57 @@ enum PhoneWallpaper {
         ],
     ]
 
+    static var folder: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Mirrorcord/Wallpapers")
+    }
+
+    /// The real wallpaper, if it's on this Mac: at most 1400 pixels tall, enough for the window on a Retina screen.
+    private static func exact(_ version: Int) -> Look? {
+        guard let folder else { return nil }
+        for ext in ["png", "jpg", "jpeg", "heic"] {
+            let url = folder.appendingPathComponent("iOS\(version).\(ext)")
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true,
+                      kCGImageSourceThumbnailMaxPixelSize: 1400,
+                      kCGImageSourceCreateThumbnailWithTransform: true,
+                  ] as CFDictionary) else { continue }
+            // Its colours on the same 8 x 16 grid, to choose the text colour.
+            let space = CGColorSpace(name: CGColorSpace.sRGB)!
+            guard let ctx = CGContext(data: nil, width: 8, height: 16, bitsPerComponent: 8, bytesPerRow: 32, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { continue }
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: 8, height: 16))
+            guard let data = ctx.data else { continue }
+            let px = data.assumingMemoryBound(to: UInt8.self)
+            // In memory, the first row is the image's top.
+            var rows: [[UInt32]] = []
+            for y in 0..<16 {
+                rows.append((0..<8).map { x in
+                    let i = y * 32 + x * 4
+                    return UInt32(px[i]) << 16 | UInt32(px[i + 1]) << 8 | UInt32(px[i + 2])
+                })
+            }
+            Log.info("waiting screen: the real iOS \(version) wallpaper, from \(url.lastPathComponent)")
+            return Look(image: image, isLight: isLight(rows))
+        }
+        return nil
+    }
+
+    /// Light or dark where the text goes (a little above the middle): rows 4-9, columns 2-5 of an 8 x 16 grid.
+    private static func isLight(_ colors: [[UInt32]]) -> Bool {
+        var sum = 0.0, count = 0.0
+        for row in colors[4...9] {
+            for c in row[2...5] {
+                let r = Double(c >> 16 & 0xff) / 255, g = Double(c >> 8 & 0xff) / 255, b = Double(c & 0xff) / 255
+                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                count += 1
+            }
+        }
+        return sum / count > 0.62
+    }
+
     private static func make(_ rows: [String]) -> Look {
         let colors = rows.map { $0.split(separator: " ").map { UInt32($0, radix: 16) ?? 0 } }
         let columns = colors[0].count, height = colors.count
@@ -142,16 +196,7 @@ enum PhoneWallpaper {
         let soft = scaled.clampedToExtent().applyingGaussianBlur(sigma: 4).cropped(to: extent)
         let image = CIContext(options: [.cacheIntermediates: false]).createCGImage(soft, from: extent, format: .RGBA8,
                                                                                     colorSpace: space) ?? grid
-        // Light or dark where the text goes (a little above the middle).
-        var sum = 0.0, count = 0.0
-        for row in colors[4...9] {
-            for c in row[2...5] {
-                let r = Double(c >> 16 & 0xff) / 255, g = Double(c >> 8 & 0xff) / 255, b = Double(c & 0xff) / 255
-                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
-                count += 1
-            }
-        }
-        return Look(image: image, isLight: sum / count > 0.62)
+        return Look(image: image, isLight: isLight(colors))
     }
 }
 
