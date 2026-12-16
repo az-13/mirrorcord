@@ -43,6 +43,7 @@ final class MirrorView: NSView {
         didSet {
             guard let deviceInfo else { return }
             statusBar.update(info: deviceInfo)
+            if deviceInfo.productVersion != oldValue?.productVersion { overlay.refreshTint() }   // its wallpaper
             if deviceInfo.productType != oldValue?.productType || deviceInfo.deviceClass != oldValue?.deviceClass {
                 needsLayout = true   // where the status bar is depends on the model
             }
@@ -513,9 +514,9 @@ final class MirrorView: NSView {
 
 // MARK: - The glass ("Connecting to iPhone", "Plug in your iPhone…")
 
-/// What fills the phone while there's no picture: frosted glass that the desktop shows through, tinted with the
-/// phone's own colours (see `ScreenTint`), and on it either "Connecting to <name>" in large type or a short message
-/// with a button.
+/// What fills the phone while there's no picture: the default Light wallpaper of the phone's iOS version (see
+/// `PhoneWallpaper`), and on it either "Connecting to <name>" in large type or a short message with a button, in dark
+/// or white text to suit the wallpaper.
 final class EmptyStateView: NSView {
     enum Content {
         case blank
@@ -523,7 +524,6 @@ final class EmptyStateView: NSView {
         case message(symbol: String, title: String, detail: String, button: (String, () -> Void)?, busy: Bool)
     }
 
-    private let glass = NSVisualEffectView()
     private let tint = NSView()
     private let scrim = NSView()
     private let content = NSStackView()
@@ -544,16 +544,11 @@ final class EmptyStateView: NSView {
         wantsLayer = true
         appearance = NSAppearance(named: .darkAqua)
 
-        glass.blendingMode = .behindWindow
-        glass.material = .hudWindow
-        glass.state = .active
         tint.wantsLayer = true
-        tint.layer?.contentsGravity = .resize
+        tint.layer?.contentsGravity = .resizeAspectFill
         tint.layer?.magnificationFilter = .linear
-        tint.alphaValue = 0
         scrim.wantsLayer = true
-        scrim.layer?.backgroundColor = NSColor(calibratedWhite: 0, alpha: 0.18).cgColor
-        for v in [glass, tint, scrim] {
+        for v in [tint, scrim] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
             NSLayoutConstraint.activate([
@@ -562,27 +557,14 @@ final class EmptyStateView: NSView {
             ])
         }
 
-        let softShadow = NSShadow()
-        softShadow.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.35)
-        softShadow.shadowBlurRadius = 10
-        softShadow.shadowOffset = NSSize(width: 0, height: -1)
-
         icon.symbolConfiguration = .init(pointSize: 40, weight: .light)
-        icon.contentTintColor = .white
-        icon.shadow = softShadow
         caption.font = .systemFont(ofSize: 13, weight: .medium)
-        caption.textColor = NSColor(calibratedWhite: 1, alpha: 0.75)
         caption.alignment = .center
-        caption.shadow = softShadow
-        title.textColor = .white
         title.alignment = .center
         title.maximumNumberOfLines = 2   // "Looking for your iPhone SE (2nd generation)…" takes two lines
-        title.shadow = softShadow
         detail.font = .systemFont(ofSize: 13)
-        detail.textColor = NSColor(calibratedWhite: 1, alpha: 0.78)
         detail.alignment = .center
         detail.maximumNumberOfLines = 0
-        detail.shadow = softShadow
         // Long names and messages truncate or wrap; they never push the window wider than the phone.
         for label in [caption, title, detail] { label.setContentCompressionResistancePriority(.init(490), for: .horizontal) }
         spinner.style = .spinning
@@ -590,7 +572,6 @@ final class EmptyStateView: NSView {
         button.target = self
         button.action = #selector(buttonPressed)
 
-        connectingName.shadow = softShadow
         for v in [icon, caption, connectingName, title, detail, spinner, button] as [NSView] { content.addArrangedSubview(v) }
         content.orientation = .vertical
         content.alignment = .centerX
@@ -611,6 +592,7 @@ final class EmptyStateView: NSView {
             detail.widthAnchor.constraint(lessThanOrEqualToConstant: 270),
         ])
         refreshTint()
+        if isLightStyle == nil { isLightStyle = false; applyTextStyle() }
         show(.blank)
     }
 
@@ -623,22 +605,36 @@ final class EmptyStateView: NSView {
         return hit === button ? hit : self
     }
 
-    /// Loads the latest colours.
+    /// Shows the wallpaper for the phone's iOS version (the last one it reported), with text to suit.
     func refreshTint() {
-        tint.layer?.contents = ScreenTint.image()
+        let look = PhoneWallpaper.current()
+        tint.layer?.contents = look.image
+        guard look.isLight != isLightStyle else { return }
+        isLightStyle = look.isLight
+        applyTextStyle()
     }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        guard window != nil, tint.alphaValue == 0 else { return }
-        // First the clear glass, then the colours come up through it.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.8
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                self?.tint.animator().alphaValue = 0.9
-            }
+    private var isLightStyle: Bool?
+
+    /// Dark text on a light wallpaper, white text (softly shadowed, on a faint shade) on a darker one.
+    private func applyTextStyle() {
+        let light = isLightStyle ?? false
+        appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+        scrim.layer?.backgroundColor = NSColor(calibratedWhite: 0, alpha: light ? 0 : 0.12).cgColor
+        let ink: (CGFloat) -> NSColor = { light ? NSColor(calibratedWhite: 0, alpha: $0) : NSColor(calibratedWhite: 1, alpha: $0) }
+        var shadow: NSShadow?
+        if !light {
+            shadow = NSShadow()
+            shadow?.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.35)
+            shadow?.shadowBlurRadius = 10
+            shadow?.shadowOffset = NSSize(width: 0, height: -1)
         }
+        icon.contentTintColor = ink(light ? 0.8 : 1)
+        caption.textColor = ink(light ? 0.6 : 0.75)
+        title.textColor = ink(light ? 0.85 : 1)
+        detail.textColor = ink(light ? 0.62 : 0.78)
+        connectingName.isDark = light
+        for v in [icon, caption, title, detail, connectingName] as [NSView] { v.shadow = shadow }
     }
 
     func show(_ new: Content) {
@@ -717,6 +713,13 @@ final class FillingText: NSView {
     /// The most room the name may take; it shrinks to fit.
     var availableWidth: CGFloat = 300 { didSet { if abs(availableWidth - oldValue) > 0.5 { fitFont() } } }
     var isFilling = false { didSet { if isFilling != oldValue { restart() } } }
+    /// Dark text (for a light background) instead of white.
+    var isDark = false {
+        didSet {
+            base.textColor = isDark ? NSColor(calibratedWhite: 0, alpha: 0.22) : NSColor(calibratedWhite: 1, alpha: 0.32)
+            fill.textColor = isDark ? NSColor(calibratedWhite: 0, alpha: 0.85) : .white
+        }
+    }
 
     static let fullSize: CGFloat = 28
     static let smallestSize: CGFloat = 20

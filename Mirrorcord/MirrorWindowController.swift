@@ -26,8 +26,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private var pointerInside = false
     private var hideBarWork: DispatchWorkItem?
     private var moreMenuOpen = false
-    /// Keeps the colours of each new picture for the glass (see ScreenTint).
-    private let tintSampler = TintSampler()
     /// Takes iOS's screen-sharing bar out of the Wi-Fi picture (see SharingBarRemover).
     private let sharingBarRemover = SharingBarRemover()
     private var displayObservation: NSKeyValueObservation?
@@ -347,6 +345,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         capture.onVideoSizeChange = { [weak self] size in self?.videoSizeChanged(size) }
         deviceInfo.onUpdate = { [weak self] info in
             if let type = info.productType { UserDefaults.standard.set(type, forKey: Self.lastProductTypeKey) }
+            if let version = info.productVersion { UserDefaults.standard.set(version, forKey: PhoneWallpaper.versionKey) }
             self?.mirror.deviceInfo = info
             self?.updateTitle()
             self?.updateCorners()   // the model decides how round the corners are
@@ -355,12 +354,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         capture.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
         let direct = mirror.direct
         let statusBar = mirror.statusBar
-        let tint = tintSampler
         capture.onSampleBuffer = { sampleBuffer in
             guard direct.wantsFrame() else { return }   // window hidden, or behind another app and this frame is extra
             statusBar.paint(sampleBuffer)   // the real time and battery go into the frame before it's shown
             direct.enqueue(sampleBuffer)
-            tint.offer(sampleBuffer)
         }
         UserDefaults.standard.register(defaults: ["directDisplay": true])   // measured: shown ~12 ms after arrival
         mirror.usesDirectDisplay = UserDefaults.standard.directDisplay
@@ -375,7 +372,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         wireless.onSampleBuffer = { sampleBuffer in
             sharingBar.clean(sampleBuffer)   // iOS's blue-purple "screen shared" status bar, gone
             direct.enqueue(sampleBuffer)
-            tint.offer(sampleBuffer)
         }
         wireless.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
         wireless.onVideoSizeChange = { [weak self] size in
@@ -450,7 +446,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case .live(let name):
             mirror.isLive = true
             sizeWindow(keepLongSide: nil)
-            tintSampler.live(true)
             source = .cable
             liveName = name
             updateTitle()
@@ -558,7 +553,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.usesDirectDisplay = true   // the capture preview layer has nothing to show over Wi-Fi
             mirror.isLive = true
             sizeWindow(keepLongSide: nil)
-            tintSampler.live(true)
             liveName = name
             updateTitle()
             if let window, !ConnectionChooser.isShowing(on: window) { window.makeFirstResponder(mirror) }

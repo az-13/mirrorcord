@@ -36,84 +36,122 @@ extension DeviceSpec {
     }
 }
 
-// MARK: - The waiting screen's colours
+// MARK: - The waiting screen's background
 
-/// The colours behind "Connecting to…": a tiny, heavily blurred copy of the last picture Mirrorcord showed, so the
-/// glass takes on the phone's own colours, like its wallpaper showing through. 24 x 42 pixels, too blurred to show
-/// anything, and only kept on this Mac. Until there is one, a calm default gradient.
-enum ScreenTint {
-    private static var url: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("Mirrorcord/ScreenTint.png")
+/// What's behind "Connecting to…": the iPhone's iOS version's default wallpaper, Light (iOS 18's blue, iOS 26's Sky,
+/// iOS 27's Celosia), the way iPhone Mirroring shows one while it connects. Apple's wallpaper images aren't Mirrorcord's
+/// to ship, so each is just its colours: an 8 x 16 grid, smoothed into a soft gradient. The version is the last one
+/// the phone reported (newest until then).
+enum PhoneWallpaper {
+    static let versionKey = "lastProductVersion"
+
+    struct Look {
+        let image: CGImage
+        /// Dark text reads better on it than white.
+        let isLight: Bool
     }
 
-    private static let context = CIContext(options: [.cacheIntermediates: false])
-    private static let queue = DispatchQueue(label: "io.github.az-13.mirrorcord.tint", qos: .utility)
+    /// The look for the last-seen phone's iOS version.
+    static func current() -> Look { look(iOSVersion: UserDefaults.standard.string(forKey: versionKey)) }
 
-    /// The saved colours, or the default gradient.
-    static func image() -> CGImage {
-        if let url, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-           let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
-            return image
-        }
-        return defaultImage
+    static func look(iOSVersion: String?) -> Look {
+        let major = iOSVersion.flatMap { Int($0.split(separator: ".").first ?? "") } ?? 27
+        let version = major >= 27 ? 27 : major >= 26 ? 26 : 18
+        lock.lock(); defer { lock.unlock() }
+        if let look = made[version] { return look }
+        let look = make(grids[version]!)
+        made[version] = look
+        return look
     }
 
-    /// Indigo to blue to teal, with a soft glow: a stand-in until the phone has been seen once.
-    static let defaultImage: CGImage = {
-        let size = CGSize(width: 24, height: 42)
+    private static let lock = NSLock()
+    private static var made: [Int: Look] = [:]
+
+    /// Rows top to bottom, sRGB hex.
+    private static let grids: [Int: [String]] = [
+        27: [
+            "7a5842 86644f 9f816e 9f897b 644d41 685042 917b6d ccc0b7",
+            "785235 815b40 a27f66 bda697 745c4e 6c5040 a08879 dacfc7",
+            "915f32 9c6d46 bd9b7d b5a091 694e3f 785847 b9a292 ddd5cd",
+            "b47c44 c59b72 b59880 7b5c48 765440 a88873 d6c7bc 9f968e",
+            "c39769 b68f6c 895b36 8f6748 b3937d d5c5b9 988b83 5b4c43",
+            "c19f80 b18660 9e795b 967d6b 7a685b 635044 746054 a09186",
+            "a88c74 7d5d41 694b34 6d523d 7f6755 a0897a c4b3a7 ded5ce",
+            "8a6f5d a1806d aa8874 ac8d79 b69c89 c5b1a2 d3c6ba cec2b8",
+            "826455 a37e6e af8a7b b39284 b59a8c b7a195 b8a69a a08f82",
+            "71554a 886961 917571 99817d 9f8b85 a39188 98867b 998a7e",
+            "5c4742 6c5657 776364 806c6c 897772 8c7d73 928379 b1a69c",
+            "45393a 52444c 594c57 665a61 766b6b 897e78 8a7c71 c2bab1",
+            "393137 3d3545 494256 615a6c 786f77 726460 92867e c5beb5",
+            "2c2630 332e42 46415c 615e79 5d5763 6d656a a39b98 c6c0ba",
+            "231f29 2c273c 3d3956 4f4f6d 4a4d5e 686b7b 9c9aa3 bbb6b9",
+            "1e1a25 272336 332e47 3f3f5b 3f4559 4a576c 727d8f 979aa7",
+        ],
+        26: [
+            "afd1d9 a3cad4 9ec8d2 4e7197 18305e 122850 071740 021034",
+            "b9d8df afd2db a1cad5 4b73b5 2e549b 244788 193679 0c1e5c",
+            "b3d5de afd3dc 9ec6d7 4f7ac7 4c77c5 436fbf 3057ab 1b3793",
+            "b1d3dc b7d7df a8ccda 5f8bd6 5682d2 3967be 3562ba 2343a9",
+            "b0ced7 bfd8df b9d4dc 6a95db 638fdb 4272cb 2f5fbc 2446b0",
+            "b3cfd3 c2d6dc c9dae0 9cbbdf 6793df 5585d8 3a6bc9 284bb8",
+            "b2e0d7 b3dbd6 bad6d6 b7cbd5 93b3df 719ce3 4a7ad1 2747b5",
+            "aedfd6 b1e0d8 aeddd5 afd4ce bbcbd0 a8bdd5 5883d0 2b48b1",
+            "a9dcd3 aaddd4 aedfd6 a8dcd1 b6d5ce d1d7d6 cbd4db 9db2d3",
+            "a8dcd2 afdfd6 aaddd3 a8dcd2 9fd7cb bad3c9 d2dbe0 bed4e8",
+            "bae3dc aeded6 b6e2da aaddd4 a1d9cf 92ccbf c1d4e2 bdd5ea",
+            "b4e0da b6e2da b2e0d8 b3e1d8 a6dbd3 77bec2 9bbecc b4d2eb",
+            "95d0cf a3d8d5 added9 a6dad6 85c7d2 65b4c7 79adc0 a4cbea",
+            "73b8c2 74b9c1 81c0c8 70b7d1 55a6c8 4897b9 64a0bf 91c4e8",
+            "4587ad 417ca8 396da4 3975af 3a7cb8 336ca8 5486b2 87c0e7",
+            "264993 23418e 203b8a 1d3888 1d3c8f 1f4196 5481b4 82c0e6",
+        ],
+        18: [
+            "9ed7f7 9ad6f7 94d1f3 8dc9ef 87c5ef 83c3f1 77b7ee 6eabea",
+            "9ed7f7 9ad6f7 94d1f3 8dc9ef 87c5ef 83c3f1 77b7ee 6eabea",
+            "87cbf1 84c8f1 7dc5f1 78bff1 71b9ee 5c9fe6 4f8fde 4e8fdd",
+            "7bbfec 76beeb 72baea 6eb6ea 5da0e6 4580d9 447fd6 4580d5",
+            "76b8e6 74b7e6 70b6e5 6eb3e3 437eda 3c73d2 3c74d1 417bd2",
+            "79b7e5 77b7e5 76b6e1 74b4e0 396fd8 366cd3 437acd 467bb9",
+            "81b6e4 81b6e4 80b6e2 80b4df 376dce 376ab8 3664aa 325da4",
+            "8ab6e2 8bb5e2 8fb3dc b4cce5 2a58a3 224990 244a8f 274d91",
+            "9bb6d9 9bb5d9 b1bed7 adc0d5 133479 153373 163778 1a3a7c",
+            "aeb8cf b5b8cd c4cad7 526592 08215b 09225b 0b2561 0f2963",
+            "bcbbc5 c1bdc6 9fa5b6 142457 031344 041447 05164a 071a4d",
+            "c7bcbf ada5af 393b5b 010830 01072f 020933 020c37 030e39",
+            "bdadaf 433f55 040524 00011e 010220 000422 000526 000628",
+            "4a4257 00001a 000016 000016 000116 000117 00001a 00001b",
+            "03021c 000015 000015 000015 000115 000116 000016 000015",
+            "000113 000014 000015 000015 000115 000115 000115 000113",
+        ],
+    ]
+
+    private static func make(_ rows: [String]) -> Look {
+        let colors = rows.map { $0.split(separator: " ").map { UInt32($0, radix: 16) ?? 0 } }
+        let columns = colors[0].count, height = colors.count
+        var bytes = [UInt8]()
+        for row in colors { for c in row { bytes += [UInt8(c >> 16 & 0xff), UInt8(c >> 8 & 0xff), UInt8(c & 0xff), 255] } }
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
-                            bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        let colors = [CGColor(srgbRed: 0.09, green: 0.36, blue: 0.48, alpha: 1),
-                      CGColor(srgbRed: 0.16, green: 0.20, blue: 0.52, alpha: 1),
-                      CGColor(srgbRed: 0.42, green: 0.17, blue: 0.45, alpha: 1)] as CFArray
-        let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0, 0.55, 1])!
-        ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-        let glow = CGGradient(colorsSpace: space, colors: [CGColor(srgbRed: 1, green: 0.55, blue: 0.62, alpha: 0.55),
-                                                            CGColor(srgbRed: 1, green: 0.55, blue: 0.62, alpha: 0)] as CFArray,
-                              locations: [0, 1])!
-        ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 17, y: 31), startRadius: 0,
-                               endCenter: CGPoint(x: 17, y: 31), endRadius: 14, options: [])
-        return ctx.makeImage()!
-    }()
-
-    /// Keeps the colours of `pixelBuffer` (a frame from the phone). Off the caller's thread.
-    static func save(from pixelBuffer: CVPixelBuffer) {
-        queue.async {
-            guard let url else { return }
-            let frame = CIImage(cvPixelBuffer: pixelBuffer)
-            let extent = frame.extent
-            guard extent.width > 0, extent.height > 0 else { return }
-            let small = frame.transformed(by: CGAffineTransform(scaleX: 24 / extent.width, y: 42 / extent.height))
-            let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: 2.5).cropped(to: small.extent)
-            guard let image = context.createCGImage(blurred, from: small.extent),
-                  let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { return }
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            CGImageDestinationAddImage(dest, image, nil)
-            CGImageDestinationFinalize(dest)
+        let provider = CGDataProvider(data: Data(bytes) as CFData)!
+        let grid = CGImage(width: columns, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4,
+                           space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                           provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+        // Smoothly up to 6 times the size, then softened, so the window's stretch shows no steps.
+        let ciGrid = CIImage(cgImage: grid)
+        let scaled = ciGrid.transformed(by: CGAffineTransform(scaleX: 6, y: 6))
+        let extent = CGRect(x: 0, y: 0, width: columns * 6, height: height * 6)
+        let soft = scaled.clampedToExtent().applyingGaussianBlur(sigma: 4).cropped(to: extent)
+        let image = CIContext(options: [.cacheIntermediates: false]).createCGImage(soft, from: extent, format: .RGBA8,
+                                                                                    colorSpace: space) ?? grid
+        // Light or dark where the text goes (a little above the middle).
+        var sum = 0.0, count = 0.0
+        for row in colors[4...9] {
+            for c in row[2...5] {
+                let r = Double(c >> 16 & 0xff) / 255, g = Double(c >> 8 & 0xff) / 255, b = Double(c & 0xff) / 255
+                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                count += 1
+            }
         }
-    }
-}
-
-/// Picks one frame, a few seconds into each live picture, for `ScreenTint`. Thread-safe: frames arrive on the capture
-/// or Wi-Fi queue.
-final class TintSampler {
-    private let lock = NSLock()
-    private var due: CFTimeInterval?
-
-    /// The picture just went live (or away).
-    func live(_ isLive: Bool) {
-        lock.lock(); due = isLive ? CACurrentMediaTime() + 3 : nil; lock.unlock()
-    }
-
-    /// For every frame: keeps this one's colours if it's time.
-    func offer(_ sampleBuffer: CMSampleBuffer) {
-        lock.lock()
-        guard let due, CACurrentMediaTime() >= due else { lock.unlock(); return }
-        self.due = nil
-        lock.unlock()
-        if let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) { ScreenTint.save(from: pixels) }
+        return Look(image: image, isLight: sum / count > 0.62)
     }
 }
 

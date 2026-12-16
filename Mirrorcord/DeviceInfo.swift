@@ -4,6 +4,8 @@ import Foundation
 /// status bar is), and its real clock and battery (iOS shows 9:41 and a full battery in the captured picture).
 struct DeviceInfo: Equatable {
     var productType: String?
+    /// iOS version, such as "27.0".
+    var productVersion: String?
     var deviceClass: String?
     var timeZone: TimeZone = .current
     var uses24HourClock = false
@@ -79,6 +81,7 @@ final class DeviceInfoMonitor {
             if !haveBasics || ticks % 60 == 0 {
                 if let root = try lockdown.value() as? [String: Any] {
                     next.productType = root["ProductType"] as? String
+                    next.productVersion = root["ProductVersion"] as? String
                     next.deviceClass = root["DeviceClass"] as? String
                     if let zone = (root["TimeZone"] as? String).flatMap(TimeZone.init(identifier:)) { next.timeZone = zone }
                     next.uses24HourClock = root["Uses24HourClock"] as? Bool ?? false
