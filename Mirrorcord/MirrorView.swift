@@ -79,9 +79,8 @@ final class MirrorView: NSView {
     private let overlay = EmptyStateView()
     /// Holds the picture (both drawing paths), so it can be blurred as a whole while it arrives.
     private let pictureLayer = CALayer()
-    /// How blurred the picture is when it first shows, in view points, and how long it takes to come into focus.
-    static let revealBlurRadius: CGFloat = 28
-    static let revealDuration: CFTimeInterval = 1.1
+    /// How blurred the picture is when it first shows, in view points. iPhone Mirroring sharpens in from 25.
+    static let revealBlurRadius: CGFloat = 25
     private let toastView = ToastView()
     private let touchDot = CAShapeLayer()
     /// Draw a circle where you click (off unless turned on in Window > Show Clicks).
@@ -207,11 +206,19 @@ final class MirrorView: NSView {
                 self.pictureLayer.filters = nil
                 CATransaction.commit()
             }
-            let focus = CABasicAnimation(keyPath: "filters.blur.inputRadius")
+            // iPhone Mirroring drives this with a spring (its perceptualDuration 0.5, bounce 0), not a linear ramp,
+            // so the picture settles into focus instead of sliding. Critically damped = no overshoot (bounce 0);
+            // stiffness 120 with matched damping settles in about half a second.
+            let focus = CASpringAnimation(keyPath: "filters.blur.inputRadius")
+            focus.mass = 1
+            focus.stiffness = 120
+            focus.damping = 2 * sqrt(120)
+            focus.initialVelocity = 0
             focus.fromValue = radius
             focus.toValue = 0
-            focus.duration = Self.revealDuration
-            focus.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)   // eases into focus
+            focus.duration = focus.settlingDuration
+            focus.fillMode = .forwards
+            focus.isRemovedOnCompletion = false
             self.pictureLayer.setValue(0, forKeyPath: "filters.blur.inputRadius")
             self.pictureLayer.add(focus, forKey: "focus")
             let fade = CABasicAnimation(keyPath: "opacity")

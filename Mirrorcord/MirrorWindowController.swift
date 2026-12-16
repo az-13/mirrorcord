@@ -9,6 +9,10 @@ import UniformTypeIdentifiers
 final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// The bar above the phone, where the window's close, minimize and zoom buttons sit.
     static let barHeight: CGFloat = 28
+    /// iPhone Mirroring's chrome timing: one symmetric 0.28 s fade, and the bar lingers 2 s after you stop before it
+    /// hides (0 would mean never hide — the Always Show Toolbar path).
+    static let chromeFade: CFTimeInterval = 0.28
+    static let chromeRevealDuration: TimeInterval = 2.0
 
     let capture = ScreenCapture()
     let remote = RemoteControl()
@@ -217,7 +221,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                 self.setBar(visible: false, animated: true)
             }
             hideBarWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.chromeRevealDuration, execute: work)
         }
     }
 
@@ -228,7 +232,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let alpha: CGFloat = visible ? 1 : 0
         if visible { lights.forEach { $0.isHidden = false }; bar.isHidden = false; chrome.isHidden = false }
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = animated ? (visible ? 0.18 : 0.3) : 0
+            ctx.duration = animated ? Self.chromeFade : 0
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             bar.animator().alphaValue = alpha
             chrome.animator().alphaValue = alpha
