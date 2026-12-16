@@ -115,7 +115,8 @@ final class MirrorView: NSView {
         previewLayer.videoGravity = .resizeAspect
         previewLayer.backgroundColor = NSColor.black.cgColor
         previewLayer.isHidden = true
-        layerUsesCoreImageFilters = true   // the blur the picture sharpens out of
+        // Core Image filter support is turned on only for the reveal blur (reveal() turns it on, then off once sharp),
+        // so steady-state playback uses the plain compositing path, not Core Image's always-offscreen one.
         layer?.addSublayer(pictureLayer)
         pictureLayer.addSublayer(previewLayer)
         direct.layer.isHidden = true
@@ -183,6 +184,7 @@ final class MirrorView: NSView {
         let blur = CIFilter(name: "CIGaussianBlur")!
         blur.name = "blur"
         blur.setValue(Self.revealBlurRadius * (window?.backingScaleFactor ?? 2), forKey: kCIInputRadiusKey)
+        layerUsesCoreImageFilters = true   // on only while the reveal blur is live
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         pictureLayer.removeAllAnimations()
@@ -201,6 +203,7 @@ final class MirrorView: NSView {
                 CATransaction.setDisableActions(true)
                 self.pictureLayer.filters = nil
                 CATransaction.commit()
+                self.layerUsesCoreImageFilters = false   // back to the plain path — no offscreen compositing while you use the phone
             }
             // iPhone Mirroring drives this with a spring (its perceptualDuration 0.5, bounce 0), not a linear ramp,
             // so the picture settles into focus instead of sliding. Critically damped = no overshoot (bounce 0);
@@ -244,6 +247,7 @@ final class MirrorView: NSView {
         pictureLayer.filters = nil
         pictureLayer.opacity = 1
         CATransaction.commit()
+        layerUsesCoreImageFilters = false
         overlay.isHidden = false
         overlay.refreshTint()
         NSAnimationContext.runAnimationGroup({ ctx in
