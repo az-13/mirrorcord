@@ -28,13 +28,16 @@ extension DeviceSpec {
         }
     }
 
-    /// The corner radius of the window's phone, in Mac points, for a picture `width` points wide. Square screens
-    /// still get the softly rounded corners of a Mac window.
+    /// The corner radius of the window's phone, in Mac points, for a picture `short` points on its short side.
+    /// Square-screen models (home-button SE, older iPads) report a 0 radius, so they fall to the floor.
     func windowCornerRadius(forShortSide short: CGFloat) -> CGFloat {
-        let scale = short / max(1, min(screenPoints.width, screenPoints.height))
-        // A generous floor, about 12% of the short side, so every phone gets iPhone Mirroring's clearly rounded
-        // shape — even square-screened ones like the SE, which would otherwise show near-square Mac corners.
-        return max(screenCornerRadius * scale, short * 0.12)
+        let shortScreen = max(1, min(screenPoints.width, screenPoints.height))
+        let scale = short / shortScreen
+        // Floor for square-screen phones: a crisp, modern corner — the iPhone 15's screen-corner proportion,
+        // about 5.6% of the LONG edge — not the old 12%-of-the-SHORT-edge floor, which on a wide home-button
+        // body like the SE swelled into a fat lozenge. Round phones keep their own, larger, measured radius.
+        let long = short * max(screenPoints.width, screenPoints.height) / shortScreen
+        return max(screenCornerRadius * scale, long * 0.0556)
     }
 }
 
@@ -275,7 +278,7 @@ final class GlassButton: NSButton {
 /// An icon button in the window's bar: white, with a soft rounded highlight under the pointer.
 final class BarButton: NSButton {
     private var hovering = false { didSet { refresh() } }
-    var tint = NSColor(calibratedWhite: 0.9, alpha: 1) { didSet { refresh() } }
+    var tint = NSColor.labelColor { didSet { refresh() } }   // adapts to the Mac's light/dark setting: the toolbar glass is no longer forced dark
     /// Dimmed when the phone can't take presses yet.
     var looksEnabled = true { didSet { refresh() } }
 
@@ -315,11 +318,15 @@ final class BarButton: NSButton {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override var isHighlighted: Bool { didSet { refresh() } }
+    // The toolbar glass now adapts to the Mac's light/dark setting, so re-tint the glyph and its hover wash on a flip.
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); refresh() }
 
     private func refresh() {
         contentTintColor = looksEnabled ? tint : tint.withAlphaComponent(0.4)
+        // A soft wash under the pointer: white over a dark toolbar, black over a light one, so it shows in either.
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let alpha: CGFloat = isHighlighted ? 0.2 : hovering ? 0.12 : 0
-        layer?.backgroundColor = NSColor(calibratedWhite: 1, alpha: alpha).cgColor
+        layer?.backgroundColor = NSColor(calibratedWhite: dark ? 1 : 0, alpha: alpha).cgColor
     }
 }
 
@@ -328,16 +335,18 @@ final class BarButton: NSButton {
 /// The window's content: tells the controller when the pointer comes and goes, so the bar can show and hide.
 final class PhoneWindowRoot: NSView {
     var onHover: ((Bool) -> Void)?
+    var onMove: (() -> Void)?
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
                                        owner: self))
     }
 
     override func mouseEntered(with event: NSEvent) { onHover?(true) }
     override func mouseExited(with event: NSEvent) { onHover?(false) }
+    override func mouseMoved(with event: NSEvent) { onMove?() }
 }
 
 /// The bar above the phone. Dragging it moves the window, like a title bar.

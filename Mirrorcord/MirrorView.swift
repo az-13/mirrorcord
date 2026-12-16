@@ -83,6 +83,12 @@ final class MirrorView: NSView {
     private let pictureLayer = CALayer()
     /// How blurred the picture is when it first shows, in view points. iPhone Mirroring sharpens in from 25.
     static let revealBlurRadius: CGFloat = 25
+    /// A still, blurred copy of the last decoded frame, shown over the live picture while the window is being resized
+    /// or the phone is rotating, so the picture freezes instead of smearing (Apple's SnapshotBlurringView).
+    private let freezeLayer = CALayer()
+    private var isFrozen = false
+    /// How blurred the frozen frame is, in view points.
+    static let freezeBlurRadius: CGFloat = 18
     private let toastView = ToastView()
     private let touchDot = CAShapeLayer()
     /// Draw a circle where you click (off unless turned on in Window > Show Clicks).
@@ -105,6 +111,9 @@ final class MirrorView: NSView {
     /// A trackpad pinch in progress: where it's centred (view points) and how far it has opened (1 = as it started).
     private var pinchCenter: CGPoint?
     private var pinchScale: CGFloat = 1
+    /// A trackpad rotate in progress: where it's centred (view points) and the angle turned so far (radians).
+    private var rotateCenter: CGPoint?
+    private var rotateAngle: CGFloat = 0
     private var wheelTimer: Timer?
 
     override init(frame: NSRect) {
@@ -130,6 +139,14 @@ final class MirrorView: NSView {
         touchDot.lineWidth = 1.5
         touchDot.isHidden = true
         layer?.addSublayer(touchDot)
+
+        // The frozen snapshot sits above the picture (and the touch dot) and below the glass overlay subview; the
+        // window's content view clips it to the phone's rounded corners, exactly like the live picture.
+        freezeLayer.isHidden = true
+        freezeLayer.backgroundColor = NSColor.black.cgColor   // matches the letterbox bars under the picture
+        freezeLayer.contentsGravity = .resizeAspect           // letterbox the still exactly as the live layers do
+        freezeLayer.cornerCurve = .continuous
+        layer?.addSublayer(freezeLayer)
 
         overlay.translatesAutoresizingMaskIntoConstraints = false
         addSubview(overlay)
@@ -159,6 +176,7 @@ final class MirrorView: NSView {
         pictureLayer.frame = bounds
         previewLayer.frame = bounds
         direct.layer.frame = bounds
+        freezeLayer.frame = bounds
         CATransaction.commit()
         toastView.maxWidth = bounds.width - 24
         statusBar.setGeometry(isLive ? .make(spec: spec, pictureSize: videoSize) : nil)
@@ -205,7 +223,7 @@ final class MirrorView: NSView {
                 CATransaction.setDisableActions(true)
                 self.pictureLayer.filters = nil
                 CATransaction.commit()
-                self.layerUsesCoreImageFilters = false   // back to the plain path — no offscreen compositing while you use the phone
+                if !self.isFrozen { self.layerUsesCoreImageFilters = false }   // back to the plain path — unless a resize/rotation freeze still needs the CI path
             }
             // iPhone Mirroring drives this with a spring (its perceptualDuration 0.5, bounce 0), not a linear ramp,
             // so the picture settles into focus instead of sliding. Critically damped = no overshoot (bounce 0);
@@ -248,6 +266,12 @@ final class MirrorView: NSView {
         pictureLayer.removeAllAnimations()
         pictureLayer.filters = nil
         pictureLayer.opacity = 1
+        isFrozen = false
+        freezeLayer.removeAllAnimations()
+        freezeLayer.isHidden = true
+        freezeLayer.contents = nil
+        freezeLayer.filters = nil
+        freezeLayer.opacity = 1
         CATransaction.commit()
         layerUsesCoreImageFilters = false
         overlay.isHidden = false
@@ -259,6 +283,58 @@ final class MirrorView: NSView {
             guard let self, !self.isLive else { return }
             self.layer?.backgroundColor = NSColor.clear.cgColor
         })
+    }
+
+    // MARK: Privacy snapshot-blur (resize / rotation)
+
+    /// Freeze the picture: show a still, blurred copy of the last decoded frame (`image`, from
+    /// `ScreenCapture.snapshot()` / `WirelessSession.snapshot()`) over the live layers, so it can't smear while the
+    /// window is dragged or the phone rotates. No-op with no picture or no frame yet.
+    func freeze(using image: CGImage?) {
+        guard isLive, let image else { return }
+        isFrozen = true
+        let clamp = CIFilter(name: "CIAffineClamp")!   // keeps the blur from darkening the edges
+        clamp.setValue(NSAffineTransform(), forKey: "inputTransform")
+        clamp.name = "clamp"
+        let blur = CIFilter(name: "CIGaussianBlur")!
+        blur.name = "blur"
+        blur.setValue(Self.freezeBlurRadius * (window?.backingScaleFactor ?? 2), forKey: kCIInputRadiusKey)
+        layerUsesCoreImageFilters = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        freezeLayer.removeAllAnimations()
+        freezeLayer.contents = image
+        freezeLayer.frame = bounds
+        freezeLayer.filters = [clamp, blur]
+        freezeLayer.opacity = 1
+        freezeLayer.isHidden = false
+        CATransaction.commit()
+    }
+
+    /// Let the live picture show again, crossfading the frozen frame out as the stream settles.
+    func unfreeze() {
+        guard isFrozen else { return }
+        isFrozen = false
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self, !self.isFrozen else { return }   // a new freeze may have started during the fade
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self.freezeLayer.isHidden = true
+            self.freezeLayer.contents = nil
+            self.freezeLayer.filters = nil
+            CATransaction.commit()
+            // Drop the offscreen Core Image path, unless the reveal blur is still using it.
+            if self.pictureLayer.filters == nil { self.layerUsesCoreImageFilters = false }
+        }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.duration = 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        freezeLayer.opacity = 0
+        freezeLayer.add(fade, forKey: "unfreeze")
+        CATransaction.commit()
     }
 
     func toast(_ text: String) { toastView.show(text) }
@@ -378,7 +454,7 @@ final class MirrorView: NSView {
     override func scrollWheel(with event: NSEvent) {
         guard isLive, remote != nil else { return }
         direct.noteInput()
-        if pinchCenter != nil { return }   // two fingers spreading apart is a pinch, not a scroll
+        if pinchCenter != nil || rotateCenter != nil { return }   // two fingers spreading is a pinch, two turning a rotate — not a scroll
         // Follow the fingers, whatever the Mac's "natural scrolling" setting (off = macOS reports it inverted).
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
 
@@ -442,13 +518,23 @@ final class MirrorView: NSView {
     /// opens them: macOS reports a full pinch as roughly +1, which feels too small on a phone without a boost.
     static let pinchStartSpread: CGFloat = 0.2
     static let pinchBoost: CGFloat = 1.5
+    /// How far each of the two rotate fingers sits from where the gesture is centred, as a share of the picture's
+    /// width. ~0.18 of the width on each side gives iOS two clearly separate fingers to read a turn from.
+    static let rotateRadius: CGFloat = 0.18
 
     override func magnify(with event: NSEvent) {
-        guard isLive, let remote, remote.canPinch else { super.magnify(with: event); return }
+        guard isLive, let remote else { super.magnify(with: event); return }
+        guard remote.canPinch else {
+            // A pinch the active engine can't send: surface it (once, when the gesture begins) as a first-class
+            // alert instead of silently doing nothing. `pinchUnavailable()` chooses alert vs. not-ready toast.
+            if event.phase.contains(.began) { remote.pinchUnavailable() }
+            super.magnify(with: event)
+            return
+        }
         direct.noteInput()
         let p = convert(event.locationInWindow, from: nil)
         if event.phase.contains(.began) || (pinchCenter == nil && event.phase.contains(.changed)) {
-            guard normalized(p) != nil else { return }
+            guard normalized(p) != nil, rotateCenter == nil else { return }   // a rotate owns the two fingers
             liftScrollFinger()
             scrollPath = []
             pinchCenter = p
@@ -482,6 +568,48 @@ final class MirrorView: NSView {
         guard isLive, let remote, let n = normalized(p) else { super.smartMagnify(with: event); return }
         direct.noteInput()
         remote.doubleTap(atNormalized: n)
+    }
+
+    // MARK: Trackpad rotate = two-finger rotate on the iPhone (two fingers orbiting the centre)
+
+    /// A trackpad two-finger rotation becomes two fingers turning around the centre on the iPhone, through the same
+    /// two-point Indigo path as a pinch, so Maps, photos and other rotatable views turn. Like `magnify`, it runs only
+    /// on the native engine (`canPinch`) and is mutually exclusive with a pinch and a scroll.
+    override func rotate(with event: NSEvent) {
+        guard isLive, let remote, remote.canPinch else { super.rotate(with: event); return }
+        direct.noteInput()
+        let p = convert(event.locationInWindow, from: nil)
+        if event.phase.contains(.began) || (rotateCenter == nil && event.phase.contains(.changed)) {
+            guard normalized(p) != nil, pinchCenter == nil else { return }   // a pinch owns the two fingers
+            liftScrollFinger()
+            scrollPath = []
+            rotateCenter = p
+            rotateAngle = 0
+            let (a, b) = rotateFingers()
+            remote.livePinch(.down, a, b)
+        }
+        guard rotateCenter != nil else { return }
+        // AppKit reports each event's turn in degrees (counter-clockwise positive). The view is flipped (y grows
+        // downward, like iOS), so negate to turn the fingers the way the trackpad turns.
+        rotateAngle -= CGFloat(event.rotation) * .pi / 180
+        let (a, b) = rotateFingers()
+        if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            remote.livePinch(.up, a, b)
+            rotateCenter = nil
+        } else {
+            remote.livePinch(.move, a, b)
+        }
+    }
+
+    /// The two iPhone fingers for the rotate as it stands: opposite each other across where it started, at a fixed
+    /// radius, turned by the angle so far. (A pinch changes the spread; a rotate only the angle.)
+    private func rotateFingers() -> (CGPoint, CGPoint) {
+        let center = rotateCenter ?? .zero
+        let radius = videoRect.width * Self.rotateRadius
+        let dx = cos(rotateAngle) * radius, dy = sin(rotateAngle) * radius
+        let a = normalized(CGPoint(x: center.x - dx, y: center.y - dy), clamp: true) ?? .zero
+        let b = normalized(CGPoint(x: center.x + dx, y: center.y + dy), clamp: true) ?? .zero
+        return (a, b)
     }
 
     /// Ends a live trackpad swipe on the iPhone where the finger is now.
@@ -561,6 +689,32 @@ final class MirrorView: NSView {
     }
 
     override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool { true }
+}
+
+// MARK: - Character Viewer / Emoji & Symbols
+
+/// Minimal text-input client so the macOS Character Viewer (Edit ▸ Emoji & Symbols) can insert a chosen glyph. The
+/// inserted string is routed through the same path as typing (.text), which sends it to the iPhone — ASCII on the
+/// virtual keyboard, non-ASCII (emoji, accents) via the pasteboard + ⌘V in NativeControl. Mirrorcord does not
+/// implement RTI/marked-text, so composition is a no-op; this is the pasteboard workaround.
+extension MirrorView: NSTextInputClient {
+    func insertText(_ string: Any, replacementRange: NSRange) {
+        let text = (string as? NSAttributedString)?.string ?? (string as? String) ?? ""
+        guard isLive, let remote, !text.isEmpty else { return }
+        remote.key(.text(text))
+    }
+    func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {}
+    func unmarkText() {}
+    func selectedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    func hasMarkedText() -> Bool { false }
+    func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? { nil }
+    func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
+    func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+        guard let window else { return .zero }
+        return window.convertToScreen(convert(bounds, to: nil))
+    }
+    func characterIndex(for point: NSPoint) -> Int { NSNotFound }
 }
 
 // MARK: - The glass ("Connecting to iPhone", "Plug in your iPhone…")

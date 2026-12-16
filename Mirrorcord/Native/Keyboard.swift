@@ -213,6 +213,11 @@ final class VirtualKeyboard {
     // MARK: Keys
 
     static let leftShift: UInt8 = 0xE1
+    /// Left GUI (Command). Rides the same 240-bit usage bitmap as leftShift (both are page-7 usages < 240), so the
+    /// virtual keyboard can send ⌘V to paste non-ASCII characters the iPhone has no key for.
+    static let leftCommand: UInt8 = 0xE3
+    /// HID usage for the physical V key (0x04 + index of 'v'), used with leftCommand to trigger paste.
+    static let keyV: UInt8 = 0x19
     static let namedKeys: [String: UInt8] = [
         "backspace": 0x2A, "enter": 0x28, "tab": 0x2B, "escape": 0x29,
         "right": 0x4F, "left": 0x50, "down": 0x51, "up": 0x52,

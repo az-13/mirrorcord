@@ -44,6 +44,7 @@ final class RemoteControl {
         Engine.current = engine
         Log.info("control engine: \(engine.rawValue)")
         helperMissing = false
+        reportedUnavailable.removeAll()   // the new engine may support gestures the old one couldn't: warn again
         retryNow()
     }
 
@@ -61,6 +62,21 @@ final class RemoteControl {
     static let wdaPort: UInt16 = 8100
     var onStateChange: ((State) -> Void)?
     var onToast: ((String) -> Void)?
+    /// A gesture the active control path genuinely can't perform (as opposed to a transient not-ready state): the
+    /// window surfaces a first-class NSAlert, the way iPhone Mirroring shows its "Touch Gestures Unavailable" alert,
+    /// rather than only a passing toast.
+    var onGestureUnavailable: ((GestureUnavailable) -> Void)?
+
+    /// A touch gesture the active engine can't send. Reported at most once per situation (see `pinchUnavailable`).
+    enum GestureUnavailable: Hashable {
+        /// Pinch/zoom needs two fingers at once, which only the Native engine sends; the Python engine is active.
+        case pinchNeedsNativeEngine
+        /// Pinch/zoom needs two fingers at once; the WebDriverAgent control path can't send them.
+        case pinchUnsupportedByWDA
+    }
+    /// Situations already surfaced through `onGestureUnavailable`, so a repeated gesture doesn't stack alerts.
+    /// Cleared when the engine changes (see `use(_:)`), since a different engine may support the gesture.
+    private var reportedUnavailable: Set<GestureUnavailable> = []
 
     private(set) var state: State = .off {
         didSet { if state != oldValue { Log.info("control: \(state)"); onStateChange?(state) } }
@@ -437,9 +453,19 @@ final class RemoteControl {
         helperSend(["op": "button", "name": button.rawValue], kind: "button")
     }
 
-    func openAppSwitcher() {
-        if usesWDA { enqueue(.appSwitcher); return }
-        helperSend(["op": "doubleHome"], kind: "button")
+    /// App Switcher (iPhone Mirroring's ⌘2): a double-click of Home on a phone with a Home button; on a Face ID
+    /// phone, an edge swipe up from the bottom that pauses near the middle until the app cards appear. (A quick
+    /// swipe up just goes to the Home Screen — the dwell at the end is what asks iOS for the switcher instead.)
+    func openAppSwitcher(hasHomeButton: Bool) {
+        guard usesWDA || state.isReady else { hintNotReady(); return }
+        if hasHomeButton {
+            if usesWDA { enqueue(.appSwitcher); return }
+            helperSend(["op": "doubleHome"], kind: "button")
+        } else {
+            drag(normalizedPath: [TouchSample(x: 0.5, y: 0.999, t: 0), TouchSample(x: 0.5, y: 0.85, t: 0.05),
+                                  TouchSample(x: 0.5, y: 0.6, t: 0.25), TouchSample(x: 0.5, y: 0.55, t: 0.5),
+                                  TouchSample(x: 0.5, y: 0.55, t: 0.95)])
+        }
     }
 
     /// Spotlight (iPhone Mirroring's ⌘3): to the Home Screen, then a swipe down from the middle.
@@ -476,6 +502,17 @@ final class RemoteControl {
         case .failed(let message): onToast?("Control problem: \(message)")
         case .ready: break
         }
+    }
+
+    /// The window tried to send a two-finger pinch but `canPinch` is false. If control just isn't ready yet, that's a
+    /// minor not-ready hint — reuse the `hintNotReady` toast path. If control IS ready but the active engine can't
+    /// send two fingers, that's a genuine capability limit — surface it once as a first-class alert.
+    func pinchUnavailable() {
+        guard state.isReady else { hintNotReady(); return }
+        let reason: GestureUnavailable = usesWDA ? .pinchUnsupportedByWDA : .pinchNeedsNativeEngine
+        guard reportedUnavailable.insert(reason).inserted else { return }
+        Log.info("pinch gesture unavailable: \(reason)")
+        onGestureUnavailable?(reason)
     }
 
     // MARK: WebDriverAgent backend

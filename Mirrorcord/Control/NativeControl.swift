@@ -267,26 +267,34 @@ final class NativeControl: ControlBackend {
             Thread.sleep(forTimeInterval: 0.06)
             try press(hid, "home", hold: 0.03)
         case "copy":
-            lock.lock(); var pasteboard = self.pasteboard; lock.unlock()
-            if pasteboard == nil {
-                pasteboard = try Pasteboard(device: device)
-                lock.lock(); self.pasteboard = pasteboard; lock.unlock()
-            }
-            try pasteboard!.setText(message["text"] as? String ?? "")
+            try ensurePasteboard(device).setText(message["text"] as? String ?? "")
         case "type":
             let keyboard = try openKeyboard(device)
-            var skipped = ""
-            for character in message["text"] as? String ?? "" {
-                guard let (usage, shift) = VirtualKeyboard.usage(for: character) else { skipped.append(character); continue }
-                if shift {
-                    try keyboard.send([VirtualKeyboard.leftShift])
-                    Thread.sleep(forTimeInterval: 0.03)
-                    try keyboard.press([VirtualKeyboard.leftShift, usage])
+            let text = message["text"] as? String ?? ""
+            // ASCII characters are typed on the virtual keyboard; characters with no US-layout key (é, €, emoji) are
+            // sent through the iPhone's clipboard and pasted with ⌘V, like iPhone Mirroring's non-ASCII input. A run of
+            // consecutive non-ASCII characters is pasted in one go; interleaved order with typed text is preserved.
+            var pasteRun = ""
+            func flushPaste() throws {
+                guard !pasteRun.isEmpty else { return }
+                try pasteViaClipboard(pasteRun, device: device, keyboard: keyboard)
+                pasteRun = ""
+            }
+            for character in text {
+                if let (usage, shift) = VirtualKeyboard.usage(for: character) {
+                    try flushPaste()
+                    if shift {
+                        try keyboard.send([VirtualKeyboard.leftShift])
+                        Thread.sleep(forTimeInterval: 0.03)
+                        try keyboard.press([VirtualKeyboard.leftShift, usage])
+                    } else {
+                        try keyboard.press([usage])
+                    }
                 } else {
-                    try keyboard.press([usage])
+                    pasteRun.append(character)
                 }
             }
-            if !skipped.isEmpty { return ["skipped": skipped] }
+            try flushPaste()
         case "typekey":
             // One physical key press (usage + optional Shift). The iPhone applies its OWN keyboard layout, so a UK
             // Mac's Shift+3 lands as £, not #. Keys with no usage (option-made characters, emoji) come via "type".
@@ -350,6 +358,27 @@ final class NativeControl: ControlBackend {
     }
 
     // MARK: Keyboard
+
+    /// The iPhone clipboard connection, opened once and kept for the session. Runs on `queue`.
+    private func ensurePasteboard(_ device: NativeDevice) throws -> Pasteboard {
+        lock.lock(); var pb = self.pasteboard; lock.unlock()
+        if pb == nil {
+            pb = try Pasteboard(device: device)
+            lock.lock(); self.pasteboard = pb; lock.unlock()
+        }
+        return pb!
+    }
+
+    /// A character the US HID layout can't type (é, €, emoji): put it on the iPhone's clipboard and paste it with a
+    /// synthesized ⌘V, the way iPhone Mirroring handles non-ASCII input. Runs on `queue`; keyboard must be open.
+    private func pasteViaClipboard(_ text: String, device: NativeDevice, keyboard: VirtualKeyboard) throws {
+        let pasteboard = try ensurePasteboard(device)
+        try pasteboard.setText(text)
+        Thread.sleep(forTimeInterval: 0.05)   // let the iPhone accept the SET before ⌘V reads the clipboard
+        try keyboard.send([VirtualKeyboard.leftCommand])
+        Thread.sleep(forTimeInterval: 0.03)
+        try keyboard.press([VirtualKeyboard.leftCommand, VirtualKeyboard.keyV])
+    }
 
     /// The open keyboard, opening one if needed, and (re)arms the idle close. Runs on `queue`.
     private func openKeyboard(_ device: NativeDevice) throws -> VirtualKeyboard {

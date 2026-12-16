@@ -28,6 +28,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private var barShown = true
     private var pointerInside = false
     private var hideBarWork: DispatchWorkItem?
+    private var leadingButtonsLeading: NSLayoutConstraint?
     private var moreMenuOpen = false
     /// Takes iOS's screen-sharing bar out of the Wi-Fi picture (see SharingBarRemover).
     private let sharingBarRemover = SharingBarRemover()
@@ -96,7 +97,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
-        window.appearance = NSAppearance(named: .darkAqua)
+        // No forced dark appearance: the window follows the Mac's light/dark setting, so the overlay toolbar's
+        // .titlebar glass (see buildContent) becomes appearance-adaptive and the iPhone's status bar reads through it,
+        // the way iPhone Mirroring's does. The dark look is scoped to the cards, which each set their own appearance
+        // (EmptyStateView via applyTextStyle, ConnectionChooser/OfferSheet, the frosted backdrop, and the toast).
+        window.acceptsMouseMovedEvents = true   // so PhoneWindowRoot's tracking area can reset the idle auto-hide on movement
         window.contentView = PhoneWindowRoot()
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 240, height: 240)
@@ -162,6 +167,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         content.layer?.masksToBounds = true
         content.layer?.cornerCurve = .continuous
         content.onHover = { [weak self] inside in self?.pointer(inside: inside) }
+        content.onMove = { [weak self] in self?.pointerMoved() }
 
         // iPhone Mirroring fills the whole window with the phone (full-bleed) and overlays the toolbar on its top on
         // hover — there is no separate strip. So the phone goes in first, at the back; the toolbar glass and buttons
@@ -206,6 +212,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         bar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(bar)
 
+        // Stored so layoutTrafficLights() can slide the glyphs to just past the repositioned traffic lights, rather
+        // than a fixed 72pt guess, once the lights are moved clear of the big rounded corner.
+        leadingButtonsLeading = leadingButtons.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 72)
         NSLayoutConstraint.activate([
             // The phone fills the whole window.
             mirror.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -221,30 +230,45 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             bar.topAnchor.constraint(equalTo: content.topAnchor),
             bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
-            leadingButtons.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 72),   // clear the traffic lights
+            leadingButtonsLeading!,
             leadingButtons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             controlButton.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
             controlButton.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
         ])
         refreshControlUI()
+        layoutTrafficLights()
     }
 
     // MARK: The bar
 
-    /// The pointer came over the window (show the bar) or left it (hide it a moment later).
+    /// The pointer came over the window (show the bar) or left it. Either way the bar fades out after a short idle:
+    /// iPhone Mirroring keeps the iPhone's own clock and battery clear by hiding the toolbar ~2s after the last
+    /// pointer activity, even while the pointer is still inside the window — not only when it leaves.
     private func pointer(inside: Bool) {
         pointerInside = inside
+        if inside || alwaysShowToolbar { setBar(visible: true, animated: true) }
+        scheduleHide()
+    }
+
+    /// The pointer moved inside the window: show the bar and restart the idle countdown, so the moment you stop
+    /// moving, the bar fades and the status bar reads through again.
+    private func pointerMoved() {
+        guard pointerInside else { return }
+        setBar(visible: true, animated: true)
+        scheduleHide()
+    }
+
+    /// (Re)arms the idle auto-hide: fades the bar out chromeRevealDuration after the last activity, inside or not.
+    /// Always Show Toolbar (the user's pin) never hides.
+    private func scheduleHide() {
         hideBarWork?.cancel()
-        if inside || alwaysShowToolbar {
-            setBar(visible: true, animated: true)
-        } else {
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, !self.pointerInside, !self.moreMenuOpen, !self.alwaysShowToolbar else { return }
-                self.setBar(visible: false, animated: true)
-            }
-            hideBarWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.chromeRevealDuration, execute: work)
+        guard !alwaysShowToolbar else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.moreMenuOpen, !self.alwaysShowToolbar else { return }
+            self.setBar(visible: false, animated: true)
         }
+        hideBarWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.chromeRevealDuration, execute: work)
     }
 
     private func setBar(visible: Bool, animated: Bool) {
@@ -252,7 +276,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         barShown = visible
         let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
         let alpha: CGFloat = visible ? 1 : 0
-        if visible { lights.forEach { $0.isHidden = false }; bar.isHidden = false; chrome.isHidden = false }
+        if visible { lights.forEach { $0.isHidden = false }; bar.isHidden = false; chrome.isHidden = false; layoutTrafficLights() }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = animated ? Self.chromeFade : 0
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -324,6 +348,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         guard abs(radius - (content.layer?.cornerRadius ?? -1)) > 0.25 else { return }
         content.layer?.cornerRadius = radius   // rounds the phone and the toolbar strip together, as one window shape
         mirror.cornerRadius = radius           // kept in step for the empty-state card and the reveal
+        layoutTrafficLights()                  // the bigger the corner, the further in the lights sit to clear it
         window?.invalidateShadow()
     }
 
@@ -331,6 +356,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func sizeWindow(keepLongSide: CGFloat?, animate: Bool = true) {
         let video = mirror.videoSize
         guard let window, video.width > 0, video.height > 0 else { return }
+        // Lock the window to the phone's exact aspect, so dragging a corner can never leave it a wrong shape that
+        // letterboxes the picture — black bars that, over a dark app, read as a stretched, too-wide window. iPhone
+        // Mirroring's window is aspect-locked the same way.
+        window.contentAspectRatio = video
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         // iPhone Mirroring leaves only ~8 pt of breathing room per side, and a little more up top for the toolbar.
         let maxW = screen.width - 16, maxH = screen.height - 8 - Self.barHeight
@@ -354,7 +383,45 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         updateCorners()
     }
 
-    func windowDidResize(_ notification: Notification) { updateCorners() }
+    /// Positions the three traffic lights for Mirrorcord's exaggerated rounded corner. AppKit's default inset leaves
+    /// the close (red) dot inside the rounded-away corner, poking over the desktop. Here they are centred in the
+    /// toolbar strip (level with the Home/App-Switcher/iPhone-Size glyphs) and inset far enough that the leftmost
+    /// circle clears the corner arc — the inset grows with the live corner radius. The glyph stack then starts just
+    /// past them. Called whenever the lights, the corner, or the window size change, since AppKit re-lays them out.
+    private func layoutTrafficLights() {
+        guard let window, let content = window.contentView else { return }
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+        guard buttons.count == 3 else { return }
+        let r = content.layer?.cornerRadius ?? 0
+        let b = buttons[0].frame.height / 2                       // a traffic light's radius (~7pt)
+        let cy = Self.barHeight / 2                                // vertical centre of the toolbar strip
+        let clearance = (r - b) * (r - b) - (r - cy) * (r - cy)    // squared room between the light and the corner arc
+        let minCenterX = clearance > 0 ? r - clearance.squareRoot() : 0
+        let closeCenterX = max(10, ceil(minCenterX) + 2)           // +2pt margin; 10 ≈ a normal window's inset
+        // Position within the buttons' OWN host view (the titlebar view, not the full window): its coords are y-up with
+        // the top edge at its bounds height. Using window.frame.height here would throw the lights hundreds of points
+        // above the strip, off the window.
+        let top = buttons[0].superview?.bounds.height ?? window.frame.height
+        for (i, button) in buttons.enumerated() {
+            let f = button.frame
+            let centerX = closeCenterX + CGFloat(i) * 20           // 20pt between centres, like a standard window
+            button.setFrameOrigin(NSPoint(x: (centerX - f.width / 2).rounded(), y: (top - cy - f.height / 2).rounded()))
+        }
+        leadingButtonsLeading?.constant = closeCenterX + 2 * 20 + b + 9   // glyphs begin ~9pt past the last light
+    }
+
+    func windowDidResize(_ notification: Notification) { updateCorners(); layoutTrafficLights() }
+
+    /// A live (user-drag) window resize is starting: freeze the picture to a blurred still of the last frame, so it
+    /// doesn't smear while the edge is dragged. Programmatic resizes (sizeWindow -> setFrame) don't fire this.
+    func windowWillStartLiveResize(_ notification: Notification) {
+        mirror.freeze(using: source == .wifi ? wireless.snapshot() : capture.snapshot())
+    }
+
+    /// The live resize finished: let the live picture back in.
+    func windowDidEndLiveResize(_ notification: Notification) {
+        mirror.unfreeze()
+    }
 
     // MARK: Drawing only what can be seen
 
@@ -431,6 +498,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         }
         remote.onDeveloperModeOff = { [weak self] in self?.explainDeveloperMode() }
         remote.onToast = { [weak self] text in self?.mirror.toast(text) }
+        remote.onGestureUnavailable = { [weak self] which in self?.gestureUnavailable(which) }
         captureStateChanged(capture.state)
     }
 
@@ -438,9 +506,41 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         let rotated = (size.width > size.height) != (mirror.videoSize.width > mirror.videoSize.height)
         let oldLong = max(window.frame.width, window.frame.height)
+        // Rotation: freeze a blurred still of the pre-rotation frame, ease the window across to the phone's new shape
+        // behind it (iPhone Mirroring's CustomRotationAnimation look — we can't drive the turn, only follow it), then
+        // clear the still once the new orientation has settled, so the picture never smears or flashes as it turns.
+        if rotated { mirror.freeze(using: source == .wifi ? wireless.snapshot() : capture.snapshot()) }
         mirror.videoSize = size
-        sizeWindow(keepLongSide: oldLong)
-        if rotated { remote.screenGeometryChanged() }
+        if rotated, window.isVisible, mirror.isLive {
+            animateRotationTurn(keepLongSide: oldLong)
+        } else {
+            sizeWindow(keepLongSide: oldLong)
+        }
+        if rotated {
+            remote.screenGeometryChanged()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.mirror.unfreeze() }
+        }
+    }
+
+    /// The phone turned itself (a landscape app, or back): ease the window across to the phone's new shape instead of
+    /// snapping. Mirrorcord can't DRIVE the rotation (no orientation channel) — the frames already arrive in the new
+    /// orientation from the stream, so this only turns the window to match, the way iPhone Mirroring's
+    /// CustomRotationAnimation does. Reuses sizeWindow for the exact target geometry.
+    private func animateRotationTurn(keepLongSide: CGFloat) {
+        guard let window else { return }
+        let before = window.frame
+        sizeWindow(keepLongSide: keepLongSide, animate: false)   // computes + applies the new-orientation frame (and corners/aspect)
+        let target = window.frame
+        guard target != before else { return }
+        window.setFrame(before, display: false)                  // back to the old shape, then ease across to the new
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.35
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(target, display: true)
+        }, completionHandler: { [weak self] in
+            self?.updateCorners()
+            self?.window?.invalidateShadow()
+        })
     }
 
     private func captureStateChanged(_ state: ScreenCapture.State) {
@@ -846,7 +946,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let state = remote.state
         var (color, tip): (NSColor, String)
         switch state {
-        case .off: (color, tip) = (NSColor(calibratedWhite: 0.75, alpha: 1), "Control is off. Click to control the iPhone (⌘K).")
+        case .off: (color, tip) = (.secondaryLabelColor, "Control is off. Click to control the iPhone (⌘K).")
         case .noPhone: (color, tip) = (.systemOrange, "Control: waiting for the iPhone.")
         case .helperNotRunning(let why): (color, tip) = (.systemOrange, "Control isn't running: \(why). Retrying…")
         case .connecting: (color, tip) = (.systemYellow, "Control: connecting…")
@@ -900,7 +1000,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Actions (also reached from the menu bar)
 
     @objc func pressHome() { remote.press(.home) }
-    @objc func openAppSwitcher() { remote.openAppSwitcher() }
+    @objc func openAppSwitcher() { remote.openAppSwitcher(hasHomeButton: mirror.spec.hasHomeButton) }
     @objc func openSpotlight() { remote.openSpotlight() }
     @objc func openControlCenter() { remote.openControlCenter(hasHomeButton: mirror.spec.hasHomeButton) }
     @objc func volumeUp() { remote.press(.volumeUp) }
@@ -1086,6 +1186,39 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         """
         alert.addButton(withTitle: "OK")
         alert.beginSheetModal(for: window)
+    }
+
+    /// A touch gesture the active control engine genuinely can't perform (unlike a transient not-ready state): a
+    /// first-class alert, the way iPhone Mirroring surfaces its "Touch Gestures Unavailable" alert, instead of a
+    /// passing toast. Reached from `remote.onGestureUnavailable`.
+    private func gestureUnavailable(_ which: RemoteControl.GestureUnavailable) {
+        guard let window, window.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        switch which {
+        case .pinchNeedsNativeEngine:
+            alert.messageText = "Pinch to Zoom Needs the Native Engine"
+            alert.informativeText = """
+            Pinching and zooming send two fingers to the iPhone at once, which only the Native control engine can \
+            do. The Python engine is on right now.
+
+            Switch to the Native engine to pinch and zoom with the trackpad.
+            """
+            alert.addButton(withTitle: "Use Native Engine")
+            alert.addButton(withTitle: "Not Now").keyEquivalent = "\u{1b}"
+            alert.beginSheetModal(for: window) { [weak self] response in
+                if response == .alertFirstButtonReturn { self?.setEngine(.native) }
+            }
+        case .pinchUnsupportedByWDA:
+            alert.messageText = "Pinch to Zoom Isn't Available"
+            alert.informativeText = """
+            Pinching and zooming send two fingers to the iPhone at once. The WebDriverAgent control path can't send \
+            them.
+
+            Mirrorcord's built-in Native engine can: turn off the wdaURL setting to use it.
+            """
+            alert.addButton(withTitle: "OK")
+            alert.beginSheetModal(for: window)
+        }
     }
 
     @objc func toggleShowClicks() {

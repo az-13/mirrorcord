@@ -117,6 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         submenu("Edit", [
             item("Paste to iPhone", #selector(MirrorView.paste(_:)), "v"),
+            .separator(),
+            item("Emoji & Symbols", #selector(NSApplication.orderFrontCharacterPalette(_:)), " ", [.command, .control]),
         ])
         // iPhone Mirroring's View menu and shortcuts.
         submenu("View", [
