@@ -91,7 +91,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         icon.widthAnchor.constraint(equalToConstant: 88).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 88).isActive = true
 
-        let heading = NSTextField(labelWithString: "iPhone on Your Mac")
+        let heading = NSTextField(labelWithString: "Welcome to Mirrorcord")
         heading.font = .systemFont(ofSize: 28, weight: .bold)
         heading.alignment = .center
 

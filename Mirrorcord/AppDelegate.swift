@@ -129,7 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hidden(item("Zoom In", #selector(MirrorWindowController.zoomIn), "=")),
             item("Zoom Out", #selector(MirrorWindowController.zoomOut), "-"),
             item("Actual Size", #selector(MirrorWindowController.actualSize), "0"),
-            item("iPhone Size", #selector(MirrorWindowController.iPhoneSize), "9"),
+            // iPhone Mirroring keeps iPhone Size on the toolbar, not in this menu — but ⌘9 still works.
+            hidden(item("iPhone Size", #selector(MirrorWindowController.iPhoneSize), "9")),
             .separator(),
             item("Always Show Toolbar", #selector(MirrorWindowController.toggleAlwaysShowToolbar)),
         ])

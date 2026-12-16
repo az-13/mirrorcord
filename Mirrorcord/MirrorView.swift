@@ -17,8 +17,10 @@ final class MirrorView: NSView {
         }
     }
     weak var remote: RemoteControl?
-    /// Size of the iPhone stream in pixels; used to find the letterboxed video rectangle.
-    var videoSize = CGSize(width: 750, height: 1334) { didSet { needsLayout = true } }
+    /// Size of the iPhone stream in pixels; used to find the letterboxed video rectangle. The default is a modern
+    /// 19.5:9 iPhone (390×844 pt @3×) so the window waits as a tall, round-cornered phone, like iPhone Mirroring,
+    /// before a device sizes it.
+    var videoSize = CGSize(width: 1170, height: 2532) { didSet { needsLayout = true } }
     var isLive = false {
         didSet {
             guard isLive != oldValue else { return }
