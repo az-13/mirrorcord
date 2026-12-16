@@ -51,6 +51,10 @@ final class RemoteControl {
 
     enum Key: Equatable {
         case text(String)
+        /// A single physical key. `text` is what it produced on the Mac (used by the WDA engine, which types Unicode
+        /// directly); `usage` is the USB HID usage of the physical key and `shift` whether Shift was held (used by the
+        /// native engine, so the iPhone's own layout decides the character — this is what makes Shift+3 → £ on UK).
+        case keyStroke(text: String, usage: UInt8, shift: Bool)
         case backspace, forwardDelete, enter, tab, escape, left, right, up, down
     }
 
@@ -392,6 +396,7 @@ final class RemoteControl {
         if usesWDA {
             switch key {
             case .text(let s): type(s)
+            case .keyStroke(let s, _, _): type(s)
             case .backspace: type("\u{8}")
             case .forwardDelete: type("\u{7F}")
             case .enter: type("\n")
@@ -402,6 +407,7 @@ final class RemoteControl {
         }
         switch key {
         case .text(let s): helperSend(["op": "type", "text": s], kind: "type")
+        case .keyStroke(_, let usage, let shift): helperSend(["op": "typekey", "usage": Int(usage), "shift": shift], kind: "type")
         case .backspace: helperSend(["op": "key", "name": "backspace"], kind: "type")
         case .forwardDelete: break
         case .enter: helperSend(["op": "key", "name": "enter"], kind: "type")

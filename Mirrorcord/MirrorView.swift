@@ -542,7 +542,14 @@ final class MirrorView: NSView {
             guard let chars = event.characters, !chars.isEmpty else { return }
             // Skip function keys (F1, Home, etc. arrive as private-use characters).
             if chars.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) }) { return }
-            remote.key(.text(chars))
+            // Send the physical key and let the iPhone apply its own keyboard layout, so £, @, " and the rest come out
+            // right on a non-US Mac keyboard. Option-made characters (é, €…) have no iPhone key, so send those as text
+            // (the WDA engine types them; native control leaves them for copy–paste).
+            if !event.modifierFlags.contains(.option), let usage = VirtualKeyboard.usage(forKeyCode: event.keyCode) {
+                remote.key(.keyStroke(text: chars, usage: usage, shift: event.modifierFlags.contains(.shift)))
+            } else {
+                remote.key(.text(chars))
+            }
         }
     }
 

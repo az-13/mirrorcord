@@ -287,6 +287,21 @@ final class NativeControl: ControlBackend {
                 }
             }
             if !skipped.isEmpty { return ["skipped": skipped] }
+        case "typekey":
+            // One physical key press (usage + optional Shift). The iPhone applies its OWN keyboard layout, so a UK
+            // Mac's Shift+3 lands as £, not #. Keys with no usage (option-made characters, emoji) come via "type".
+            let keyboard = try openKeyboard(device)
+            let usage = UInt8(truncatingIfNeeded: (message["usage"] as? Int) ?? (message["usage"] as? NSNumber)?.intValue ?? 0)
+            let shift = (message["shift"] as? Bool) ?? ((message["shift"] as? NSNumber)?.boolValue ?? false)
+            if usage != 0 {
+                if shift {
+                    try keyboard.send([VirtualKeyboard.leftShift])
+                    Thread.sleep(forTimeInterval: 0.03)
+                    try keyboard.press([VirtualKeyboard.leftShift, usage])
+                } else {
+                    try keyboard.press([usage])
+                }
+            }
         case "key":
             guard let usage = VirtualKeyboard.namedKeys[message["name"] as? String ?? ""] else { throw NativeError("unknown key") }
             try openKeyboard(device).press([usage])

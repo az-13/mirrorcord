@@ -221,6 +221,26 @@ final class VirtualKeyboard {
     /// (usage, needs Shift) for a character on a US layout; nil for anything else.
     static func usage(for character: Character) -> (UInt8, Bool)? { asciiMap[character] }
 
+    /// The HID usage for a Mac virtual key code — the physical key position, independent of layout. Sending the
+    /// position and letting the iPhone apply its OWN keyboard layout is how £, @, " and the rest come out right on a
+    /// non‑US Mac keyboard (a US character map would send the wrong key or drop £ entirely). nil for keys that aren't
+    /// a printable position (handled elsewhere, or no iPhone equivalent).
+    static func usage(forKeyCode keyCode: UInt16) -> UInt8? { keyCodeMap[keyCode] }
+
+    private static let keyCodeMap: [UInt16: UInt8] = [
+        // letters (kVK_ANSI_A … Z) -> usage 0x04 … 0x1D
+        0: 0x04, 11: 0x05, 8: 0x06, 2: 0x07, 14: 0x08, 3: 0x09, 5: 0x0A, 4: 0x0B, 34: 0x0C, 38: 0x0D,
+        40: 0x0E, 37: 0x0F, 46: 0x10, 45: 0x11, 31: 0x12, 35: 0x13, 12: 0x14, 15: 0x15, 1: 0x16, 17: 0x17,
+        32: 0x18, 9: 0x19, 13: 0x1A, 7: 0x1B, 16: 0x1C, 6: 0x1D,
+        // digit row (1 … 0) -> 0x1E … 0x27
+        18: 0x1E, 19: 0x1F, 20: 0x20, 21: 0x21, 23: 0x22, 22: 0x23, 26: 0x24, 28: 0x25, 25: 0x26, 29: 0x27,
+        // space and punctuation
+        49: 0x2C, 27: 0x2D, 24: 0x2E, 33: 0x2F, 30: 0x30, 42: 0x31, 41: 0x33, 39: 0x34, 50: 0x35,
+        43: 0x36, 47: 0x37, 44: 0x38,
+        // the extra key next to left-shift on UK/ISO keyboards (§/±, non-US backslash)
+        10: 0x64,
+    ]
+
     private static let asciiMap: [Character: (UInt8, Bool)] = {
         var map: [Character: (UInt8, Bool)] = [:]
         for (i, c) in "abcdefghijklmnopqrstuvwxyz".enumerated() {
