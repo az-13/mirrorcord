@@ -94,3 +94,43 @@ extension DeviceSpec {
         return t
     }()
 }
+
+// MARK: - Model names
+
+extension DeviceSpec {
+    /// What Apple calls the model, as iPhone Mirroring says it ("Connecting to iPhone 16 Plus"): from a lockdown
+    /// ProductType such as "iPhone12,8". Unknown iPhones are just "iPhone", and iPads "iPad".
+    static func modelName(productType: String?) -> String? {
+        guard let productType else { return nil }
+        if let name = modelNames[productType] { return name }
+        if productType.hasPrefix("iPad") { return "iPad" }
+        if productType.hasPrefix("iPhone") { return "iPhone" }
+        return nil
+    }
+
+    private static let modelNames: [String: String] = {
+        var t: [String: String] = [:]
+        func add(_ name: String, _ types: String...) { for type in types { t[type] = name } }
+        add("iPhone 6 Plus", "iPhone7,1"); add("iPhone 6", "iPhone7,2")
+        add("iPhone 6s", "iPhone8,1"); add("iPhone 6s Plus", "iPhone8,2"); add("iPhone SE", "iPhone8,4")
+        add("iPhone 7", "iPhone9,1", "iPhone9,3"); add("iPhone 7 Plus", "iPhone9,2", "iPhone9,4")
+        add("iPhone 8", "iPhone10,1", "iPhone10,4"); add("iPhone 8 Plus", "iPhone10,2", "iPhone10,5")
+        add("iPhone X", "iPhone10,3", "iPhone10,6")
+        add("iPhone XS", "iPhone11,2"); add("iPhone XS Max", "iPhone11,4", "iPhone11,6"); add("iPhone XR", "iPhone11,8")
+        add("iPhone 11", "iPhone12,1"); add("iPhone 11 Pro", "iPhone12,3"); add("iPhone 11 Pro Max", "iPhone12,5")
+        add("iPhone SE", "iPhone12,8", "iPhone14,6")
+        add("iPhone 12 mini", "iPhone13,1"); add("iPhone 12", "iPhone13,2")
+        add("iPhone 12 Pro", "iPhone13,3"); add("iPhone 12 Pro Max", "iPhone13,4")
+        add("iPhone 13 Pro", "iPhone14,2"); add("iPhone 13 Pro Max", "iPhone14,3")
+        add("iPhone 13 mini", "iPhone14,4"); add("iPhone 13", "iPhone14,5")
+        add("iPhone 14", "iPhone14,7"); add("iPhone 14 Plus", "iPhone14,8")
+        add("iPhone 14 Pro", "iPhone15,2"); add("iPhone 14 Pro Max", "iPhone15,3")
+        add("iPhone 15", "iPhone15,4"); add("iPhone 15 Plus", "iPhone15,5")
+        add("iPhone 15 Pro", "iPhone16,1"); add("iPhone 15 Pro Max", "iPhone16,2")
+        add("iPhone 16 Pro", "iPhone17,1"); add("iPhone 16 Pro Max", "iPhone17,2")
+        add("iPhone 16", "iPhone17,3"); add("iPhone 16 Plus", "iPhone17,4"); add("iPhone 16e", "iPhone17,5")
+        add("iPhone 17 Pro", "iPhone18,1"); add("iPhone 17 Pro Max", "iPhone18,2")
+        add("iPhone 17", "iPhone18,3"); add("iPhone Air", "iPhone18,4")
+        return t
+    }()
+}

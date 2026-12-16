@@ -25,6 +25,7 @@
 		659CFDD6398D4D9B4183A504 /* USBMux.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8B81409029A6E85705AD59 /* USBMux.swift */; };
 		6C5E6D8E53381114E3EF9771 /* OfferSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455E4529BFF254FEB0DAFDEE /* OfferSheet.swift */; };
 		6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */; };
+		76565495469D5DB674574F8B /* SharingBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 973A0B4661F50E36FF9097BE /* SharingBar.swift */; };
 		7C6B3AC6DE6282F7025A137F /* DirectVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F691001DF2EE5C00FABEEA /* DirectVideo.swift */; };
 		81EC617D5D1FC9B281F1EA6D /* WDAClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */; };
 		86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */; };
@@ -68,6 +69,7 @@
 		6995D537D45E9058A26FF0D0 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		6AA0D8980F86DBB334648DAB /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
 		8694FE11ADDF210085C949B1 /* PhoneLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLook.swift; sourceTree = "<group>"; };
+		973A0B4661F50E36FF9097BE /* SharingBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingBar.swift; sourceTree = "<group>"; };
 		9CE52099EA03F2D1587A0670 /* Mirrorcord.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mirrorcord.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDAClient.swift; sourceTree = "<group>"; };
 		A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
@@ -184,6 +186,7 @@
 				D5EA0C0A4B7626DC89497A3E /* AirDropRadio.swift */,
 				CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */,
 				455E4529BFF254FEB0DAFDEE /* OfferSheet.swift */,
+				973A0B4661F50E36FF9097BE /* SharingBar.swift */,
 				C1D2BFF466538295FFB403CF /* WiFiFinder.swift */,
 				4D388675F24BFD91B2F90DB5 /* WiFiVideo.swift */,
 				B49E96AEA11675A14B9D8615 /* WirelessSession.swift */,
@@ -284,6 +287,7 @@
 				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
 				0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */,
 				EA04D2D1F6B1BBC1429CCEC4 /* ScreenCapture.swift in Sources */,
+				76565495469D5DB674574F8B /* SharingBar.swift in Sources */,
 				04184B393D125BBD4DB66C1C /* StatusBarPainter.swift in Sources */,
 				E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */,
 				47B1360EDF504A2B6AB67394 /* TouchHelper.swift in Sources */,

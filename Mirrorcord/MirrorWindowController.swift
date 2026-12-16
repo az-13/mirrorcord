@@ -28,6 +28,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private var moreMenuOpen = false
     /// Keeps the colours of each new picture for the glass (see ScreenTint).
     private let tintSampler = TintSampler()
+    /// Takes iOS's screen-sharing bar out of the Wi-Fi picture (see SharingBarRemover).
+    private let sharingBarRemover = SharingBarRemover()
     private var displayObservation: NSKeyValueObservation?
     private let installer = HelperInstaller()
     private let deviceInfo = DeviceInfoMonitor()
@@ -116,19 +118,19 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// One line about the connection, for the welcome screen.
     var connectionSummary: (String, NSColor) {
         if connection == .wifi {
-            if source == .wifi, let liveName { return ("\(liveName) is connected over Wi-Fi", .systemGreen) }
+            if source == .wifi, liveName != nil { return ("\(modelName) is connected over Wi-Fi", .systemGreen) }
             switch cableNews {
             case .untrusted: return ("Unlock your iPhone and tap Trust if it asks", .systemYellow)
-            case .needsWiFiSwitch(_, let name): return ("Found \(name). You'll turn on its Wi-Fi in a moment", .systemGreen)
+            case .needsWiFiSwitch: return ("Found your \(modelName). You'll turn on its Wi-Fi in a moment", .systemGreen)
             case .nothing, .ready: break
             }
-            guard let phone = knownPhone else { return ("Waiting for your iPhone on the cable…", .systemOrange) }
+            guard knownPhone != nil else { return ("Waiting for your iPhone on the cable…", .systemOrange) }
             switch wifiState {
-            case .notFound: return ("Can't find \(phone.name) on Wi-Fi yet. Still looking…", .systemOrange)
-            case .needsCable: return ("Plug \(phone.name) in with the cable once", .systemOrange)
+            case .notFound: return ("Can't find your \(modelName) on Wi-Fi yet. Still looking…", .systemOrange)
+            case .needsCable: return ("Plug your \(modelName) in with the cable once", .systemOrange)
             case .failed(_, let message): return (message, .systemRed)
-            case .connecting: return ("Connecting to \(phone.name) over Wi-Fi…", .systemYellow)
-            default: return ("Looking for \(phone.name) on Wi-Fi…", .systemYellow)
+            case .connecting: return ("Connecting to \(modelName) over Wi-Fi…", .systemYellow)
+            default: return ("Looking for your \(modelName) on Wi-Fi…", .systemYellow)
             }
         }
         guard captureStarted else { return ("Getting ready…", .systemYellow) }
@@ -136,8 +138,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case .askingPermission: return ("Click OK when macOS asks for Camera and Microphone access", .systemYellow)
         case .permissionDenied: return ("Camera access is off: turn it on in System Settings > Privacy & Security > Camera", .systemRed)
         case .waitingForDevice: return ("Waiting for your iPhone…", .systemOrange)
-        case .waitingForFrames(let name): return ("Connecting to \(name)…", .systemYellow)
-        case .live(let name): return ("\(name) is connected", .systemGreen)
+        case .waitingForFrames: return ("Connecting to \(modelName)…", .systemYellow)
+        case .live: return ("\(modelName) is connected", .systemGreen)
         case .failed(let message): return ("Couldn't show the iPhone: \(message)", .systemRed)
         }
     }
@@ -272,6 +274,14 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if !pointerInside { pointer(inside: false) }
     }
 
+    /// The phone's model, the way iPhone Mirroring names it while it connects ("iPhone 16 Plus"), rather than the
+    /// name it was given: from the phone now, or the last one seen (before it has said which it is), else "iPhone".
+    static let lastProductTypeKey = "lastProductType"
+    private var modelName: String {
+        let type = mirror.deviceInfo?.productType ?? UserDefaults.standard.string(forKey: Self.lastProductTypeKey)
+        return DeviceSpec.modelName(productType: type) ?? "iPhone"
+    }
+
     /// The phone's rounded corners, matched to the model and the window's size.
     private func updateCorners() {
         let width = mirror.bounds.width > 0 ? mirror.bounds.width : (window?.frame.width ?? 360)
@@ -336,6 +346,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         capture.onStateChange = { [weak self] state in self?.captureStateChanged(state) }
         capture.onVideoSizeChange = { [weak self] size in self?.videoSizeChanged(size) }
         deviceInfo.onUpdate = { [weak self] info in
+            if let type = info.productType { UserDefaults.standard.set(type, forKey: Self.lastProductTypeKey) }
             self?.mirror.deviceInfo = info
             self?.updateTitle()
             self?.updateCorners()   // the model decides how round the corners are
@@ -360,7 +371,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // Wi-Fi: the same drawing path as the cable's direct display. The phone shows its real status bar over Wi-Fi,
         // so nothing is painted into these frames.
         wireless.wantsFrame = { direct.wantsFrame() }
+        let sharingBar = sharingBarRemover
         wireless.onSampleBuffer = { sampleBuffer in
+            sharingBar.clean(sampleBuffer)   // iOS's blue-purple "screen shared" status bar, gone
             direct.enqueue(sampleBuffer)
             tint.offer(sampleBuffer)
         }
@@ -431,9 +444,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             remote.setEnabled(false, phoneUDID: nil)
             deviceInfo.stop()
             mirror.deviceInfo = nil
-        case .waitingForFrames(let name):
+        case .waitingForFrames:
             mirror.isLive = false
-            mirror.showConnecting(to: name)
+            mirror.showConnecting(to: modelName)
         case .live(let name):
             mirror.isLive = true
             sizeWindow(keepLongSide: nil)
@@ -593,8 +606,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   detail: "If it asks whether to trust this Mac, tap Trust. Mirrorcord carries on by itself.",
                                   busy: true)
             return
-        case .needsWiFiSwitch(let udid, let name):
-            mirror.showEmptyState(symbol: "wifi", title: "Turn on Wi-Fi for \(name)?",
+        case .needsWiFiSwitch(let udid, _):
+            mirror.showEmptyState(symbol: "wifi", title: "Turn on Wi-Fi for your \(modelName)?",
                                   detail: "Mirrorcord turns on \u{201C}Show this iPhone when on Wi-Fi\u{201D} on the iPhone, the same switch as in Finder. Then you can unplug the cable: the iPhone shows up whenever it's on the same Wi-Fi network as this Mac.",
                                   button: ("Turn On Wi-Fi", { [weak self] in self?.enableWiFiOnPhone(udid: udid) }))
             return
@@ -609,20 +622,20 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         }
         switch wifiState {
         case .off, .searching, .live:
-            mirror.showEmptyState(symbol: "wifi", title: "Looking for \(phone.name) on Wi-Fi…",
+            mirror.showEmptyState(symbol: "wifi", title: "Looking for your \(modelName)…",
                                   detail: "Keep it unlocked, on the same Wi-Fi network as this Mac.", busy: true)
-        case .notFound(let name):
-            mirror.showEmptyState(symbol: "wifi.exclamationmark", title: "Can't find \(name) on Wi-Fi",
+        case .notFound:
+            mirror.showEmptyState(symbol: "wifi.exclamationmark", title: "Can't find your \(modelName) on Wi-Fi",
                                   detail: "Make sure it's unlocked and on the same Wi-Fi network as this Mac. Still looking…\n\nIf it never shows up, plug it in with the cable once: Mirrorcord checks its Wi-Fi setting.",
                                   button: useCable, busy: true)
-        case .needsCable(let name):
-            mirror.showEmptyState(symbol: "cable.connector", title: "Plug in \(name) once",
+        case .needsCable:
+            mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your \(modelName) once",
                                   detail: "To use Wi-Fi, this Mac needs to meet the iPhone over the cable first. Plug it in, unlock it, and tap Trust if it asks.",
                                   button: useCable, busy: true)
-        case .connecting(let name):
-            mirror.showConnecting(to: name)
-        case .failed(let name, let message):
-            mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Can't show \(name) over Wi-Fi",
+        case .connecting:
+            mirror.showConnecting(to: modelName)
+        case .failed(_, let message):
+            mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Can't show your \(modelName) over Wi-Fi",
                                   detail: message, button: useCable)
         }
     }
@@ -830,10 +843,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if controlButton != nil { refreshControlUI() }
     }
 
-    /// The device's name, and today's date on the phone: an iPhone's status bar has no room for it.
+    /// The device's model, and today's date on the phone: an iPhone's status bar has no room for it.
     private func updateTitle() {
-        guard let liveName else { return }
-        var title = liveName + (source == .wifi ? "  ·  Wi-Fi" : source == .cable ? "  ·  Cable" : "")
+        guard liveName != nil else { return }
+        var title = modelName + (source == .wifi ? "  ·  Wi-Fi" : source == .cable ? "  ·  Cable" : "")
         if let info = mirror.deviceInfo, mirror.showsRealStatusBar, mirror.spec.kind == .phone {
             let f = DateFormatter()
             f.timeZone = info.timeZone

@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import CoreImage
 
 /// Shows the live iPhone screen and turns mouse, trackpad and keyboard input into iPhone gestures.
 final class MirrorView: NSView {
@@ -75,8 +76,11 @@ final class MirrorView: NSView {
     }
 
     private let overlay = EmptyStateView()
-    /// Over the picture as it arrives: blurs it, then clears, so the picture sharpens into view.
-    private let revealBlur = NSVisualEffectView()
+    /// Holds the picture (both drawing paths), so it can be blurred as a whole while it arrives.
+    private let pictureLayer = CALayer()
+    /// How blurred the picture is when it first shows, in view points, and how long it takes to come into focus.
+    static let revealBlurRadius: CGFloat = 28
+    static let revealDuration: CFTimeInterval = 1.1
     private let toastView = ToastView()
     private let touchDot = CAShapeLayer()
     /// Draw a circle where you click (off unless turned on in Window > Show Clicks).
@@ -111,9 +115,11 @@ final class MirrorView: NSView {
         previewLayer.videoGravity = .resizeAspect
         previewLayer.backgroundColor = NSColor.black.cgColor
         previewLayer.isHidden = true
-        layer?.addSublayer(previewLayer)
+        layerUsesCoreImageFilters = true   // the blur the picture sharpens out of
+        layer?.addSublayer(pictureLayer)
+        pictureLayer.addSublayer(previewLayer)
         direct.layer.isHidden = true
-        layer?.addSublayer(direct.layer)
+        pictureLayer.addSublayer(direct.layer)
         statusBar.enabled = showsRealStatusBar
 
         touchDot.fillColor = NSColor.white.withAlphaComponent(0.35).cgColor
@@ -122,22 +128,11 @@ final class MirrorView: NSView {
         touchDot.isHidden = true
         layer?.addSublayer(touchDot)
 
-        revealBlur.blendingMode = .withinWindow
-        revealBlur.material = .hudWindow
-        revealBlur.state = .active
-        revealBlur.appearance = NSAppearance(named: .darkAqua)
-        revealBlur.isHidden = true
-        revealBlur.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(revealBlur)
         overlay.translatesAutoresizingMaskIntoConstraints = false
         addSubview(overlay)
         toastView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(toastView)
         NSLayoutConstraint.activate([
-            revealBlur.leadingAnchor.constraint(equalTo: leadingAnchor),
-            revealBlur.trailingAnchor.constraint(equalTo: trailingAnchor),
-            revealBlur.topAnchor.constraint(equalTo: topAnchor),
-            revealBlur.bottomAnchor.constraint(equalTo: bottomAnchor),
             overlay.leadingAnchor.constraint(equalTo: leadingAnchor),
             overlay.trailingAnchor.constraint(equalTo: trailingAnchor),
             overlay.topAnchor.constraint(equalTo: topAnchor),
@@ -158,6 +153,7 @@ final class MirrorView: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        pictureLayer.frame = bounds
         previewLayer.frame = bounds
         direct.layer.frame = bounds
         CATransaction.commit()
@@ -177,35 +173,69 @@ final class MirrorView: NSView {
 
     // MARK: The picture arriving and leaving
 
-    /// The picture is here: it shows blurred, then sharpens, while the glass fades away.
+    /// The picture is here. Like iPhone Mirroring: it fades in out of focus behind the glass, and comes into focus
+    /// over about a second while the glass clears.
     private func reveal() {
         layer?.backgroundColor = NSColor.black.cgColor
-        revealBlur.alphaValue = 1
-        revealBlur.isHidden = false
+        let clamp = CIFilter(name: "CIAffineClamp")!   // keeps the blur from darkening the edges
+        clamp.setValue(NSAffineTransform(), forKey: "inputTransform")
+        clamp.name = "clamp"
+        let blur = CIFilter(name: "CIGaussianBlur")!
+        blur.name = "blur"
+        blur.setValue(Self.revealBlurRadius * (window?.backingScaleFactor ?? 2), forKey: kCIInputRadiusKey)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pictureLayer.removeAllAnimations()
+        pictureLayer.filters = [clamp, blur]
+        pictureLayer.opacity = 0
+        CATransaction.commit()
         // The first frame takes a moment to be drawn: start once it's there.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, self.isLive else { return }
+            let radius = blur.value(forKey: kCIInputRadiusKey) as? CGFloat ?? Self.revealBlurRadius
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { [weak self] in
+                // Sharp now: take the filter off, so it costs nothing while you use the phone.
+                guard let self, self.isLive, self.pictureLayer.animation(forKey: "focus") == nil else { return }
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                self.pictureLayer.filters = nil
+                CATransaction.commit()
+            }
+            let focus = CABasicAnimation(keyPath: "filters.blur.inputRadius")
+            focus.fromValue = radius
+            focus.toValue = 0
+            focus.duration = Self.revealDuration
+            focus.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)   // eases into focus
+            self.pictureLayer.setValue(0, forKeyPath: "filters.blur.inputRadius")
+            self.pictureLayer.add(focus, forKey: "focus")
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.toValue = 1
+            fade.duration = 0.35
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            self.pictureLayer.opacity = 1
+            self.pictureLayer.add(fade, forKey: "fade")
+            CATransaction.commit()
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.3
+                ctx.duration = 0.55
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 self.overlay.animator().alphaValue = 0
             }, completionHandler: { [weak self] in
                 guard let self, self.isLive else { return }
                 self.overlay.isHidden = true
-            })
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.65
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                self.revealBlur.animator().alphaValue = 0
-            }, completionHandler: { [weak self] in
-                guard let self, self.isLive else { return }
-                self.revealBlur.isHidden = true
             })
         }
     }
 
     /// The picture went away: back to the glass.
     private func conceal() {
-        revealBlur.isHidden = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pictureLayer.removeAllAnimations()
+        pictureLayer.filters = nil
+        pictureLayer.opacity = 1
+        CATransaction.commit()
         overlay.isHidden = false
         overlay.refreshTint()
         NSAnimationContext.runAnimationGroup({ ctx in

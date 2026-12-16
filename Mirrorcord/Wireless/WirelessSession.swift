@@ -171,7 +171,12 @@ final class WirelessSession {
         let tunnelUp = CACurrentMediaTime()
         let video: WiFiVideo
         do { video = try WiFiVideo(device: device, screenSize: screenSize) } catch { device.close(); throw error }
-        video.wantsFrame = { [weak self] in self?.wantsFrame?() ?? true }
+        // Until the first picture, every frame is decoded, even with the window out of sight: frames skipped while
+        // hidden would look like no picture at all, and the watchdog would drop a link that works.
+        video.wantsFrame = { [weak self] in
+            guard let self else { return true }
+            return !self.gotFrameNow() || (self.wantsFrame?() ?? true)
+        }
         video.onFrame = { [weak self] sample, image, arrived in self?.frame(sample, image, arrived: arrived, name: name) }
         lock.lock()
         let keep = running && self.generation == generation
