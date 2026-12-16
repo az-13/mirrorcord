@@ -98,11 +98,12 @@ extension DeviceSpec {
 // MARK: - Model names
 
 extension DeviceSpec {
-    /// What Apple calls the model, as iPhone Mirroring says it ("Connecting to iPhone 16 Plus"): from a lockdown
+    /// What Apple calls the model, as Settings › General › About says it ("iPhone SE (2nd generation)"): from a lockdown
     /// ProductType such as "iPhone12,8". Unknown iPhones are just "iPhone", and iPads "iPad".
     static func modelName(productType: String?) -> String? {
         guard let productType else { return nil }
-        if let name = modelNames[productType] { return name }
+        // "(2nd generation)" stays together when a line wraps.
+        if let name = modelNames[productType] { return name.replacingOccurrences(of: " generation)", with: "\u{00A0}generation)") }
         if productType.hasPrefix("iPad") { return "iPad" }
         if productType.hasPrefix("iPhone") { return "iPhone" }
         return nil
@@ -112,13 +113,13 @@ extension DeviceSpec {
         var t: [String: String] = [:]
         func add(_ name: String, _ types: String...) { for type in types { t[type] = name } }
         add("iPhone 6 Plus", "iPhone7,1"); add("iPhone 6", "iPhone7,2")
-        add("iPhone 6s", "iPhone8,1"); add("iPhone 6s Plus", "iPhone8,2"); add("iPhone SE", "iPhone8,4")
+        add("iPhone 6s", "iPhone8,1"); add("iPhone 6s Plus", "iPhone8,2"); add("iPhone SE (1st generation)", "iPhone8,4")
         add("iPhone 7", "iPhone9,1", "iPhone9,3"); add("iPhone 7 Plus", "iPhone9,2", "iPhone9,4")
         add("iPhone 8", "iPhone10,1", "iPhone10,4"); add("iPhone 8 Plus", "iPhone10,2", "iPhone10,5")
         add("iPhone X", "iPhone10,3", "iPhone10,6")
         add("iPhone XS", "iPhone11,2"); add("iPhone XS Max", "iPhone11,4", "iPhone11,6"); add("iPhone XR", "iPhone11,8")
         add("iPhone 11", "iPhone12,1"); add("iPhone 11 Pro", "iPhone12,3"); add("iPhone 11 Pro Max", "iPhone12,5")
-        add("iPhone SE", "iPhone12,8", "iPhone14,6")
+        add("iPhone SE (2nd generation)", "iPhone12,8"); add("iPhone SE (3rd generation)", "iPhone14,6")
         add("iPhone 12 mini", "iPhone13,1"); add("iPhone 12", "iPhone13,2")
         add("iPhone 12 Pro", "iPhone13,3"); add("iPhone 12 Pro Max", "iPhone13,4")
         add("iPhone 13 Pro", "iPhone14,2"); add("iPhone 13 Pro Max", "iPhone14,3")

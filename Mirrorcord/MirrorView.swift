@@ -529,7 +529,9 @@ final class EmptyStateView: NSView {
     private let content = NSStackView()
     private let icon = NSImageView()
     private let caption = NSTextField(labelWithString: "")
-    private let title = NSTextField(labelWithString: "")
+    private let title = NSTextField(wrappingLabelWithString: "")
+    /// The name while connecting, filling with white from left to right.
+    private let connectingName = FillingText()
     private let detail = NSTextField(wrappingLabelWithString: "")
     private let spinner = NSProgressIndicator()
     private let button = GlassButton("", target: nil, action: nil)
@@ -574,7 +576,7 @@ final class EmptyStateView: NSView {
         caption.shadow = softShadow
         title.textColor = .white
         title.alignment = .center
-        title.lineBreakMode = .byTruncatingTail
+        title.maximumNumberOfLines = 2   // "Looking for your iPhone SE (2nd generation)…" takes two lines
         title.shadow = softShadow
         detail.font = .systemFont(ofSize: 13)
         detail.textColor = NSColor(calibratedWhite: 1, alpha: 0.78)
@@ -588,7 +590,8 @@ final class EmptyStateView: NSView {
         button.target = self
         button.action = #selector(buttonPressed)
 
-        for v in [icon, caption, title, detail, spinner, button] as [NSView] { content.addArrangedSubview(v) }
+        connectingName.shadow = softShadow
+        for v in [icon, caption, connectingName, title, detail, spinner, button] as [NSView] { content.addArrangedSubview(v) }
         content.orientation = .vertical
         content.alignment = .centerX
         content.spacing = 10
@@ -604,6 +607,7 @@ final class EmptyStateView: NSView {
                                attribute: .centerY, multiplier: 0.86, constant: 0),
             content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -48),
             title.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -48),
+            connectingName.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40),
             detail.widthAnchor.constraint(lessThanOrEqualToConstant: 270),
         ])
         refreshTint()
@@ -665,6 +669,7 @@ final class EmptyStateView: NSView {
     private func apply(_ new: Content) {
         icon.isHidden = true; caption.isHidden = true; title.isHidden = true
         detail.isHidden = true; button.isHidden = true
+        connectingName.isHidden = true; connectingName.isFilling = false
         spinner.stopAnimation(nil); spinner.isHidden = true
         switch new {
         case .blank:
@@ -672,9 +677,10 @@ final class EmptyStateView: NSView {
         case .connecting(let name):
             caption.stringValue = "Connecting to"
             caption.isHidden = false
-            title.font = .systemFont(ofSize: 28, weight: .semibold)
-            title.stringValue = name
-            title.isHidden = false
+            connectingName.text = name
+            connectingName.availableWidth = bounds.width - 40
+            connectingName.isHidden = false
+            connectingName.isFilling = true
         case .message(let symbol, let titleText, let detailText, let buttonInfo, let busy):
             icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             icon.isHidden = false
@@ -692,6 +698,114 @@ final class EmptyStateView: NSView {
     }
 
     @objc private func buttonPressed() { buttonAction?() }
+
+    override func layout() {
+        super.layout()
+        connectingName.availableWidth = bounds.width - 40
+        let titleWidth = max(80, bounds.width - 48)
+        if abs(title.preferredMaxLayoutWidth - titleWidth) > 0.5 { title.preferredMaxLayoutWidth = titleWidth }
+    }
+}
+
+// MARK: - The name, filling in
+
+/// Large text that starts faint and fills with white from left to right, then fades back and fills again, for as
+/// long as `isFilling`: what the phone's name does while iPhone Mirroring connects. A long name is set smaller to fit
+/// (down to 20 points), then cut short.
+final class FillingText: NSView {
+    var text = "" { didSet { guard text != oldValue else { return }; base.stringValue = text; fill.stringValue = text; fitFont() } }
+    /// The most room the name may take; it shrinks to fit.
+    var availableWidth: CGFloat = 300 { didSet { if abs(availableWidth - oldValue) > 0.5 { fitFont() } } }
+    var isFilling = false { didSet { if isFilling != oldValue { restart() } } }
+
+    static let fullSize: CGFloat = 28
+    static let smallestSize: CGFloat = 20
+    /// One round: fill (most of it), hold, fade back.
+    static let cycle: CFTimeInterval = 2.4
+
+    private let base = NSTextField(labelWithString: "")
+    private let fill = NSTextField(labelWithString: "")
+    private let fillHolder = NSView()
+    private let sweep = CAGradientLayer()
+    private var sweptWidth: CGFloat = -1
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        base.textColor = NSColor(calibratedWhite: 1, alpha: 0.32)
+        fill.textColor = .white
+        for label in [base, fill] {
+            label.alignment = .center
+            label.lineBreakMode = .byTruncatingTail
+            label.maximumNumberOfLines = 1
+            label.setContentCompressionResistancePriority(.init(490), for: .horizontal)
+            label.translatesAutoresizingMaskIntoConstraints = false
+        }
+        fillHolder.wantsLayer = true
+        fillHolder.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(base)
+        addSubview(fillHolder)
+        fillHolder.addSubview(fill)
+        for (outer, inner) in [(self as NSView, base as NSView), (self, fillHolder), (fillHolder, fill)] {
+            NSLayoutConstraint.activate([
+                inner.leadingAnchor.constraint(equalTo: outer.leadingAnchor),
+                inner.trailingAnchor.constraint(equalTo: outer.trailingAnchor),
+                inner.topAnchor.constraint(equalTo: outer.topAnchor),
+                inner.bottomAnchor.constraint(equalTo: outer.bottomAnchor),
+            ])
+        }
+        sweep.startPoint = CGPoint(x: 0, y: 0.5)
+        sweep.endPoint = CGPoint(x: 1, y: 0.5)
+        sweep.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor, NSColor.clear.cgColor]
+        fillHolder.layer?.mask = sweep
+        fitFont()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    private func fitFont() {
+        var size = Self.fullSize
+        let natural = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width
+        if natural > availableWidth, natural > 0 {
+            size = max(Self.smallestSize, (size * availableWidth / natural).rounded(.down))
+        }
+        let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+        if base.font != font { base.font = font; fill.font = font }
+    }
+
+    override func layout() {
+        super.layout()
+        // The mask: opaque for the name's width, a soft edge, then clear for the name's width again. Sliding it right
+        // fills the name in from the left.
+        let width = bounds.width, edge = max(30, width * 0.4)
+        let total = width * 2 + edge
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sweep.frame = CGRect(x: -(width + edge), y: 0, width: total, height: bounds.height)
+        if total > 0 {
+            sweep.locations = [0, NSNumber(value: Double(width / total)), NSNumber(value: Double((width + edge) / total)), 1]
+        }
+        CATransaction.commit()
+        if abs(width - sweptWidth) > 0.5 { sweptWidth = width; restart() }
+    }
+
+    private func restart() {
+        sweep.removeAllAnimations()
+        guard isFilling, sweptWidth > 0 else { return }
+        let edge = max(30, sweptWidth * 0.4)
+        let start = sweep.position.x
+        let slide = CAKeyframeAnimation(keyPath: "position.x")
+        slide.values = [start, start + sweptWidth + edge, start + sweptWidth + edge]
+        slide.keyTimes = [0, 0.64, 1]
+        slide.timingFunctions = [CAMediaTimingFunction(controlPoints: 0.45, 0, 0.35, 1), CAMediaTimingFunction(name: .linear)]
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [1, 1, 0, 0]
+        fade.keyTimes = [0, 0.8, 0.96, 1]
+        let round = CAAnimationGroup()
+        round.animations = [slide, fade]
+        round.duration = Self.cycle
+        round.repeatCount = .infinity
+        sweep.add(round, forKey: "fill")
+    }
 }
 
 // MARK: - Toast
