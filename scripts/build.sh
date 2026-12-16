@@ -33,7 +33,8 @@ fi
 
 echo "==> Building Mirrorcord (Release)"
 xcodebuild -project Mirrorcord.xcodeproj -scheme Mirrorcord -configuration Release \
-  -derivedDataPath "$DERIVED" build CODE_SIGNING_ALLOWED=NO -quiet
+  -derivedDataPath "$DERIVED" build CODE_SIGNING_ALLOWED=NO -quiet \
+  SWIFT_OPTIMIZATION_LEVEL='-O' SWIFT_COMPILATION_MODE='wholemodule'   # guarantee an optimized build even without xcodegen
 
 rm -rf "$OUT/Mirrorcord.app"
 ditto "$DERIVED/Build/Products/Release/Mirrorcord.app" "$OUT/Mirrorcord.app"

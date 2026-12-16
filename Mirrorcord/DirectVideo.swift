@@ -5,6 +5,10 @@ extension UserDefaults {
     /// Draw the iPhone picture with `DirectVideo` (default) instead of the capture preview layer.
     /// `defaults write io.github.az-13.Mirrorcord directDisplay -bool NO` switches to the preview layer, live.
     @objc dynamic var directDisplay: Bool { bool(forKey: "directDisplay") }
+    /// Frames-per-second cap while the window is focused or being used, and so the rate WindowServer recomposites it —
+    /// the main cost on an older GPU. 0 draws every frame (up to 60). Default 48.
+    /// `defaults write io.github.az-13.Mirrorcord interactiveFPS -int 40` to change it live.
+    @objc dynamic var interactiveFPS: Int { object(forKey: "interactiveFPS") == nil ? 48 : integer(forKey: "interactiveFPS") }
 }
 
 /// Draws iPhone frames straight from the capture output: each frame goes to an `AVSampleBufferDisplayLayer` marked
@@ -45,8 +49,12 @@ final class DirectVideo {
         guard isEnabled, windowVisible else { return false }
         let now = CACurrentMediaTime()
         let busy = windowFocused || now - lastInput < 1.5
+        // Even the busy path is capped: every drawn frame recomposites the whole window, and on an older GPU a steady,
+        // slightly-lower rate looks smoother than an unsteady run at the feed's full 60. interactiveFPS (0 = uncapped)
+        // is the busy cap; backgroundFPS the idle one.
+        let cap = busy ? Double(UserDefaults.standard.interactiveFPS) : Self.backgroundFPS
         // A little slack, so a 60 fps feed halves cleanly instead of beating against the limit.
-        if !busy, now - lastDrawn < 1 / Self.backgroundFPS - 0.004 { return false }
+        if cap > 0, now - lastDrawn < 1 / cap - 0.004 { return false }
         lastDrawn = now
         return true
     }
@@ -54,6 +62,7 @@ final class DirectVideo {
     init() {
         layer.videoGravity = .resizeAspect
         layer.backgroundColor = CGColor(gray: 0, alpha: 1)
+        layer.isOpaque = true   // the interior is solid (black bars + video), so the compositor can source-copy it
     }
 
     /// Called on the capture's frame queue for every video sample.
@@ -66,6 +75,9 @@ final class DirectVideo {
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         if layer.status == .failed { layer.flush() }
+        // Backpressure: if the compositor is still behind (exactly what happens on this GPU during a fast swipe), skip
+        // this frame instead of queueing onto the backlog. This auto-tunes to whatever the GPU can actually present.
+        guard layer.isReadyForMoreMediaData else { return }
         layer.enqueue(sampleBuffer)
     }
 }

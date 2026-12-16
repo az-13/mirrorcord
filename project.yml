@@ -19,6 +19,9 @@ settings:
       ONLY_ACTIVE_ARCH: YES
     Release:
       ONLY_ACTIVE_ARCH: NO   # universal: Intel and Apple silicon
+      SWIFT_OPTIMIZATION_LEVEL: "-O"        # XcodeGen sets none, so Release would otherwise run at -Onone (debug speed)
+      SWIFT_COMPILATION_MODE: wholemodule   # cross-file inlining + SIMD for the per-frame pixel loops
+      GCC_OPTIMIZATION_LEVEL: "s"
 targets:
   Mirrorcord:
     type: application
