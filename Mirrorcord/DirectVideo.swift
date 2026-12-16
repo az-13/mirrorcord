@@ -6,9 +6,11 @@ extension UserDefaults {
     /// `defaults write io.github.az-13.Mirrorcord directDisplay -bool NO` switches to the preview layer, live.
     @objc dynamic var directDisplay: Bool { bool(forKey: "directDisplay") }
     /// Frames-per-second cap while the window is focused or being used, and so the rate WindowServer recomposites it —
-    /// the main cost on an older GPU. 0 draws every frame (up to 60). Default 48.
-    /// `defaults write io.github.az-13.Mirrorcord interactiveFPS -int 40` to change it live.
-    @objc dynamic var interactiveFPS: Int { object(forKey: "interactiveFPS") == nil ? 48 : integer(forKey: "interactiveFPS") }
+    /// the main cost on an older GPU. 0 draws every frame (up to 60). Default 60, to match iPhone Mirroring: at 48 the
+    /// -0.004 slack below lands just under a 60 fps feed's 16.67 ms spacing and silently halves the live picture to 30
+    /// whenever the window is focused — choppy, and worst exactly during a swipe when the feed pushes 60.
+    /// `defaults write io.github.az-13.Mirrorcord interactiveFPS -int 30` to drop it live if a weak GPU can't hold 60.
+    @objc dynamic var interactiveFPS: Int { object(forKey: "interactiveFPS") == nil ? 60 : integer(forKey: "interactiveFPS") }
 }
 
 /// Draws iPhone frames straight from the capture output: each frame goes to an `AVSampleBufferDisplayLayer` marked

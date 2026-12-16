@@ -2,7 +2,6 @@ import AVFoundation
 import CoreImage
 import CoreMediaIO
 import Foundation
-import Metal
 import QuartzCore
 
 /// Finds a USB-connected iPhone's screen (the same capture path QuickTime Player's "New Movie Recording" uses)
@@ -290,21 +289,21 @@ final class ScreenCapture: NSObject {
         }
     }
 
-    /// Logs the frame rates the iPhone feed offers and asks for one the Mac can actually keep up with. On a low-power
-    /// (integrated) GPU, 60 fps of a changing screen overwhelms decode + compositing and judders; a steady 30 is far
-    /// smoother. `defaults write io.github.az-13.Mirrorcord sourceFPS -int 60` overrides (0 = the fastest offered).
+    /// Logs the frame rates the iPhone feed offers and asks for the fastest. An earlier low-power-GPU clamp to 30 made
+    /// every frame up to ~33 ms staler and halved the distinct swipe positions; the real cost on an old Mac is window
+    /// compositing (governed by interactiveFPS, with the display layer's own backpressure dropping frames if the GPU
+    /// falls behind), not the source sample rate — decode is cheap — so the source now runs native.
+    /// `defaults write io.github.az-13.Mirrorcord sourceFPS -int 30` caps it live (0 = the fastest offered).
     private static func logFrameRates(_ device: AVCaptureDevice) {
         let ranges = device.activeFormat.videoSupportedFrameRateRanges
         let text = ranges.map { String(format: "%.0f-%.0f", $0.minFrameRate, $0.maxFrameRate) }.joined(separator: ", ")
         Log.info("video feed: \(device.formats.count) format(s), frame rates [\(text)] fps, current min frame time \(String(format: "%.1f", device.activeVideoMinFrameDuration.seconds * 1000)) ms")
         guard let fastest = ranges.max(by: { $0.maxFrameRate < $1.maxFrameRate }) else { return }
         let override = UserDefaults.standard.object(forKey: "sourceFPS") as? Int
-        let lowPower = MTLCreateSystemDefaultDevice()?.isLowPower ?? false
         let target: Double
         switch override {
         case .some(let v) where v > 0: target = Double(v)              // user-chosen cap
-        case .some: target = fastest.maxFrameRate                      // explicit 0 = uncapped
-        case .none: target = lowPower ? min(30, fastest.maxFrameRate) : fastest.maxFrameRate
+        default: target = fastest.maxFrameRate                         // nil (default) or explicit 0 = the fastest offered
         }
         // Turn the target into a minimum frame duration (which caps the maximum fps), kept inside the supported range.
         let fps = max(min(target, fastest.maxFrameRate), fastest.minFrameRate)
@@ -314,7 +313,7 @@ final class ScreenCapture: NSObject {
             try device.lockForConfiguration()
             device.activeVideoMinFrameDuration = duration
             device.unlockForConfiguration()
-            Log.info(String(format: "asked the iPhone feed for %.0f fps%@", fps, lowPower && override == nil ? " (low-power GPU)" : ""))
+            Log.info(String(format: "asked the iPhone feed for %.0f fps", fps))
         } catch {
             Log.info("could not change the feed's frame rate: \(error.localizedDescription)")
         }
