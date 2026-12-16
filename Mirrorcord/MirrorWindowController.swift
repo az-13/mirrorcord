@@ -172,9 +172,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         content.addSubview(mirror)
 
         // A translucent strip that frosts the top of the phone behind the toolbar (like Apple's Material), rounded at
-        // the top to follow the window and square at the bottom. It fades in and out with the toolbar.
+        // the top to follow the window and square at the bottom. It fades in and out with the toolbar. The material is
+        // the lighter, more see-through .titlebar rather than the heavy near-opaque .hudWindow, so the iPhone's own
+        // status bar (clock/battery) reads through the strip instead of being blacked out — the way iPhone Mirroring's
+        // light titlebar leaves the time and battery legible while the toolbar is up.
         chrome.blendingMode = .withinWindow
-        chrome.material = .hudWindow
+        chrome.material = .titlebar
         chrome.state = .active
         chrome.wantsLayer = true   // the content view rounds it along with the phone, so it needs no corners of its own
         chrome.translatesAutoresizingMaskIntoConstraints = false
