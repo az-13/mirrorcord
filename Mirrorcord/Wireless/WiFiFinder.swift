@@ -77,8 +77,10 @@ struct WiFiAddress: Equatable {
         setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &count, socklen_t(MemoryLayout<Int32>.size))
         var sendTimeout = timeval(tv_sec: 5, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, socklen_t(MemoryLayout<timeval>.size))
-        // Room for a second of video while the reader is busy.
-        var buffer: Int32 = 4 * 1024 * 1024
+        // A shallow receive buffer (~1/8 s of video). A big one let TCP stack up to a second of encoded H.264
+        // during a Wi-Fi throughput dip, which then played out behind the live edge (bufferbloat) and read as lag;
+        // a small advertised window back-pressures the phone's encoder to stay near the live edge instead.
+        var buffer: Int32 = 512 * 1024
         setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &buffer, socklen_t(MemoryLayout<Int32>.size))
         return fd
     }
