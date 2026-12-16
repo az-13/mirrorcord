@@ -530,7 +530,7 @@ final class EmptyStateView: NSView {
     private let icon = NSImageView()
     private let caption = NSTextField(labelWithString: "")
     private let title = NSTextField(wrappingLabelWithString: "")
-    /// The name while connecting, filling with white from left to right.
+    /// The name while connecting, filling with white from the bottom up.
     private let connectingName = FillingText()
     private let detail = NSTextField(wrappingLabelWithString: "")
     private let spinner = NSProgressIndicator()
@@ -709,7 +709,7 @@ final class EmptyStateView: NSView {
 
 // MARK: - The name, filling in
 
-/// Large text that starts faint and fills with white from left to right, then fades back and fills again, for as
+/// Large text that starts faint and fills with white from the bottom up, then fades back and fills again, for as
 /// long as `isFilling`: what the phone's name does while iPhone Mirroring connects. A long name is set smaller to fit
 /// (down to 20 points), then cut short.
 final class FillingText: NSView {
@@ -727,7 +727,7 @@ final class FillingText: NSView {
     private let fill = NSTextField(labelWithString: "")
     private let fillHolder = NSView()
     private let sweep = CAGradientLayer()
-    private var sweptWidth: CGFloat = -1
+    private var sweptHeight: CGFloat = -1
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -753,8 +753,9 @@ final class FillingText: NSView {
                 inner.bottomAnchor.constraint(equalTo: outer.bottomAnchor),
             ])
         }
-        sweep.startPoint = CGPoint(x: 0, y: 0.5)
-        sweep.endPoint = CGPoint(x: 1, y: 0.5)
+        // From the bottom of the text (the layer's y = 0: the view isn't flipped) up.
+        sweep.startPoint = CGPoint(x: 0.5, y: 0)
+        sweep.endPoint = CGPoint(x: 0.5, y: 1)
         sweep.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor, NSColor.clear.cgColor]
         fillHolder.layer?.mask = sweep
         fitFont()
@@ -774,27 +775,27 @@ final class FillingText: NSView {
 
     override func layout() {
         super.layout()
-        // The mask: opaque for the name's width, a soft edge, then clear for the name's width again. Sliding it right
-        // fills the name in from the left.
-        let width = bounds.width, edge = max(30, width * 0.4)
-        let total = width * 2 + edge
+        // The mask: opaque for the name's height, a soft edge, then clear for the name's height again. Sliding it up
+        // fills the name in from the bottom.
+        let height = bounds.height, edge = max(12, height * 0.6)
+        let total = height * 2 + edge
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        sweep.frame = CGRect(x: -(width + edge), y: 0, width: total, height: bounds.height)
+        sweep.frame = CGRect(x: 0, y: -(height + edge), width: bounds.width, height: total)
         if total > 0 {
-            sweep.locations = [0, NSNumber(value: Double(width / total)), NSNumber(value: Double((width + edge) / total)), 1]
+            sweep.locations = [0, NSNumber(value: Double(height / total)), NSNumber(value: Double((height + edge) / total)), 1]
         }
         CATransaction.commit()
-        if abs(width - sweptWidth) > 0.5 { sweptWidth = width; restart() }
+        if abs(height - sweptHeight) > 0.5 { sweptHeight = height; restart() }
     }
 
     private func restart() {
         sweep.removeAllAnimations()
-        guard isFilling, sweptWidth > 0 else { return }
-        let edge = max(30, sweptWidth * 0.4)
-        let start = sweep.position.x
-        let slide = CAKeyframeAnimation(keyPath: "position.x")
-        slide.values = [start, start + sweptWidth + edge, start + sweptWidth + edge]
+        guard isFilling, sweptHeight > 0 else { return }
+        let edge = max(12, sweptHeight * 0.6)
+        let start = sweep.position.y
+        let slide = CAKeyframeAnimation(keyPath: "position.y")
+        slide.values = [start, start + sweptHeight + edge, start + sweptHeight + edge]
         slide.keyTimes = [0, 0.64, 1]
         slide.timingFunctions = [CAMediaTimingFunction(controlPoints: 0.45, 0, 0.35, 1), CAMediaTimingFunction(name: .linear)]
         let fade = CAKeyframeAnimation(keyPath: "opacity")
