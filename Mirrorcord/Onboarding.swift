@@ -50,15 +50,6 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private func build() {
         guard let content = window?.contentView else { return }
 
-        // A real Mirrorcord window, so you can see what you're setting up.
-        let picture = NSImageView()
-        picture.image = Bundle.main.image(forResource: "WelcomeWindow")
-        picture.imageScaling = .scaleProportionallyDown
-        picture.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        picture.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        picture.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(picture)
-
         pageHost.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(pageHost)
 
@@ -76,20 +67,79 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         buttons.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(buttons)
 
+        // A single centred column, like iPhone Mirroring's onboarding: the hero, then the setup steps.
         NSLayoutConstraint.activate([
-            picture.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
-            picture.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
-            picture.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
-            picture.widthAnchor.constraint(equalToConstant: 230),
-            pageHost.leadingAnchor.constraint(equalTo: picture.trailingAnchor, constant: 18),
-            pageHost.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -32),
-            pageHost.topAnchor.constraint(equalTo: content.topAnchor, constant: 38),
+            pageHost.topAnchor.constraint(equalTo: content.topAnchor, constant: 30),
             pageHost.bottomAnchor.constraint(lessThanOrEqualTo: buttons.topAnchor, constant: -16),
+            pageHost.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            pageHost.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 32),
+            pageHost.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -32),
             buttons.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             buttons.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
 
-        pages = [choicePage(), connectPage(), enginePage()]
+        pages = [heroPage(), choicePage(), connectPage(), enginePage()]
+    }
+
+    /// The first-run hero, in iPhone Mirroring's style: app icon, a big heading, and three plain bullets — honest
+    /// about what Mirrorcord does (no Continuity or notifications; it works without a T2 chip).
+    private func heroPage() -> NSView {
+        let icon = NSImageView()
+        icon.image = NSApp.applicationIconImage
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 88).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 88).isActive = true
+
+        let heading = NSTextField(labelWithString: "iPhone on Your Mac")
+        heading.font = .systemFont(ofSize: 28, weight: .bold)
+        heading.alignment = .center
+
+        let sub = NSTextField(labelWithString: "See your iPhone and use it right here — no Continuity, no T2 chip needed.")
+        sub.font = .systemFont(ofSize: 13)
+        sub.textColor = .secondaryLabelColor
+        sub.alignment = .center
+
+        let bullets = NSStackView(views: [
+            bulletRow("iphone", "See its screen", "Your iPhone, live in a window on your Mac."),
+            bulletRow("hand.point.up.left", "Click, swipe, type", "Control it with your mouse, trackpad, and keyboard."),
+            bulletRow("wifi", "Cable or Wi-Fi", "Connect over USB, or wirelessly on the same network."),
+        ])
+        bullets.orientation = .vertical
+        bullets.alignment = .leading
+        bullets.spacing = 14
+        bullets.widthAnchor.constraint(equalToConstant: 400).isActive = true
+
+        let stack = NSStackView(views: [icon, heading, sub, bullets])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 10
+        stack.setCustomSpacing(20, after: sub)
+        return stack
+    }
+
+    private func bulletRow(_ symbol: String, _ titleText: String, _ subtitleText: String) -> NSView {
+        let image = NSImageView()
+        image.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        image.symbolConfiguration = .init(pointSize: 22, weight: .regular)
+        image.contentTintColor = .controlAccentColor
+        image.translatesAutoresizingMaskIntoConstraints = false
+        image.widthAnchor.constraint(equalToConstant: 40).isActive = true
+
+        let heading = NSTextField(labelWithString: titleText)
+        heading.font = .systemFont(ofSize: 14, weight: .semibold)
+        let subtitle = NSTextField(labelWithString: subtitleText)
+        subtitle.font = .systemFont(ofSize: 12)
+        subtitle.textColor = .secondaryLabelColor
+        let text = NSStackView(views: [heading, subtitle])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 1
+
+        let row = NSStackView(views: [image, text])
+        row.alignment = .centerY
+        row.spacing = 12
+        return row
     }
 
     private func choicePage() -> NSView {

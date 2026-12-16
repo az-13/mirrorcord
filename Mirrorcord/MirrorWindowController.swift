@@ -180,11 +180,16 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         phoneButtons = [home, switcher]
         moreButton = BarButton("ellipsis.circle", "More", target: self, action: #selector(showMoreMenu(_:)))
         controlButton = BarButton("hand.tap", "Control iPhone (⌘K)", target: self, action: #selector(toggleControl))
-        let buttons = NSStackView(views: [controlButton, moreButton, home, switcher])
-        buttons.orientation = .horizontal
-        buttons.spacing = 2
-        buttons.translatesAutoresizingMaskIntoConstraints = false
-        bar.addSubview(buttons)
+        // iPhone Mirroring puts Home and App Switcher at the leading edge, just past the window's traffic lights.
+        // Mirrorcord's own controls (Control, More) — which that app doesn't have — sit at the trailing edge.
+        let leadingButtons = NSStackView(views: [home, switcher])
+        let trailingButtons = NSStackView(views: [controlButton, moreButton])
+        for buttons in [leadingButtons, trailingButtons] {
+            buttons.orientation = .horizontal
+            buttons.spacing = 2
+            buttons.translatesAutoresizingMaskIntoConstraints = false
+            bar.addSubview(buttons)
+        }
         bar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(bar)
 
@@ -197,8 +202,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             bar.topAnchor.constraint(equalTo: content.topAnchor),
             bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
-            buttons.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
-            buttons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            leadingButtons.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 72),   // clear the traffic lights
+            leadingButtons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            trailingButtons.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
+            trailingButtons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             mirror.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             mirror.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             mirror.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.barHeight),
