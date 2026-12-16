@@ -100,8 +100,6 @@ final class MirrorView: NSView {
     private var scrollOffset: CGPoint = .zero
     /// True once a trackpad swipe has put its finger down on the iPhone (it's then streamed live, like a drag).
     private var scrollFingerDown = false
-    /// A pending lift at the end of a swipe, held briefly so macOS's momentum can take over and the scroll coasts.
-    private var scrollLiftWork: DispatchWorkItem?
     /// A trackpad pinch in progress: where it's centred (view points) and how far it has opened (1 = as it started).
     private var pinchCenter: CGPoint?
     private var pinchScale: CGFloat = 1
@@ -378,23 +376,16 @@ final class MirrorView: NSView {
         // Follow the fingers, whatever the Mac's "natural scrolling" setting (off = macOS reports it inverted).
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
 
-        // macOS's inertia, after your fingers leave the trackpad: keep the finger down and moving so the scroll coasts.
-        if !event.momentumPhase.isEmpty {
-            guard !scrollPath.isEmpty else { return }
-            scrollLiftWork?.cancel(); scrollLiftWork = nil
-            addScroll(dx: event.scrollingDeltaX * sign, dy: event.scrollingDeltaY * sign, timestamp: event.timestamp)
-            putScrollFingerDownIfMoved()
-            moveScrollFingerLive()
-            if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) { endScrollGesture() }
-            return
-        }
+        // macOS adds its own inertia after your fingers leave the trackpad. Don't pass it through: a real finger lifts
+        // and the iPhone does its own fling and page-snap from how fast it was moving at release. Dragging the finger
+        // on through macOS's (unbounded) momentum would haul it across whole pages. The finger is up — ignore it.
+        if !event.momentumPhase.isEmpty { return }
 
         let p = convert(event.locationInWindow, from: nil)
         guard videoRect.width > 0, normalized(p) != nil || !scrollPath.isEmpty else { return }
 
         if event.hasPreciseScrollingDeltas, !event.phase.isEmpty {
             // Fingers on the trackpad.
-            scrollLiftWork?.cancel(); scrollLiftWork = nil
             if event.phase.contains(.began) || event.phase.contains(.mayBegin) || scrollPath.isEmpty {
                 liftScrollFinger()   // a gesture that lost focus mid-swipe mustn't leave a finger down
                 beginScroll(at: p, timestamp: event.timestamp)
@@ -403,8 +394,8 @@ final class MirrorView: NSView {
             putScrollFingerDownIfMoved()
             moveScrollFingerLive()
             if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
-                // Don't lift yet: momentum usually follows and should keep it coasting. If none comes, lift shortly.
-                scheduleScrollLift(after: 0.08)
+                // Lift at once, keeping the release speed, so the iPhone flings and snaps the way it does for a finger.
+                endScrollGesture()
             }
         } else {
             // Classic mouse wheel: each notch moves the finger ~40 points; send once the wheel stops.
@@ -429,17 +420,8 @@ final class MirrorView: NSView {
         remote?.liveTouch(.move, atNormalized: CGPoint(x: last.x, y: last.y))
     }
 
-    /// After the fingers leave the trackpad, wait a beat for momentum to take over; lift if none comes.
-    private func scheduleScrollLift(after delay: TimeInterval) {
-        scrollLiftWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.endScrollGesture() }
-        scrollLiftWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
     private func endScrollGesture() {
-        scrollLiftWork?.cancel(); scrollLiftWork = nil
-        // WebDriverAgent can't stream a finger, so it gets the whole swipe (momentum and all) once it's over.
+        // WebDriverAgent can't stream a finger, so it gets the whole swipe once it's over.
         if remote?.usesWDA == true, scrollPath.count >= 2, hypot(scrollOffset.x, scrollOffset.y) > 3 {
             remote?.mouseGestureEnded(.drag(path: RemoteControl.simplify(scrollPath)))
         }
