@@ -217,8 +217,8 @@ final class MirrorView: NSView {
             focus.fromValue = radius
             focus.toValue = 0
             focus.duration = focus.settlingDuration
-            focus.fillMode = .forwards
-            focus.isRemovedOnCompletion = false
+            // Let the animation remove itself when it settles: the completion block then takes the whole blur filter
+            // off, so nothing is evaluated per frame while you use the phone. (Keeping it on was the lag.)
             self.pictureLayer.setValue(0, forKeyPath: "filters.blur.inputRadius")
             self.pictureLayer.add(focus, forKey: "focus")
             let fade = CABasicAnimation(keyPath: "opacity")
