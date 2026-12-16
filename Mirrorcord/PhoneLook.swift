@@ -277,6 +277,12 @@ final class BarButton: NSButton {
     /// Dimmed when the phone can't take presses yet.
     var looksEnabled = true { didSet { refresh() } }
 
+    /// The first of `symbols` this macOS has (newer symbols first, older stand-ins after).
+    convenience init(_ symbols: [String], _ tip: String, target: AnyObject?, action: Selector?) {
+        let name = symbols.first { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil } ?? symbols.last ?? ""
+        self.init(name, tip, target: target, action: action)
+    }
+
     convenience init(_ symbol: String, _ tip: String, target: AnyObject?, action: Selector?) {
         self.init(frame: .zero)
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)

@@ -92,6 +92,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             i.target = target
             return i
         }
+        func hidden(_ i: NSMenuItem) -> NSMenuItem {
+            i.isHidden = true
+            i.allowsKeyEquivalentWhenHidden = true
+            return i
+        }
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
         let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
 
@@ -113,9 +118,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         submenu("Edit", [
             item("Paste to iPhone", #selector(MirrorView.paste(_:)), "v"),
         ])
+        // iPhone Mirroring's View menu and shortcuts.
+        submenu("View", [
+            item("Home Screen", #selector(MirrorWindowController.pressHome), "1"),
+            item("App Switcher", #selector(MirrorWindowController.openAppSwitcher), "2"),
+            item("Spotlight", #selector(MirrorWindowController.openSpotlight), "3"),
+            item("Control Center", #selector(MirrorWindowController.openControlCenter), "4"),
+            .separator(),
+            item("Zoom In", #selector(MirrorWindowController.zoomIn), "+"),
+            hidden(item("Zoom In", #selector(MirrorWindowController.zoomIn), "=")),
+            item("Zoom Out", #selector(MirrorWindowController.zoomOut), "-"),
+            item("Actual Size", #selector(MirrorWindowController.actualSize), "0"),
+            item("iPhone Size", #selector(MirrorWindowController.iPhoneSize), "9"),
+            .separator(),
+            item("Always Show Toolbar", #selector(MirrorWindowController.toggleAlwaysShowToolbar)),
+        ])
         submenu("Device", [
-            item("Home", #selector(MirrorWindowController.pressHome), "h", [.command, .shift]),
-            item("App Switcher", #selector(MirrorWindowController.openAppSwitcher), "h", [.command, .shift, .control]),
+            // Mirrorcord's first shortcuts still work.
+            hidden(item("Home", #selector(MirrorWindowController.pressHome), "h", [.command, .shift])),
+            hidden(item("App Switcher", #selector(MirrorWindowController.openAppSwitcher), "h", [.command, .shift, .control])),
             item("Volume Up", #selector(MirrorWindowController.volumeUp), up),
             item("Volume Down", #selector(MirrorWindowController.volumeDown), down),
             item("Lock", #selector(MirrorWindowController.lockPhone), "l"),
@@ -135,7 +156,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Keep on Top", #selector(MirrorWindowController.toggleKeepOnTop), "t", [.command, .option]),
             item("Show Real Time and Battery", #selector(MirrorWindowController.toggleRealStatusBar)),
             item("Show Clicks", #selector(MirrorWindowController.toggleShowClicks)),
-            item("Actual Size", #selector(MirrorWindowController.actualSize), "0"),
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
         ])
         submenu("Help", [

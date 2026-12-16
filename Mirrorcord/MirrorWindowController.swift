@@ -70,6 +70,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private(set) var controlEnabled = UserDefaults.standard.object(forKey: "controlEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(controlEnabled, forKey: "controlEnabled") }
     }
+    /// iPhone Mirroring's "Always Show Toolbar": the bar stays up instead of showing only under the pointer.
+    private(set) var alwaysShowToolbar = UserDefaults.standard.bool(forKey: "alwaysShowToolbar") {
+        didSet { UserDefaults.standard.set(alwaysShowToolbar, forKey: "alwaysShowToolbar") }
+    }
     var soundMuted = UserDefaults.standard.bool(forKey: "soundMuted") {
         didSet { UserDefaults.standard.set(soundMuted, forKey: "soundMuted"); capture.soundVolume = soundMuted ? 0 : 1 }
     }
@@ -101,7 +105,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         window.center()
         window.setFrameAutosaveName("MirrorcordMain")
         sizeWindow(keepLongSide: nil, animate: false)   // the saved frame keeps its place; the shape is the phone's
-        setBar(visible: false, animated: false)
+        setBar(visible: alwaysShowToolbar, animated: false)
         applyKeepOnTop()
         wire()
     }
@@ -165,8 +169,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         mirror.previewLayer.session = capture.session
         content.addSubview(mirror)
 
-        let home = BarButton("house", "Home Screen (⇧⌘H)", target: self, action: #selector(pressHome))
-        let switcher = BarButton("square.on.square", "App Switcher (⌃⇧⌘H)", target: self, action: #selector(openAppSwitcher))
+        // iPhone Mirroring's two buttons, with its symbols where this macOS has them.
+        let home = BarButton(["app.grid.3x3", "square.grid.3x3"], "Home Screen (⌘1)", target: self, action: #selector(pressHome))
+        let switcher = BarButton(["iphone.app.switcher", "square.on.square"], "App Switcher (⌘2)", target: self,
+                                 action: #selector(openAppSwitcher))
         phoneButtons = [home, switcher]
         moreButton = BarButton("ellipsis.circle", "More", target: self, action: #selector(showMoreMenu(_:)))
         controlButton = BarButton("hand.tap", "Control iPhone (⌘K)", target: self, action: #selector(toggleControl))
@@ -203,11 +209,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func pointer(inside: Bool) {
         pointerInside = inside
         hideBarWork?.cancel()
-        if inside {
+        if inside || alwaysShowToolbar {
             setBar(visible: true, animated: true)
         } else {
             let work = DispatchWorkItem { [weak self] in
-                guard let self, !self.pointerInside, !self.moreMenuOpen else { return }
+                guard let self, !self.pointerInside, !self.moreMenuOpen, !self.alwaysShowToolbar else { return }
                 self.setBar(visible: false, animated: true)
             }
             hideBarWork = work
@@ -252,6 +258,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         }
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
         let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        add("Spotlight", #selector(openSpotlight), "3")
+        add("Control Center", #selector(openControlCenter), "4")
+        menu.addItem(.separator())
         add("Volume Up", #selector(volumeUp), up)
         add("Volume Down", #selector(volumeDown), down)
         add("Lock", #selector(lockPhone), "l")
@@ -416,11 +425,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         switch state {
         case .askingPermission:
             mirror.isLive = false
-            mirror.showEmptyState(symbol: "hand.raised", title: "Allow Camera access",
+            mirror.showEmptyState(symbol: "hand.raised", title: "Allow Camera Access",
                                   detail: "macOS shows a USB iPhone's screen as a camera. Click OK when macOS asks.", busy: true)
         case .permissionDenied:
             mirror.isLive = false
-            mirror.showEmptyState(symbol: "video.slash", title: "Camera access is off",
+            mirror.showEmptyState(symbol: "video.slash", title: "Camera Access Is Off",
                                   detail: "Turn on Mirrorcord in System Settings > Privacy & Security > Camera, then reopen Mirrorcord.",
                                   button: ("Open Camera Settings", {
                                       NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
@@ -429,7 +438,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.isLive = false
             source = .none
             if connection == .cable {
-                mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your iPhone",
+                mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your iPhone",
                                       detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.",
                                       button: ("Use Wi-Fi Instead", { [weak self] in self?.use(.wifi) }), busy: true)
             } else {
@@ -456,7 +465,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             noteLiveSession()
         case .failed(let message):
             mirror.isLive = false
-            mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Couldn't show the iPhone",
+            mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to iPhone",
                                   detail: message, button: ("Try Again", { [weak self] in self?.capture.reconnect() }))
         }
         refreshControlUI()
@@ -596,12 +605,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let useCable: (String, () -> Void) = ("Use the Cable Instead", { [weak self] in self?.use(.cable) })
         switch cableNews {
         case .untrusted:
-            mirror.showEmptyState(symbol: "iphone", title: "Unlock your iPhone",
+            mirror.showEmptyState(symbol: "iphone", title: "Unlock Your iPhone",
                                   detail: "If it asks whether to trust this Mac, tap Trust. Mirrorcord carries on by itself.",
                                   busy: true)
             return
         case .needsWiFiSwitch(let udid, _):
-            mirror.showEmptyState(symbol: "wifi", title: "Turn on Wi-Fi for your \(modelName)?",
+            mirror.showEmptyState(symbol: "wifi", title: "Turn On Wi-Fi for Your \(modelName)?",
                                   detail: "Mirrorcord turns on \u{201C}Show this iPhone when on Wi-Fi\u{201D} on the iPhone, the same switch as in Finder. Then you can unplug the cable: the iPhone shows up whenever it's on the same Wi-Fi network as this Mac.",
                                   button: ("Turn On Wi-Fi", { [weak self] in self?.enableWiFiOnPhone(udid: udid) }))
             return
@@ -609,27 +618,27 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             break
         }
         guard let phone = knownPhone else {
-            mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your iPhone once",
+            mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your iPhone Once",
                                   detail: "To set up Wi-Fi, connect the iPhone to this Mac with a USB cable, just this once. Unlock it, and tap Trust if it asks.",
                                   button: useCable, busy: true)
             return
         }
         switch wifiState {
         case .off, .searching, .live:
-            mirror.showEmptyState(symbol: "wifi", title: "Looking for your \(modelName)…",
-                                  detail: "Keep it unlocked, on the same Wi-Fi network as this Mac.", busy: true)
+            // Like iPhone Mirroring: "Connecting to" from the start, while it looks.
+            mirror.showConnecting(to: modelName)
         case .notFound:
-            mirror.showEmptyState(symbol: "wifi.exclamationmark", title: "Can't find your \(modelName) on Wi-Fi",
-                                  detail: "Make sure it's unlocked and on the same Wi-Fi network as this Mac. Still looking…\n\nIf it never shows up, plug it in with the cable once: Mirrorcord checks its Wi-Fi setting.",
+            mirror.showEmptyState(symbol: "iphone", title: "iPhone Not Found",
+                                  detail: "Make sure \u{201C}\(modelName)\u{201D} is near your Mac, powered on, recently unlocked, and on the same Wi-Fi network as this Mac. Still looking…\n\nIf it never shows up, plug it in with the cable once: Mirrorcord checks its Wi-Fi setting.",
                                   button: useCable, busy: true)
         case .needsCable:
-            mirror.showEmptyState(symbol: "cable.connector", title: "Plug in your \(modelName) once",
+            mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your \(modelName) Once",
                                   detail: "To use Wi-Fi, this Mac needs to meet the iPhone over the cable first. Plug it in, unlock it, and tap Trust if it asks.",
                                   button: useCable, busy: true)
         case .connecting:
             mirror.showConnecting(to: modelName)
         case .failed(_, let message):
-            mirror.showEmptyState(symbol: "exclamationmark.triangle", title: "Can't show your \(modelName) over Wi-Fi",
+            mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to iPhone",
                                   detail: message, button: useCable)
         }
     }
@@ -699,7 +708,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// Turns on the phone's "Show this iPhone when on Wi-Fi", over the cable. Only when the user clicks Turn On Wi-Fi.
     private func enableWiFiOnPhone(udid: String) {
         let wanted = RemoteControl.normalize(udid)
-        mirror.showEmptyState(symbol: "wifi", title: "Turning on Wi-Fi…", detail: "Keep the cable in for a moment.", busy: true)
+        mirror.showEmptyState(symbol: "wifi", title: "Turning On Wi-Fi…", detail: "Keep the cable in for a moment.", busy: true)
         Task.detached { [weak self] in
             var failure: String?
             do {
@@ -867,6 +876,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func pressHome() { remote.press(.home) }
     @objc func openAppSwitcher() { remote.openAppSwitcher() }
+    @objc func openSpotlight() { remote.openSpotlight() }
+    @objc func openControlCenter() { remote.openControlCenter(hasHomeButton: mirror.spec.hasHomeButton) }
     @objc func volumeUp() { remote.press(.volumeUp) }
     @objc func volumeDown() { remote.press(.volumeDown) }
     @objc func lockPhone() { remote.lockPhone() }
@@ -1089,10 +1100,35 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 
+    /// 1 Mac point = 1 iPhone point.
     @objc func actualSize() {
-        // 1 Mac point = 1 iPhone point (the iPhone screen at 2x is shown at its natural size).
+        let points = mirror.spec.screenPoints
         let video = mirror.videoSize
-        sizeWindow(keepLongSide: max(video.width, video.height) / 2)
+        sizeWindow(keepLongSide: points.height > 0 ? max(points.width, points.height) : max(video.width, video.height) / 2)
+    }
+
+    /// The phone's present long side on the Mac, in points.
+    private var phoneLongSide: CGFloat { max(mirror.bounds.width, mirror.bounds.height) }
+
+    @objc func zoomIn() { sizeWindow(keepLongSide: phoneLongSide * 1.2) }
+    @objc func zoomOut() { sizeWindow(keepLongSide: max(phoneLongSide / 1.2, 280)) }
+
+    /// The phone as big on this Mac's screen as it is in your hand.
+    @objc func iPhoneSize() {
+        guard let screen = window?.screen ?? NSScreen.main,
+              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
+        let millimetres = CGDisplayScreenSize(CGDirectDisplayID(number.uint32Value))
+        guard millimetres.width > 10 else { actualSize(); return }
+        let pointsPerInch = screen.frame.width / (millimetres.width / 25.4)
+        let type = mirror.deviceInfo?.productType ?? UserDefaults.standard.string(forKey: Self.lastProductTypeKey)
+        let inches = mirror.spec.screenHeightInches(productType: type)
+        Log.info(String(format: "iPhone Size: %.2f in tall, %.0f points per inch here", inches, pointsPerInch))
+        sizeWindow(keepLongSide: inches * pointsPerInch)
+    }
+
+    @objc func toggleAlwaysShowToolbar() {
+        alwaysShowToolbar.toggle()
+        pointer(inside: pointerInside)
     }
 
     func validate(_ item: NSMenuItem) -> Bool {
@@ -1104,9 +1140,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case #selector(toggleRealStatusBar): item.state = mirror.showsRealStatusBar ? .on : .off
         case #selector(useNativeEngine): item.state = RemoteControl.Engine.current == .native ? .on : .off
         case #selector(usePythonEngine): item.state = RemoteControl.Engine.current == .python ? .on : .off
-        case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone):
+        case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone),
+             #selector(openSpotlight), #selector(openControlCenter):
             return remote.state.isReady
-        case #selector(saveScreenshot), #selector(actualSize):
+        case #selector(toggleAlwaysShowToolbar): item.state = alwaysShowToolbar ? .on : .off
+        case #selector(saveScreenshot), #selector(actualSize), #selector(zoomIn), #selector(zoomOut), #selector(iPhoneSize):
             if source == .wifi { return true }
             if case .live = capture.state { return true }
             return false

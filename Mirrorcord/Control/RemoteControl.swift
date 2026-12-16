@@ -436,6 +436,26 @@ final class RemoteControl {
         helperSend(["op": "doubleHome"], kind: "button")
     }
 
+    /// Spotlight (iPhone Mirroring's ⌘3): to the Home Screen, then a swipe down from the middle.
+    func openSpotlight() {
+        guard usesWDA || state.isReady else { hintNotReady(); return }
+        press(.home)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            self?.drag(normalizedPath: [TouchSample(x: 0.5, y: 0.32, t: 0), TouchSample(x: 0.5, y: 0.42, t: 0.08),
+                                        TouchSample(x: 0.5, y: 0.58, t: 0.22)])
+        }
+    }
+
+    /// Control Center (iPhone Mirroring's ⌘4): up from the bottom edge on a phone with a Home button, down from the
+    /// top right corner on one without.
+    func openControlCenter(hasHomeButton: Bool) {
+        guard usesWDA || state.isReady else { hintNotReady(); return }
+        let path = hasHomeButton
+            ? [TouchSample(x: 0.5, y: 0.997, t: 0), TouchSample(x: 0.5, y: 0.9, t: 0.06), TouchSample(x: 0.5, y: 0.55, t: 0.3)]
+            : [TouchSample(x: 0.9, y: 0.004, t: 0), TouchSample(x: 0.9, y: 0.1, t: 0.06), TouchSample(x: 0.9, y: 0.45, t: 0.3)]
+        drag(normalizedPath: path)
+    }
+
     func lockPhone() {
         if usesWDA { enqueue(.lock); return }
         helperSend(["op": "button", "name": "lock"], kind: "button")

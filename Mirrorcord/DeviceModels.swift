@@ -6,6 +6,19 @@ import Foundation
 struct DeviceSpec: Equatable {
     enum Kind: Equatable { case phone, pad }
 
+    /// A phone with a Home button (16:9: SE, 6s to 8 Plus), not Face ID.
+    var hasHomeButton: Bool { kind == .phone && screenPoints.height / max(screenPoints.width, 1) < 1.9 }
+
+    /// The screen's real height, in inches: iOS points are about 1/163 inch on 2x phones (and the iPad mini), a little
+    /// larger on 3x ones and other iPads.
+    func screenHeightInches(productType: String?) -> CGFloat {
+        let long = max(screenPoints.width, screenPoints.height)
+        let twoX: Set<String> = ["iPhone8,1", "iPhone8,4", "iPhone9,1", "iPhone9,3", "iPhone10,1", "iPhone10,4",
+                                 "iPhone11,8", "iPhone12,1", "iPhone12,8", "iPhone14,6"]
+        if kind == .pad { return long / ((productType ?? "").hasPrefix("iPad14,1") || (productType ?? "").hasPrefix("iPad11,1") ? 163 : 132) }
+        return long / (twoX.contains(productType ?? "") || productType == nil && long <= 667 ? 163 : 153.5)
+    }
+
     enum Cutout: Equatable {
         case none
         /// The notch (iPhone X to 14, 16e), its width in screen points.
