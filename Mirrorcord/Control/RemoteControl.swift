@@ -102,7 +102,8 @@ final class RemoteControl {
         if s == "usb" { return URL(string: "usb://")! }
         return URL(string: s)
     }
-    private var usesWDA: Bool { wdaURL != nil }
+    /// The old WebDriverAgent engine, which gets whole gestures instead of a live finger.
+    var usesWDA: Bool { wdaURL != nil }
 
     init() {
         let stats = self.stats

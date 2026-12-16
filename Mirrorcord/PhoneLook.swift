@@ -133,7 +133,8 @@ enum PhoneWallpaper {
             .appendingPathComponent("Mirrorcord/Wallpapers")
     }
 
-    /// The real wallpaper, if it's on this Mac: at most 1400 pixels tall, enough for the window on a Retina screen.
+    /// The real wallpaper, if it's on this Mac, frosted (blurred, a little richer in colour) as it is behind iPhone
+    /// Mirroring's "Connecting": the picture sharpens in over it when it comes.
     private static func exact(_ version: Int) -> Look? {
         guard let folder else { return nil }
         for ext in ["png", "jpg", "jpeg", "heic"] {
@@ -141,7 +142,7 @@ enum PhoneWallpaper {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                       kCGImageSourceCreateThumbnailFromImageAlways: true,
-                      kCGImageSourceThumbnailMaxPixelSize: 1400,
+                      kCGImageSourceThumbnailMaxPixelSize: 700,   // plenty, frosted
                       kCGImageSourceCreateThumbnailWithTransform: true,
                   ] as CFDictionary) else { continue }
             // Its colours on the same 8 x 16 grid, to choose the text colour.
@@ -161,9 +162,21 @@ enum PhoneWallpaper {
                 })
             }
             Log.info("waiting screen: the real iOS \(version) wallpaper, from \(url.lastPathComponent)")
-            return Look(image: image, isLight: isLight(rows))
+            return Look(image: frosted(image) ?? image, isLight: isLight(rows))
         }
         return nil
+    }
+
+    /// Blurred to about a fortieth of its height, with a touch more colour, like iOS's frosted glass.
+    private static func frosted(_ image: CGImage) -> CGImage? {
+        let input = CIImage(cgImage: image)
+        let extent = input.extent
+        let blurred = input.clampedToExtent().applyingGaussianBlur(sigma: Double(extent.height) / 40)
+        let rich = blurred.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.2,
+                                                                          kCIInputBrightnessKey: 0.02])
+        return CIContext(options: [.cacheIntermediates: false])
+            .createCGImage(rich.cropped(to: extent), from: extent, format: .RGBA8,
+                           colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     }
 
     /// Light or dark where the text goes (a little above the middle): rows 4-9, columns 2-5 of an 8 x 16 grid.

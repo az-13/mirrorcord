@@ -101,6 +101,10 @@ final class MirrorView: NSView {
     private var scrollOffset: CGPoint = .zero
     /// True once a trackpad swipe has put its finger down on the iPhone (it's then streamed live, like a drag).
     private var scrollFingerDown = false
+    /// A trackpad flick too short to swipe on its own, waiting to see whether macOS's momentum follows.
+    private var pendingFlick: (start: TouchSample, dx: Double, dy: Double, time: TimeInterval)?
+    /// A swipe is being carried on to its minimum length; the next one waits for it to lift.
+    private var finishingSwipe = false
     /// A trackpad pinch in progress: where it's centred (view points) and how far it has opened (1 = as it started).
     private var pinchCenter: CGPoint?
     private var pinchScale: CGFloat = 1
@@ -347,10 +351,35 @@ final class MirrorView: NSView {
 
     // MARK: Trackpad / wheel scroll = swipe
 
+    /// Trackpad swipes have to be real swipes on the iPhone. A quick flick is mostly macOS's momentum, which isn't
+    /// sent (iOS adds its own), so on its own it moves only a few points: the finger would go down and lift almost in
+    /// place, and iOS would take it as a tap, opening whatever was under the pointer. So the finger goes down only
+    /// after a real move, every swipe travels at least `swipeMinPoints` before it lifts, and a flick that's too short
+    /// becomes a short swipe the way it was going, if macOS's momentum shows it was meant.
+    static let swipeStartPoints: CGFloat = 8
+    static let swipeMinPoints: CGFloat = 28
+    static let flickPoints: CGFloat = 60
+
+    /// The distance between two normalized points, in the iPhone's own points.
+    private func phonePoints(_ a: TouchSample, _ b: TouchSample) -> CGFloat {
+        let size = spec.screenPoints
+        let landscape = videoRect.width > videoRect.height
+        let w = landscape ? max(size.width, size.height) : min(size.width, size.height)
+        let h = landscape ? min(size.width, size.height) : max(size.width, size.height)
+        return hypot(CGFloat(b.x - a.x) * w, CGFloat(b.y - a.y) * h)
+    }
+
     override func scrollWheel(with event: NSEvent) {
         guard isLive, remote != nil else { return }
         direct.noteInput()
-        if !event.momentumPhase.isEmpty { return }   // ignore macOS's inertia; iOS adds its own
+        if !event.momentumPhase.isEmpty {
+            // macOS's inertia isn't sent (iOS adds its own), but its start shows a short flick was meant.
+            if event.momentumPhase.contains(.began), let flick = pendingFlick, event.timestamp - flick.time < 0.25 {
+                sendFlick(flick)
+            }
+            pendingFlick = nil
+            return
+        }
         if pinchCenter != nil { return }   // two fingers on the trackpad are pinching, not swiping
         let p = convert(event.locationInWindow, from: nil)
         let r = videoRect
@@ -358,6 +387,7 @@ final class MirrorView: NSView {
         if event.hasPreciseScrollingDeltas, !event.phase.isEmpty {
             if event.phase.contains(.began) || event.phase.contains(.mayBegin) || scrollPath.isEmpty {
                 liftScrollFinger()   // a gesture that never ended (focus lost mid-swipe) mustn't leave a finger down
+                pendingFlick = nil
                 beginScroll(at: p, timestamp: event.timestamp)
             }
             // Trackpad: the iPhone finger moves the way your fingers move (fingers down = swipe down, e.g. Search),
@@ -366,7 +396,8 @@ final class MirrorView: NSView {
             addScroll(dx: event.scrollingDeltaX * sign, dy: event.scrollingDeltaY * sign, timestamp: event.timestamp)
             // Live, like a mouse drag: the finger goes down once your fingers have moved a few points (so resting
             // them on the trackpad never taps), then follows every event, and lifts when they leave the trackpad.
-            if !scrollFingerDown, hypot(scrollOffset.x, scrollOffset.y) >= 3, let start = scrollPath.first {
+            if !scrollFingerDown, !finishingSwipe, let start = scrollPath.first, let last = scrollPath.last,
+               phonePoints(start, last) >= Self.swipeStartPoints {
                 scrollFingerDown = true
                 remote?.liveTouch(.down, atNormalized: CGPoint(x: start.x, y: start.y))
             }
@@ -375,7 +406,12 @@ final class MirrorView: NSView {
             }
             if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
                 let path = scrollPath
-                liftScrollFinger()
+                if scrollFingerDown {
+                    finishSwipe()
+                } else if event.phase.contains(.ended), remote?.usesWDA == false, let start = path.first,
+                          let last = path.last, phonePoints(start, last) >= 0.5 {
+                    pendingFlick = (start, last.x - start.x, last.y - start.y, event.timestamp)
+                }
                 // WebDriverAgent can't stream a finger, so it gets the whole swipe once it's over.
                 if path.count >= 2, hypot(scrollOffset.x, scrollOffset.y) > 4 {
                     remote?.mouseGestureEnded(.drag(path: RemoteControl.simplify(path)))
@@ -445,6 +481,44 @@ final class MirrorView: NSView {
         guard scrollFingerDown else { return }
         scrollFingerDown = false
         if let last = scrollPath.last { remote?.liveTouch(.up, atNormalized: CGPoint(x: last.x, y: last.y)) }
+    }
+
+    /// Lifts the swipe's finger, first carrying it on the way it was going if it hasn't gone `swipeMinPoints` yet, over
+    /// a few frames, so iOS sees a swipe, not a tap.
+    private func finishSwipe() {
+        guard scrollFingerDown, let start = scrollPath.first, let last = scrollPath.last else { liftScrollFinger(); return }
+        let distance = phonePoints(start, last)
+        guard distance > 0.01, distance < Self.swipeMinPoints else {
+            Log.info(String(format: "swipe: %.0f pt", distance))
+            liftScrollFinger()
+            return
+        }
+        Log.info(String(format: "swipe: %.0f pt, carried on to %.0f", distance, Self.swipeMinPoints))
+        let k = Double(Self.swipeMinPoints / distance)
+        scrollFingerDown = false   // this swipe's own steps finish it
+        finishingSwipe = true
+        for (i, f) in [0.4, 0.75, 1.0].enumerated() {
+            let p = CGPoint(x: min(max(start.x + (last.x - start.x) * (1 + (k - 1) * f), 0), 1),
+                            y: min(max(start.y + (last.y - start.y) * (1 + (k - 1) * f), 0), 1))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.016 * Double(i + 1)) { [weak self] in
+                self?.remote?.liveTouch(.move, atNormalized: p)
+                if f == 1.0 {
+                    self?.remote?.liveTouch(.up, atNormalized: p)
+                    self?.finishingSwipe = false
+                }
+            }
+        }
+    }
+
+    /// A flick too short to swipe on its own: a short swipe the way it went (the iPhone adds its own inertia).
+    private func sendFlick(_ flick: (start: TouchSample, dx: Double, dy: Double, time: TimeInterval)) {
+        let unit = phonePoints(flick.start, TouchSample(x: flick.start.x + flick.dx, y: flick.start.y + flick.dy, t: 0))
+        guard unit > 0 else { return }
+        let k = Double(Self.flickPoints / unit)
+        let end = TouchSample(x: min(max(flick.start.x + flick.dx * k, 0), 1), y: min(max(flick.start.y + flick.dy * k, 0), 1), t: 0.07)
+        let mid = TouchSample(x: (flick.start.x + end.x) / 2, y: (flick.start.y + end.y) / 2, t: 0.035)
+        Log.info(String(format: "swipe: a %.0f pt flick, sent as a %.0f pt swipe", unit, Self.flickPoints))
+        remote?.drag(normalizedPath: [TouchSample(x: flick.start.x, y: flick.start.y, t: 0), mid, end])
     }
 
     private func beginScroll(at p: CGPoint, timestamp: TimeInterval) {
