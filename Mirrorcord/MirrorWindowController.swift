@@ -156,6 +156,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func buildContent() {
         guard let content = window?.contentView as? PhoneWindowRoot else { return }
         content.wantsLayer = true
+        // The whole window is one continuously-rounded shape, and the content view clips the phone AND the toolbar
+        // strip to it. That way the short glass strip can't leave a square corner poking past the window's rounding
+        // (a 28pt strip can't round itself to a 40pt radius), and the picture is clipped just once.
+        content.layer?.masksToBounds = true
+        content.layer?.cornerCurve = .continuous
         content.onHover = { [weak self] inside in self?.pointer(inside: inside) }
 
         // iPhone Mirroring fills the whole window with the phone (full-bleed) and overlays the toolbar on its top on
@@ -171,10 +176,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         chrome.blendingMode = .withinWindow
         chrome.material = .hudWindow
         chrome.state = .active
-        chrome.wantsLayer = true
-        chrome.layer?.cornerCurve = .continuous
-        chrome.layer?.masksToBounds = true
-        chrome.layer?.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        chrome.wantsLayer = true   // the content view rounds it along with the phone, so it needs no corners of its own
         chrome.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(chrome)
 
@@ -312,11 +314,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     /// The phone's rounded corners, matched to the model and the window's size.
     private func updateCorners() {
-        let width = mirror.bounds.width > 0 ? mirror.bounds.width : (window?.frame.width ?? 360)
-        let radius = mirror.spec.windowCornerRadius(forWidth: width)
-        guard abs(radius - mirror.cornerRadius) > 0.25 || chrome.layer?.cornerRadius != radius else { return }
-        mirror.cornerRadius = radius
-        chrome.layer?.cornerRadius = radius
+        guard let content = window?.contentView as? PhoneWindowRoot else { return }
+        let b = mirror.bounds
+        let short = min(b.width, b.height) > 0 ? min(b.width, b.height) : (window?.frame.width ?? 360)
+        let radius = mirror.spec.windowCornerRadius(forShortSide: short)
+        guard abs(radius - (content.layer?.cornerRadius ?? -1)) > 0.25 else { return }
+        content.layer?.cornerRadius = radius   // rounds the phone and the toolbar strip together, as one window shape
+        mirror.cornerRadius = radius           // kept in step for the empty-state card and the reveal
         window?.invalidateShadow()
     }
 

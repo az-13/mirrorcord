@@ -111,8 +111,8 @@ final class MirrorView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor   // black once the picture is live
-        layer?.masksToBounds = true
-        layer?.cornerRadius = cornerRadius
+        // The window's content view clips the phone to the rounded shape, so the picture layer itself no longer masks:
+        // one clip instead of two (cheaper on a weak GPU) and no square corner where the toolbar strip overlays it.
         layer?.cornerCurve = .continuous
         previewLayer.videoGravity = .resizeAspect
         previewLayer.backgroundColor = NSColor.black.cgColor

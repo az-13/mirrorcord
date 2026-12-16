@@ -30,9 +30,11 @@ extension DeviceSpec {
 
     /// The corner radius of the window's phone, in Mac points, for a picture `width` points wide. Square screens
     /// still get the softly rounded corners of a Mac window.
-    func windowCornerRadius(forWidth width: CGFloat) -> CGFloat {
-        let scale = width / max(1, min(screenPoints.width, screenPoints.height))
-        return max(screenCornerRadius * scale, 12)
+    func windowCornerRadius(forShortSide short: CGFloat) -> CGFloat {
+        let scale = short / max(1, min(screenPoints.width, screenPoints.height))
+        // A generous floor, about 12% of the short side, so every phone gets iPhone Mirroring's clearly rounded
+        // shape — even square-screened ones like the SE, which would otherwise show near-square Mac corners.
+        return max(screenCornerRadius * scale, short * 0.12)
     }
 }
 
