@@ -11,6 +11,12 @@ import UniformTypeIdentifiers
 final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// The bar above the phone, where the window's close, minimize and zoom buttons sit.
     static let barHeight: CGFloat = 28
+    /// The floating control island: lifted this far off the window's bottom edge, its glass inset this much around the
+    /// buttons, with continuously-rounded (squircle) corners of this radius — so it covers a sliver of the picture
+    /// instead of the whole width, and the phone's bottom row stays clear and tappable.
+    static let barBottomMargin: CGFloat = 8
+    static let barHPadding: CGFloat = 12
+    static let barCornerRadius: CGFloat = 12
     /// iPhone Mirroring's chrome timing: one symmetric 0.28 s fade, and the bar lingers 2 s after you stop before it
     /// hides (0 would mean never hide — the Always Show Toolbar path).
     static let chromeFade: CFTimeInterval = 0.28
@@ -23,6 +29,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private let mirror = MirrorView()
     /// Behind the bar: the dark glass of the window's frame, shown with the bar.
     private let chrome = NSVisualEffectView()
+    /// A twin frosted squircle tucked into the top-left behind the window buttons, so the controls read as a matching
+    /// pair of islands (this and the bottom bar) rather than bare dots on the picture. Fades with the bar.
+    private let topChrome = NSVisualEffectView()
     private let bar = PhoneBar()
     /// Only there when control needs attention (off, connecting, failed): nothing shows when all is well.
     private var controlButton: BarButton!
@@ -178,17 +187,38 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         mirror.previewLayer.session = capture.session
         content.addSubview(mirror)
 
-        // A translucent strip that frosts the bottom of the phone behind the toolbar (like Apple's Material), rounded
-        // at the bottom to follow the window and square at the top. It fades in and out with the toolbar. The material is
-        // the lighter, more see-through .titlebar rather than the heavy near-opaque .hudWindow, so the iPhone's own
-        // status bar (clock/battery) reads through the strip instead of being blacked out — the way iPhone Mirroring's
-        // light titlebar leaves the time and battery legible while the toolbar is up.
+        // A translucent, continuously-rounded glass island that frosts the picture behind the toolbar buttons (like
+        // Apple's Material), floated up off the bottom edge and only as wide as the buttons — so it covers a sliver of
+        // the picture instead of the whole width, leaving the phone's bottom row clear and tappable. It fades in and out
+        // with the toolbar. The material is the lighter, more see-through .titlebar rather than the heavy near-opaque
+        // .hudWindow, so what's behind it still reads through, the way iPhone Mirroring's light titlebar stays legible.
         chrome.blendingMode = .withinWindow
         chrome.material = .titlebar
         chrome.state = .active
-        chrome.wantsLayer = true   // the content view rounds it along with the phone, so it needs no corners of its own
+        chrome.wantsLayer = true
+        // Its own continuously-rounded (squircle) corners: the island floats clear of the window edges now, so the
+        // content view's rounding no longer shapes it. A faint rim seals the glass against the picture behind it.
+        chrome.layer?.cornerRadius = Self.barCornerRadius
+        chrome.layer?.cornerCurve = .continuous
+        chrome.layer?.masksToBounds = true
+        chrome.layer?.borderWidth = 0.5
+        chrome.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
         chrome.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(chrome)
+
+        // The matching top-left island, behind the traffic lights: same frosted glass and squircle corners, its own
+        // top-left corner following the window's rounded corner (the content view clips it), the others squircle.
+        topChrome.blendingMode = .withinWindow
+        topChrome.material = .titlebar
+        topChrome.state = .active
+        topChrome.wantsLayer = true
+        topChrome.layer?.cornerRadius = Self.barCornerRadius
+        topChrome.layer?.cornerCurve = .continuous
+        topChrome.layer?.masksToBounds = true
+        topChrome.layer?.borderWidth = 0.5
+        topChrome.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        topChrome.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(topChrome)
 
         // The toolbar is exactly these, centred along the bottom bar: Home, App Switcher, and iPhone Size. Everything
         // else Mirrorcord keeps in the menu bar. (Its own SF Symbols where this macOS has them.)
@@ -199,16 +229,14 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                             "iPhone Size (⌘9)", target: self, action: #selector(iPhoneSize))
         phoneButtons = [home, switcher]
         controlButton = BarButton("hand.tap", "Control iPhone (⌘K)", target: self, action: #selector(toggleControl))
-        let leadingButtons = NSStackView(views: [home, switcher, fit])
-        leadingButtons.orientation = .horizontal
-        leadingButtons.spacing = 9   // iPhone Mirroring's toolbar item spacing
-        leadingButtons.translatesAutoresizingMaskIntoConstraints = false
-        bar.addSubview(leadingButtons)
-        // The control button stays hidden while control just works (like Apple showing nothing), so the everyday
-        // toolbar reads as just Home / App Switcher / iPhone Size. It only appears, at the trailing edge, when control
-        // needs a look — a state iPhone Mirroring never has.
-        controlButton.translatesAutoresizingMaskIntoConstraints = false
-        bar.addSubview(controlButton)
+        // One centred row inside the floating island: Home, App Switcher, iPhone Size. The control button is the last
+        // item but stays collapsed out of the stack while control just works (like Apple showing nothing), so the
+        // everyday island reads as just the three — and the glass hugs whatever is showing.
+        let controls = NSStackView(views: [home, switcher, fit, controlButton])
+        controls.orientation = .horizontal
+        controls.spacing = 9   // iPhone Mirroring's toolbar item spacing
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(controls)
         bar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(bar)
 
@@ -218,20 +246,25 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             mirror.topAnchor.constraint(equalTo: content.topAnchor),
             mirror.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            // The toolbar glass and the buttons overlay the BOTTOM strip, leaving the phone's status bar clear up top.
-            chrome.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            chrome.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            chrome.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            chrome.heightAnchor.constraint(equalToConstant: Self.barHeight),
-            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            // A compact control island: centred along the bottom, floated up off the edge, the glass hugging the
+            // buttons so it covers a sliver of the picture instead of the whole width (the phone's bottom row stays
+            // clear and tappable). The phone's own status bar stays clear up top, as before.
+            bar.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.barBottomMargin),
             bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
-            // Centred along the bottom bar, like a phone's own controls, rather than tucked past the traffic lights.
-            leadingButtons.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
-            leadingButtons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            controlButton.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
-            controlButton.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            controls.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            controls.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: Self.barHPadding),
+            controls.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -Self.barHPadding),
+            // The glass island sits exactly behind the buttons.
+            chrome.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
+            chrome.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+            chrome.topAnchor.constraint(equalTo: bar.topAnchor),
+            chrome.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+            // The twin island hugs the top-left corner, wide enough to sit behind the three traffic lights.
+            topChrome.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 3),
+            topChrome.topAnchor.constraint(equalTo: content.topAnchor, constant: 3),
+            topChrome.widthAnchor.constraint(equalToConstant: 74),
+            topChrome.heightAnchor.constraint(equalToConstant: Self.barHeight),
         ])
         refreshControlUI()
         layoutTrafficLights()
@@ -274,12 +307,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         barShown = visible
         let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
         let alpha: CGFloat = visible ? 1 : 0
-        if visible { lights.forEach { $0.isHidden = false }; bar.isHidden = false; chrome.isHidden = false; layoutTrafficLights() }
+        if visible { lights.forEach { $0.isHidden = false }; bar.isHidden = false; chrome.isHidden = false; topChrome.isHidden = false; layoutTrafficLights() }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = animated ? Self.chromeFade : 0
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             bar.animator().alphaValue = alpha
             chrome.animator().alphaValue = alpha
+            topChrome.animator().alphaValue = alpha
             lights.forEach { $0.animator().alphaValue = alpha }
         }, completionHandler: { [weak self] in
             guard let self, let window = self.window else { return }
@@ -288,6 +322,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                 lights.forEach { $0.isHidden = true }
                 self.bar.isHidden = true
                 self.chrome.isHidden = true
+                self.topChrome.isHidden = true
             }
             window.invalidateShadow()
         })
