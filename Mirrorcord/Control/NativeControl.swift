@@ -275,8 +275,11 @@ final class NativeControl: ControlBackend {
             // sent through the iPhone's clipboard and pasted with ⌘V, like iPhone Mirroring's non-ASCII input. A run of
             // consecutive non-ASCII characters is pasted in one go; interleaved order with typed text is preserved.
             var pasteRun = ""
+            var shiftHeld = false
+            func releaseShift() throws { if shiftHeld { try keyboard.send([]); shiftHeld = false } }
             func flushPaste() throws {
                 guard !pasteRun.isEmpty else { return }
+                try releaseShift()
                 try pasteViaClipboard(pasteRun, device: device, keyboard: keyboard)
                 pasteRun = ""
             }
@@ -284,16 +287,29 @@ final class NativeControl: ControlBackend {
                 if let (usage, shift) = VirtualKeyboard.usage(for: character) {
                     try flushPaste()
                     if shift {
-                        try keyboard.send([VirtualKeyboard.leftShift])
+                        // Shift must go down in its own report before the key, or iOS drops it and the capital
+                        // comes out lower-case. But re-tapping Shift for every character in a run of capitals is
+                        // what iOS latches into Caps Lock. So press Shift once and HOLD it down across the whole
+                        // run — each key goes down and up underneath it — releasing on a lower-case key or the end.
+                        if !shiftHeld {
+                            try keyboard.send([VirtualKeyboard.leftShift])
+                            Thread.sleep(forTimeInterval: 0.02)
+                            shiftHeld = true
+                        }
+                        try keyboard.send([VirtualKeyboard.leftShift, usage])
                         Thread.sleep(forTimeInterval: 0.03)
-                        try keyboard.press([VirtualKeyboard.leftShift, usage])
+                        try keyboard.send([VirtualKeyboard.leftShift])   // key up, Shift still held
+                        Thread.sleep(forTimeInterval: 0.012)
                     } else {
+                        try releaseShift()
                         try keyboard.press([usage])
                     }
                 } else {
+                    try releaseShift()
                     pasteRun.append(character)
                 }
             }
+            try releaseShift()
             try flushPaste()
         case "typekey":
             // One physical key press (usage + optional Shift). The iPhone applies its OWN keyboard layout, so a UK
@@ -303,8 +319,10 @@ final class NativeControl: ControlBackend {
             let shift = (message["shift"] as? Bool) ?? ((message["shift"] as? NSNumber)?.boolValue ?? false)
             if usage != 0 {
                 if shift {
+                    // Shift down in its own report first so iOS applies it — a simultaneous Shift+key chord is
+                    // dropped to lower-case — then the key under it, then release both together.
                     try keyboard.send([VirtualKeyboard.leftShift])
-                    Thread.sleep(forTimeInterval: 0.03)
+                    Thread.sleep(forTimeInterval: 0.02)
                     try keyboard.press([VirtualKeyboard.leftShift, usage])
                 } else {
                     try keyboard.press([usage])
