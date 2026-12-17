@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { self?.onboarding = nil }
         }
         onboarding = controller
-        controller.window?.center()
+        controller.window?.centerOnBuiltInScreen()
         controller.showWindow(nil)
     }
 

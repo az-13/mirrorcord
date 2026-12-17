@@ -2,9 +2,11 @@ import AppKit
 import AVFoundation
 import UniformTypeIdentifiers
 
-/// The one window, shaped like the phone: the live screen with the phone's rounded corners, and above it a bar
-/// (the window's buttons, Home Screen, App Switcher and a menu of the rest) that shows while the pointer is over the
-/// window. While there's no picture, frosted glass with "Connecting to…" or a short message fills the phone.
+/// The one window, shaped like the phone: the live screen with the phone's rounded corners, and below it a bar
+/// (Home Screen, App Switcher and iPhone Size) that shows while the pointer is over the window. The window's own
+/// close/minimize/zoom buttons stay at the top, so the phone's status bar reads clear above the picture — unlike
+/// iPhone Mirroring, whose controls all sit along the top. While there's no picture, frosted glass with
+/// "Connecting to…" or a short message fills the phone.
 @MainActor
 final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// The bar above the phone, where the window's close, minimize and zoom buttons sit.
@@ -28,7 +30,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private var barShown = true
     private var pointerInside = false
     private var hideBarWork: DispatchWorkItem?
-    private var leadingButtonsLeading: NSLayoutConstraint?
     private var moreMenuOpen = false
     /// Takes iOS's screen-sharing bar out of the Wi-Fi picture (see SharingBarRemover).
     private let sharingBarRemover = SharingBarRemover()
@@ -110,7 +111,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         buildContent()
         sizeWindow(keepLongSide: nil)
-        window.center()
+        window.centerOnBuiltInScreen()
         window.setFrameAutosaveName("MirrorcordMain")
         sizeWindow(keepLongSide: nil, animate: false)   // the saved frame keeps its place; the shape is the phone's
         setBar(visible: alwaysShowToolbar, animated: false)
@@ -169,16 +170,16 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         content.onHover = { [weak self] inside in self?.pointer(inside: inside) }
         content.onMove = { [weak self] in self?.pointerMoved() }
 
-        // iPhone Mirroring fills the whole window with the phone (full-bleed) and overlays the toolbar on its top on
-        // hover — there is no separate strip. So the phone goes in first, at the back; the toolbar glass and buttons
-        // sit on top of it.
+        // The phone fills the whole window (full-bleed); the toolbar glass and buttons overlay the BOTTOM on hover,
+        // so the iPhone's own status bar is left clear at the top (differently from iPhone Mirroring's top toolbar).
+        // The phone goes in first, at the back; the toolbar glass and buttons sit on top of it.
         mirror.translatesAutoresizingMaskIntoConstraints = false
         mirror.remote = remote
         mirror.previewLayer.session = capture.session
         content.addSubview(mirror)
 
-        // A translucent strip that frosts the top of the phone behind the toolbar (like Apple's Material), rounded at
-        // the top to follow the window and square at the bottom. It fades in and out with the toolbar. The material is
+        // A translucent strip that frosts the bottom of the phone behind the toolbar (like Apple's Material), rounded
+        // at the bottom to follow the window and square at the top. It fades in and out with the toolbar. The material is
         // the lighter, more see-through .titlebar rather than the heavy near-opaque .hudWindow, so the iPhone's own
         // status bar (clock/battery) reads through the strip instead of being blacked out — the way iPhone Mirroring's
         // light titlebar leaves the time and battery legible while the toolbar is up.
@@ -189,9 +190,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         chrome.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(chrome)
 
-        // iPhone Mirroring's toolbar is exactly these, at the leading edge just past the traffic lights: Home, App
-        // Switcher, and iPhone Size. Everything else it does through Continuity; Mirrorcord keeps the rest in the menu
-        // bar. (Its own SF Symbols where this macOS has them.)
+        // The toolbar is exactly these, centred along the bottom bar: Home, App Switcher, and iPhone Size. Everything
+        // else Mirrorcord keeps in the menu bar. (Its own SF Symbols where this macOS has them.)
         let home = BarButton(["app.grid.3x3", "square.grid.3x3"], "Home Screen (⌘1)", target: self, action: #selector(pressHome))
         let switcher = BarButton(["iphone.app.switcher", "square.on.square"], "App Switcher (⌘2)", target: self,
                                  action: #selector(openAppSwitcher))
@@ -212,25 +212,23 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         bar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(bar)
 
-        // Stored so layoutTrafficLights() can slide the glyphs to just past the repositioned traffic lights, rather
-        // than a fixed 72pt guess, once the lights are moved clear of the big rounded corner.
-        leadingButtonsLeading = leadingButtons.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 72)
         NSLayoutConstraint.activate([
             // The phone fills the whole window.
             mirror.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             mirror.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             mirror.topAnchor.constraint(equalTo: content.topAnchor),
             mirror.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            // The toolbar glass and the buttons overlay only the top strip.
+            // The toolbar glass and the buttons overlay the BOTTOM strip, leaving the phone's status bar clear up top.
             chrome.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             chrome.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            chrome.topAnchor.constraint(equalTo: content.topAnchor),
+            chrome.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             chrome.heightAnchor.constraint(equalToConstant: Self.barHeight),
             bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            bar.topAnchor.constraint(equalTo: content.topAnchor),
+            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
-            leadingButtonsLeading!,
+            // Centred along the bottom bar, like a phone's own controls, rather than tucked past the traffic lights.
+            leadingButtons.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
             leadingButtons.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             controlButton.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
             controlButton.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
@@ -384,10 +382,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Positions the three traffic lights for Mirrorcord's exaggerated rounded corner. AppKit's default inset leaves
-    /// the close (red) dot inside the rounded-away corner, poking over the desktop. Here they are centred in the
-    /// toolbar strip (level with the Home/App-Switcher/iPhone-Size glyphs) and inset far enough that the leftmost
-    /// circle clears the corner arc — the inset grows with the live corner radius. The glyph stack then starts just
-    /// past them. Called whenever the lights, the corner, or the window size change, since AppKit re-lays them out.
+    /// the close (red) dot inside the rounded-away corner, poking over the desktop. Here they are centred in a top
+    /// strip the height of the bottom toolbar, and inset far enough that the leftmost circle clears the corner arc —
+    /// the inset grows with the live corner radius. Called whenever the lights, the corner, or the window size change,
+    /// since AppKit re-lays them out.
     private func layoutTrafficLights() {
         guard let window, let content = window.contentView else { return }
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
@@ -407,7 +405,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             let centerX = closeCenterX + CGFloat(i) * 20           // 20pt between centres, like a standard window
             button.setFrameOrigin(NSPoint(x: (centerX - f.width / 2).rounded(), y: (top - cy - f.height / 2).rounded()))
         }
-        leadingButtonsLeading?.constant = closeCenterX + 2 * 20 + b + 9   // glyphs begin ~9pt past the last light
     }
 
     func windowDidResize(_ notification: Notification) { updateCorners(); layoutTrafficLights() }

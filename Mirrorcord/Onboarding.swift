@@ -1,5 +1,132 @@
 import AppKit
 
+/// A layer-backed view that fills itself with a diagonal (top-leading to bottom-trailing) gradient, clipped to a
+/// rounded corner. Used for the welcome card and the little icon chips.
+final class GradientView: NSView {
+    private let gradient = CAGradientLayer()
+    init(colors: [NSColor], corner: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = corner
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+        gradient.colors = colors.map { $0.cgColor }
+        gradient.startPoint = CGPoint(x: 0, y: 1)
+        gradient.endPoint = CGPoint(x: 1, y: 0)
+        layer?.addSublayer(gradient)
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    override func layout() { super.layout(); gradient.frame = bounds }
+}
+
+extension NSWindow {
+    /// Centres the window on the built-in (laptop) display rather than NSScreen.main. When an external display is set
+    /// as the main screen but is powered off, the system still places new windows there — out of sight. Falls back to
+    /// main, then any screen, then plain center().
+    func centerOnBuiltInScreen() {
+        let builtIn = NSScreen.screens.first {
+            guard let n = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return false }
+            return CGDisplayIsBuiltin(n) != 0
+        }
+        guard let screen = builtIn ?? NSScreen.main ?? NSScreen.screens.first else { center(); return }
+        let vf = screen.visibleFrame
+        setFrameOrigin(NSPoint(x: (vf.midX - frame.width / 2).rounded(),
+                               y: (vf.midY - frame.height / 2).rounded()))
+    }
+}
+
+/// A selectable option card for the wizard: a gradient icon chip, a title and a line of detail, with an accent ring
+/// and a tick when chosen. The light-window sibling of ConnectionChoice's ChoiceTile, for any pick-one choice.
+@MainActor
+final class OptionTile: NSView {
+    var onClick: (() -> Void)?
+    var isSelected = false { didSet { updateLook() } }
+    private let check = NSImageView()
+    private var hovering = false { didSet { updateLook() } }
+    private var pressed = false { didSet { updateLook() } }
+
+    init(symbol: String, tint: NSColor, title: String, detail: String, width: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 12
+
+        let badge = GradientView(colors: [tint.blended(withFraction: 0.22, of: .white) ?? tint, tint], corner: 9)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
+        icon.symbolConfiguration = .init(pointSize: 15, weight: .semibold)
+        icon.contentTintColor = .white
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        badge.addSubview(icon)
+
+        let name = NSTextField(labelWithString: title)
+        name.font = .systemFont(ofSize: 14, weight: .semibold)
+        let line = NSTextField(wrappingLabelWithString: detail)
+        line.font = .systemFont(ofSize: 11.5)
+        line.textColor = .secondaryLabelColor
+        let textWidth = width - 14 - 30 - 10 - 10 - 18 - 12
+        line.preferredMaxLayoutWidth = textWidth
+        line.setContentCompressionResistancePriority(.required, for: .vertical)
+
+        check.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
+        check.symbolConfiguration = .init(pointSize: 15, weight: .semibold)
+        check.contentTintColor = .controlAccentColor
+
+        for v in [name, line, check] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
+        addSubview(badge)
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: width),
+            badge.widthAnchor.constraint(equalToConstant: 30), badge.heightAnchor.constraint(equalToConstant: 30),
+            badge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            badge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            icon.centerXAnchor.constraint(equalTo: badge.centerXAnchor), icon.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
+            name.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 10),
+            name.topAnchor.constraint(equalTo: topAnchor, constant: 11),
+            line.leadingAnchor.constraint(equalTo: name.leadingAnchor),
+            line.topAnchor.constraint(equalTo: name.bottomAnchor, constant: 2),
+            line.widthAnchor.constraint(equalToConstant: textWidth),
+            line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -11),
+            check.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            check.centerYAnchor.constraint(equalTo: centerYAnchor),
+            check.widthAnchor.constraint(equalToConstant: 18),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
+        ])
+        setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel("\(title). \(detail)")
+        updateLook()
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) != nil ? self : nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { pressed = true }
+    override func mouseDragged(with event: NSEvent) { pressed = bounds.contains(convert(event.locationInWindow, from: nil)) }
+    override func mouseUp(with event: NSEvent) {
+        let inside = bounds.contains(convert(event.locationInWindow, from: nil)); pressed = false
+        if inside { onClick?() }
+    }
+    override func accessibilityPerformPress() -> Bool { onClick?(); return true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas(); trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+    }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); updateLook() }
+
+    private func updateLook() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let accent = NSColor.controlAccentColor
+            var fill: NSColor = isSelected ? accent.withAlphaComponent(0.10)
+                : (hovering ? .unemphasizedSelectedContentBackgroundColor : .controlBackgroundColor)
+            if pressed { fill = accent.withAlphaComponent(0.30) }
+            layer?.backgroundColor = fill.cgColor
+            layer?.borderWidth = isSelected ? 2 : 1
+            layer?.borderColor = (isSelected ? accent : NSColor.separatorColor).cgColor
+        }
+        check.alphaValue = isSelected ? 1 : 0
+    }
+}
+
 /// The welcome window: cable or Wi-Fi, connecting the iPhone that way, then the control engine. Shown on first
 /// launch, and again from Help > Welcome to Mirrorcord…
 @MainActor
@@ -26,8 +153,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private let statusDot = NSImageView()
     private let statusLabel = NSTextField(labelWithString: "")
     private var statusTimer: Timer?
-    private var nativeRadio: NSButton!
-    private var pythonRadio: NSButton!
+    private var engineTiles: [OptionTile] = []
     private var finished = false
     /// The text column's width (window 660 minus the picture and margins).
     private let textWidth: CGFloat = 360
@@ -81,50 +207,85 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         pages = [heroPage(), choicePage(), connectPage(), enginePage()]
     }
 
-    /// The first-run hero, in iPhone Mirroring's style: app icon, a big heading, and three plain bullets — honest
-    /// about what Mirrorcord does (no Continuity or notifications; it works without a T2 chip).
+    /// The first-run hero: a branded indigo-to-teal card with the app icon and title, then three colour-chipped rows —
+    /// honest about what Mirrorcord does (no Continuity or notifications; it works without a T2 chip).
     private func heroPage() -> NSView {
+        let card = GradientView(colors: [NSColor(srgbRed: 0.35, green: 0.40, blue: 0.95, alpha: 1),
+                                         NSColor(srgbRed: 0.11, green: 0.70, blue: 0.80, alpha: 1)], corner: 18)
+        card.translatesAutoresizingMaskIntoConstraints = false
+
         let icon = NSImageView()
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 88).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 88).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 72).isActive = true
 
         let heading = NSTextField(labelWithString: "Welcome to Mirrorcord")
-        heading.font = .systemFont(ofSize: 28, weight: .bold)
+        heading.font = .systemFont(ofSize: 24, weight: .bold)
+        heading.textColor = .white
         heading.alignment = .center
 
-        let sub = NSTextField(labelWithString: "See your iPhone and use it right here — no Continuity, no T2 chip needed.")
+        let sub = NSTextField(wrappingLabelWithString: "See your iPhone and use it right here — no Continuity, no T2 chip needed.")
         sub.font = .systemFont(ofSize: 13)
-        sub.textColor = .secondaryLabelColor
+        sub.textColor = NSColor.white.withAlphaComponent(0.92)
         sub.alignment = .center
+        sub.widthAnchor.constraint(lessThanOrEqualToConstant: 392).isActive = true
+
+        let cardStack = NSStackView(views: [icon, heading, sub])
+        cardStack.orientation = .vertical
+        cardStack.alignment = .centerX
+        cardStack.spacing = 7
+        cardStack.setCustomSpacing(10, after: icon)
+        cardStack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(cardStack)
+        NSLayoutConstraint.activate([
+            card.widthAnchor.constraint(equalToConstant: 440),
+            cardStack.topAnchor.constraint(equalTo: card.topAnchor, constant: 22),
+            cardStack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -22),
+            cardStack.centerXAnchor.constraint(equalTo: card.centerXAnchor),
+            cardStack.leadingAnchor.constraint(greaterThanOrEqualTo: card.leadingAnchor, constant: 24),
+            cardStack.trailingAnchor.constraint(lessThanOrEqualTo: card.trailingAnchor, constant: -24),
+        ])
 
         let bullets = NSStackView(views: [
-            bulletRow("iphone", "See its screen", "Your iPhone, live in a window on your Mac."),
-            bulletRow("hand.point.up.left", "Click, swipe, type", "Control it with your mouse, trackpad, and keyboard."),
-            bulletRow("wifi", "Cable or Wi-Fi", "Connect over USB, or wirelessly on the same network."),
+            bulletRow("iphone", .systemBlue, "See its screen", "Your iPhone, live in a window on your Mac."),
+            bulletRow("hand.point.up.left", .systemPink, "Click, swipe, type", "Control it with your mouse, trackpad, and keyboard."),
+            bulletRow("wifi", .systemTeal, "Cable or Wi-Fi", "Connect over USB, or wirelessly on the same network."),
         ])
         bullets.orientation = .vertical
         bullets.alignment = .leading
-        bullets.spacing = 14
-        bullets.widthAnchor.constraint(equalToConstant: 400).isActive = true
+        bullets.spacing = 13
+        bullets.widthAnchor.constraint(equalToConstant: 440).isActive = true
 
-        let stack = NSStackView(views: [icon, heading, sub, bullets])
+        let stack = NSStackView(views: [card, bullets])
         stack.orientation = .vertical
         stack.alignment = .centerX
-        stack.spacing = 10
-        stack.setCustomSpacing(20, after: sub)
+        stack.spacing = 22
         return stack
     }
 
-    private func bulletRow(_ symbol: String, _ titleText: String, _ subtitleText: String) -> NSView {
-        let image = NSImageView()
-        image.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        image.symbolConfiguration = .init(pointSize: 22, weight: .regular)
-        image.contentTintColor = .controlAccentColor
-        image.translatesAutoresizingMaskIntoConstraints = false
-        image.widthAnchor.constraint(equalToConstant: 40).isActive = true
+    /// A rounded colour chip with a white SF Symbol, like an iOS settings icon.
+    private func iconChip(_ symbol: String, _ color: NSColor) -> NSView {
+        let chip = GradientView(colors: [color.blended(withFraction: 0.18, of: .white) ?? color, color], corner: 9)
+        chip.translatesAutoresizingMaskIntoConstraints = false
+        chip.widthAnchor.constraint(equalToConstant: 30).isActive = true
+        chip.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        let img = NSImageView()
+        img.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        img.symbolConfiguration = .init(pointSize: 15, weight: .semibold)
+        img.contentTintColor = .white
+        img.translatesAutoresizingMaskIntoConstraints = false
+        chip.addSubview(img)
+        NSLayoutConstraint.activate([
+            img.centerXAnchor.constraint(equalTo: chip.centerXAnchor),
+            img.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+        ])
+        return chip
+    }
+
+    private func bulletRow(_ symbol: String, _ color: NSColor, _ titleText: String, _ subtitleText: String) -> NSView {
+        let chip = iconChip(symbol, color)
 
         let heading = NSTextField(labelWithString: titleText)
         heading.font = .systemFont(ofSize: 14, weight: .semibold)
@@ -136,7 +297,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         text.alignment = .leading
         text.spacing = 1
 
-        let row = NSStackView(views: [image, text])
+        let row = NSStackView(views: [chip, text])
         row.alignment = .centerY
         row.spacing = 12
         return row
@@ -211,28 +372,32 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         let list = NSStackView(views: rows)
         list.orientation = .vertical
         list.alignment = .leading
-        list.spacing = 10
+        list.spacing = 14
         return list
     }
 
     private func enginePage() -> NSView {
-        nativeRadio = NSButton(radioButtonWithTitle: "Native (recommended)", target: self, action: #selector(pickEngine(_:)))
-        pythonRadio = NSButton(radioButtonWithTitle: "Python", target: self, action: #selector(pickEngine(_:)))
-        nativeRadio.state = engine == .native ? .on : .off
-        pythonRadio.state = engine == .python ? .on : .off
+        let native = OptionTile(symbol: "bolt.fill", tint: .systemIndigo, title: "Native (recommended)",
+                                detail: "Built into Mirrorcord. Ready in under half a second, with nothing to install.",
+                                width: textWidth)
+        native.isSelected = engine == .native
+        native.onClick = { [weak self] in self?.pickEngine(.native) }
+        let python = OptionTile(symbol: "shippingbox.fill", tint: .systemTeal, title: "Python",
+                                detail: "Uses the open-source pymobiledevice3. Takes a few seconds to start, and "
+                                      + "downloads about 200 MB the first time.", width: textWidth)
+        python.isSelected = engine == .python
+        python.onClick = { [weak self] in self?.pickEngine(.python) }
+        engineTiles = [native, python]
 
         return column([
             title("Choose how to control the iPhone"),
             body("Mirrorcord can send your clicks and typing to the iPhone in two ways. You can change this later in "
                  + "Device > Control Engine."),
-            nativeRadio,
-            detail("Built into Mirrorcord. Ready in under half a second, with nothing to install."),
-            pythonRadio,
-            detail("Uses the open-source pymobiledevice3. Takes a few seconds to start, and downloads about 200 MB "
-                   + "the first time."),
+            native,
+            python,
             body("Either way, Developer Mode needs to be on in the iPhone's Settings, under Privacy & Security. If it "
                  + "isn't, Mirrorcord shows you how.", secondary: true),
-        ], gaps: [8, 18, 3, 12, 3, 20])
+        ], gaps: [8, 16, 10, 20])
     }
 
     // MARK: Navigation
@@ -268,8 +433,10 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         if page > 0 { show(page: page - 1) }
     }
 
-    @objc private func pickEngine(_ sender: NSButton) {
-        engine = sender === pythonRadio ? .python : .native
+    private func pickEngine(_ chosen: RemoteControl.Engine) {
+        engine = chosen
+        engineTiles.first?.isSelected = chosen == .native
+        engineTiles.last?.isSelected = chosen == .python
     }
 
     @objc private func tick() {
@@ -309,24 +476,28 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         return label
     }
 
-    /// The explanation under a radio button, lined up with its title.
-    private func detail(_ text: String) -> NSView {
-        let label = wrapping(text, width: textWidth - 20)
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        label.textColor = .secondaryLabelColor
-        let indent = NSStackView(views: [label])
-        indent.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
-        return indent
+    /// A small gradient chip holding the step number, matching the welcome screen's icon chips.
+    private func numberChip(_ n: Int) -> NSView {
+        let chip = GradientView(colors: [NSColor.systemBlue.blended(withFraction: 0.2, of: .white) ?? .systemBlue, .systemBlue], corner: 7)
+        chip.translatesAutoresizingMaskIntoConstraints = false
+        chip.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        chip.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        let num = NSTextField(labelWithString: "\(n)")
+        num.font = .systemFont(ofSize: 13, weight: .bold)
+        num.textColor = .white
+        num.translatesAutoresizingMaskIntoConstraints = false
+        chip.addSubview(num)
+        NSLayoutConstraint.activate([
+            num.centerXAnchor.constraint(equalTo: chip.centerXAnchor),
+            num.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+        ])
+        return chip
     }
 
     private func step(_ number: Int, _ text: String) -> NSView {
-        let digit = NSTextField(labelWithString: "\(number).")
-        digit.textColor = .secondaryLabelColor
-        digit.alignment = .right
-        digit.widthAnchor.constraint(equalToConstant: 16).isActive = true
-        let row = NSStackView(views: [digit, wrapping(text, width: textWidth - 22)])
-        row.alignment = .firstBaseline
-        row.spacing = 6
+        let row = NSStackView(views: [numberChip(number), wrapping(text, width: textWidth - 34)])
+        row.alignment = .top
+        row.spacing = 10
         return row
     }
 
