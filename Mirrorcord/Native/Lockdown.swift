@@ -120,11 +120,18 @@ final class Lockdown {
         return Service(port: UInt16(port), ssl: reply["EnableServiceSSL"] as? Bool ?? false)
     }
 
-    /// Connects to a service lockdown started, with TLS when it asks for it.
-    func connect(_ service: Service) throws -> ByteStream {
+    /// Connects to a service lockdown started, with TLS when it asks for it. `readTimeout` (seconds) bounds reads on
+    /// the returned stream so a service that stops answering fails instead of hanging forever; nil (the default) keeps
+    /// the wait-forever behaviour that long-lived services like the heartbeat rely on.
+    func connect(_ service: Service, readTimeout: Int? = nil) throws -> ByteStream {
         let socket = SocketStream(fd: try link.connect(port: service.port))
-        guard service.ssl else { return socket }
-        return try TLSStream(socket: socket, certificatePEM: try pem("HostCertificate"), privateKeyPEM: try pem("HostPrivateKey"))
+        guard service.ssl else {
+            if let readTimeout { socket.setReadTimeout(readTimeout) }
+            return socket
+        }
+        let tls = try TLSStream(socket: socket, certificatePEM: try pem("HostCertificate"), privateKeyPEM: try pem("HostPrivateKey"))
+        if let readTimeout { tls.setReadTimeout(readTimeout) }
+        return tls
     }
 
     // MARK: Wire format

@@ -41,6 +41,7 @@ final class SocketStream: ByteStream {
         while true {
             let n = Darwin.read(fd, &buffer, max)
             if n < 0 && errno == EINTR { continue }
+            if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { throw NativeError("the iPhone stopped responding") }
             if n < 0 { throw NativeError("read: \(String(cString: strerror(errno)))") }
             return Data(buffer[0..<n])
         }
@@ -81,6 +82,7 @@ final class TLSStream: ByteStream {
     private let socket: SocketStream
     private let context: SSLContext
     private let lock = NSLock()   // Secure Transport contexts aren't thread safe; reads and writes take turns
+    private var readTimeoutMs: Int32 = -1   // -1 = wait forever (default); set so a stalled read can't hang forever
 
     init(socket: SocketStream, certificatePEM: Data, privateKeyPEM: Data) throws {
         self.socket = socket
@@ -118,12 +120,17 @@ final class TLSStream: ByteStream {
             lock.unlock()
             if processed > 0 { return Data(buffer[0..<processed]) }
             switch status {
-            case errSSLWouldBlock: _ = socket.waitReadable(timeoutMs: -1)
+            case errSSLWouldBlock:
+                if !socket.waitReadable(timeoutMs: readTimeoutMs) { throw NativeError("the iPhone stopped responding") }
             case errSSLClosedGraceful, errSSLClosedNoNotify, errSSLClosedAbort: return Data()
             default: throw NativeError("TLS read failed (\(status))")
             }
         }
     }
+
+    /// Makes reads give up after `seconds` rather than waiting forever, so a request on this stream can't hang if the
+    /// iPhone stops answering. Mirrors `SocketStream.setReadTimeout`; here it bounds the poll wait on would-block.
+    func setReadTimeout(_ seconds: Int) { readTimeoutMs = Int32(seconds * 1000) }
 
     func write(_ data: Data) throws {
         lock.lock(); defer { lock.unlock() }

@@ -21,11 +21,35 @@ enum DeveloperImage {
         let major = Int(version.split(separator: ".").first ?? "0") ?? 0
         guard major >= 17 else { throw NativeError("touch control needs iOS 17 or later (this iPhone has iOS \(version))") }
         let features = device.discovery.features(of: Cryptexd.serviceName)
-        if major >= 27, device.has(Cryptexd.serviceName), features.isEmpty || features.contains("CryptexInstall") {
-            try mountCryptex(device, dryRun: dryRun, status: status)
-        } else {
-            try mountPersonalizedImage(device, dryRun: dryRun, status: status)
+        let useCryptex = major >= 27 && device.has(Cryptexd.serviceName) && (features.isEmpty || features.contains("CryptexInstall"))
+
+        // First connects sometimes stall: right after the iPhone is trusted, just after Developer Mode is toggled, or
+        // while it's locked, the image mounter can go quiet and never answer. Reads are now bounded (ImageMounter's
+        // readTimeout), so a stall throws here instead of hanging the connection forever — and most clear on their own
+        // with one reconnect-and-retry. A real problem (Developer Mode off, no image for this model, another app's
+        // image stuck) isn't a stall, so it's thrown straight through without a pointless second wait.
+        var lastError: Error?
+        for attempt in 1...2 {
+            do {
+                if useCryptex { try mountCryptex(device, dryRun: dryRun, status: status) }
+                else { try mountPersonalizedImage(device, dryRun: dryRun, status: status) }
+                return
+            } catch {
+                guard attempt < 2, isTransientStall(error) else { throw error }
+                lastError = error
+                Log.info("developer image: mount attempt \(attempt) stalled (\(error.localizedDescription)); reconnecting and retrying")
+                status("The iPhone was busy; loading the developer tools again…")
+                Thread.sleep(forTimeInterval: 2)
+            }
         }
+        throw lastError ?? NativeError("developer image: couldn't load the developer tools")
+    }
+
+    /// A mount failure worth one automatic retry: the iPhone went quiet or dropped the mounter connection (a busy
+    /// first connect), as opposed to a definite problem the user has to fix.
+    private static func isTransientStall(_ error: Error) -> Bool {
+        let text = (error as? NativeError)?.message ?? error.localizedDescription
+        return text.contains("stopped responding") || text.contains("the connection closed")
     }
 
     // MARK: iOS 27 and later: a cryptex
@@ -422,19 +446,23 @@ final class Cryptexd {
 /// mobile_image_mounter through lockdown: plist commands, plus the raw image bytes after ReceiveBytes.
 final class ImageMounter {
     static let serviceName = "com.apple.mobile.mobile_image_mounter"
+    /// Reads are bounded (see `Lockdown.connect`'s readTimeout): a first connect where the iPhone is busy and the
+    /// mounter never answers fails after this many seconds instead of hanging the whole connection forever. 90s to
+    /// match cryptexd's install timeout and to leave room for the device to write and verify the ~17 MB image.
+    static let readTimeout = 90
     private let lockdown: Lockdown
     private var stream: ByteStream
 
     init(_ lockdown: Lockdown) throws {
         self.lockdown = lockdown
-        stream = try lockdown.connect(try lockdown.startService(Self.serviceName))
+        stream = try lockdown.connect(try lockdown.startService(Self.serviceName), readTimeout: Self.readTimeout)
     }
 
     func close() { stream.close() }
 
     func reconnect() throws {
         stream.close()
-        stream = try lockdown.connect(try lockdown.startService(Self.serviceName))
+        stream = try lockdown.connect(try lockdown.startService(Self.serviceName), readTimeout: Self.readTimeout)
     }
 
     func request(_ message: [String: Any]) throws -> [String: Any] {
