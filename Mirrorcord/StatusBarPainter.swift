@@ -89,6 +89,11 @@ final class StatusBarPainter {
     private var batterySprite: Sprite?
     private var percentSprite: Sprite?
     // iPad: time and date are drawn separately so their baselines and glyph sizes match iOS's status bar.
+    /// iPad status bar type sizes in points, measured from the raw (unpainted) 1200-wide stream:
+    /// Latin digits 14 px = 9.73 pt, CJK date/AM-PM 15 px = 8.5 pt, percent digits 13 px = 9.04 pt.
+    private var padTimeDigitHeight: CGFloat { 9.73 * pixelsPerPoint }
+    private var padCJKDigitHeight: CGFloat { 8.5 * pixelsPerPoint }
+    private var padPercentDigitHeight: CGFloat { 9.04 * pixelsPerPoint }
     private var padTimeRect: PixelRect?
     private var padDateRect: PixelRect?
     private var padDateGap: Int = 16
@@ -189,7 +194,12 @@ final class StatusBarPainter {
         // Battery (and the percentage left of it on iPad)
         let batteryBox = frame.pixelRect(geometry.batterySearch, scale: k)
         let batteryGap = Int((geometry.isPad ? 4.5 : 1.8) * k)
-        let batteryFound = frame.find(in: batteryBox, gap: batteryGap, pick: .rightmost)
+        // On iPad the right side has several icons in a row. Search only the battery's own corner so a
+        // low-contrast wallpaper cannot merge the icons into one wide item.
+        let batteryFindBox = geometry.isPad
+            ? frame.pixelRect(CGRect(x: geometry.width - 42, y: 1, width: 38, height: 22), scale: k)
+            : batteryBox
+        let batteryFound = frame.find(in: batteryFindBox, gap: batteryGap, pick: .rightmost)
         if debug, CACurrentMediaTime() - lastDebug > 3 {
             lastDebug = CACurrentMediaTime()
             Log.info("status bar: frame \(frame.width)x\(frame.height) k=\(k) time \(String(describing: learnedTime?.rect)) style \(String(describing: timeStyle)) battery \(String(describing: batteryFound?.rect)) learned \(String(describing: learnedBattery?.rect)) template \(learnedBattery?.template != nil) percent \(percent) pct \(String(describing: learnedPercent?.rect))")
@@ -213,6 +223,7 @@ final class StatusBarPainter {
             frame.draw(sprite, x: rect.x0 - 1, inkBottom: rect.y0 - 1 + sprite.inkBottom)
             if geometry.isPad {
                 var left = batteryBox
+                if geometry.isPad { left.x0 = max(left.x0, rect.x0 - Int(40 * k)) }
                 left.x1 = rect.x0 - 1
                 var labelRect: PixelRect?
                 var white = padPercentPolarity > 0
@@ -226,8 +237,15 @@ final class StatusBarPainter {
                 }
                 if let lr = labelRect {
                     frame.erase(lr.insetBy(-2), polarity: white ? 1 : -1)
-                    let s = percentSprite(percent: percent, digitHeight: lr.height, white: white)
-                    frame.draw(s, x: lr.x1 + 1 - s.inkX - s.inkWidth, inkBottom: lr.y1)
+                    let digitHeight = Int(padPercentDigitHeight.rounded())
+                    let s = percentSprite(percent: percent, digitHeight: digitHeight, white: white,
+                                          weight: timeStyle?.weight ?? .medium, kern: 1.1)
+                    let x = lr.x1 + 1 - s.inkX - s.inkWidth
+                    if let style = timeStyle {
+                        frame.draw(s, x: x, baseline: style.inkBottom + 2)
+                    } else {
+                        frame.draw(s, x: x, inkBottom: lr.y1)
+                    }
                 }
             }
         }
@@ -271,12 +289,12 @@ final class StatusBarPainter {
         if key != padTextKey || padTimeSprite == nil || padDateSprite == nil {
             padTextKey = key
             let color: NSColor = white ? .white : .black
-            padTimeSprite = Sprite.text(padText, digitHeight: style.digitHeight, weight: style.weight,
+            padTimeSprite = Sprite.text(padText, digitHeight: padTimeDigitHeight, weight: style.weight,
                                         color: color, pixelsPerPoint: pixelsPerPoint, kern: style.kern)
-            padDateSprite = Sprite.text(padDateText, digitHeight: style.digitHeight * 0.89, weight: style.weight,
+            padDateSprite = Sprite.text(padDateText, digitHeight: padCJKDigitHeight, weight: style.weight,
                                         color: color, pixelsPerPoint: pixelsPerPoint)
             padMarkerSprite = padMarkerText.isEmpty ? nil :
-                Sprite.text(padMarkerText, digitHeight: style.digitHeight * 0.89, weight: style.weight,
+                Sprite.text(padMarkerText, digitHeight: padCJKDigitHeight, weight: style.weight,
                             color: color, pixelsPerPoint: pixelsPerPoint)
         }
         return (padTimeSprite!, padDateSprite!)
@@ -287,18 +305,20 @@ final class StatusBarPainter {
     private func drawPadTimeDate(_ frame: Frame, timeRect t: PixelRect, dateRect d: PixelRect,
                                  style: TimeStyle, info: DeviceInfo, white: Bool) {
         let (ts, ds) = padSprites(info: info, style: style, white: white)
+        let timeBaseline = style.inkBottom + 1
+        let cjkBaseline = style.inkBottom
         var timeX = t.x0
         if let ms = padMarkerSprite, padMarkerPrefix {
-            frame.draw(ms, x: timeX - ms.inkX, inkBottom: padDateBottom)
+            frame.draw(ms, x: timeX - ms.inkX, baseline: cjkBaseline)
             timeX += ms.inkWidth + 4
         }
-        frame.draw(ts, x: timeX - ts.inkX, inkBottom: style.inkBottom - 1)
+        frame.draw(ts, x: timeX - ts.inkX, baseline: timeBaseline)
         var dateX = timeX + ts.inkWidth + padDateGap
         if let ms = padMarkerSprite, !padMarkerPrefix {
-            frame.draw(ms, x: dateX - ms.inkX, inkBottom: padDateBottom)
+            frame.draw(ms, x: dateX - ms.inkX, baseline: cjkBaseline)
             dateX += ms.inkWidth + padDateGap
         }
-        frame.draw(ds, x: dateX - ds.inkX, inkBottom: padDateBottom)
+        frame.draw(ds, x: dateX - ds.inkX, baseline: cjkBaseline)
     }
 
     /// True once this detection matches what was learned (iOS's demo items never change). Until then it learns.
@@ -423,12 +443,13 @@ final class StatusBarPainter {
     }
 
     private var percentKey = ""
-    private func percentSprite(percent: Int, digitHeight: Int, white: Bool) -> Sprite {
-        let key = "\(percent) \(digitHeight) \(white)"
+    private func percentSprite(percent: Int, digitHeight: Int, white: Bool,
+                               weight: NSFont.Weight = .medium, kern: CGFloat = 0) -> Sprite {
+        let key = "\(percent) \(digitHeight) \(white) \(weight.rawValue) \(kern)"
         if key != percentKey || percentSprite == nil {
             percentKey = key
-            percentSprite = Sprite.text("\(percent)%", digitHeight: CGFloat(digitHeight), weight: .semibold,
-                                        color: white ? .white : .black, pixelsPerPoint: pixelsPerPoint)
+            percentSprite = Sprite.text("\(percent)%", digitHeight: CGFloat(digitHeight), weight: weight,
+                                        color: white ? .white : .black, pixelsPerPoint: pixelsPerPoint, kern: kern)
         }
         return percentSprite!
     }
@@ -491,6 +512,8 @@ struct Sprite {
     var y: [Float], cb: [Float], cr: [Float]   // the colour (not premultiplied), 0...1 luma, -0.5...0.5 chroma
     /// Left edge and width of the ink, and the row where the ink ends (its bottom), in sprite pixels.
     var inkX: Int, inkWidth: Int, inkBottom: Int
+    /// Font baseline row inside the sprite (0 for non-text sprites).
+    var baselineRow: Int = 0
 
     /// Draws with CoreGraphics into a bitmap, then keeps it as coverage + colour.
     static func render(width: Int, height: Int, _ draw: (CGContext) -> Void) -> (alpha: [Float], y: [Float], cb: [Float], cr: [Float]) {
@@ -554,7 +577,7 @@ struct Sprite {
         }
         return Sprite(width: width, height: height, alpha: pixels.alpha, y: pixels.y, cb: pixels.cb, cr: pixels.cr,
                       inkX: pad + Int(floor(ink.minX)), inkWidth: Int(ceil(ink.width)),
-                      inkBottom: baseline - Int(round(ink.minY)) - 1)
+                      inkBottom: baseline - Int(round(ink.minY)) - 1, baselineRow: baseline)
     }
 
     /// Builds a sprite from per-pixel coverage and colour (sRGB, 0...1).
@@ -839,6 +862,12 @@ private struct Frame {
                 }
             }
         }
+    }
+
+    /// Blends `sprite` so its font baseline lands on `baseline`, independent of each glyph's descender.
+    func draw(_ sprite: Sprite, x: Int, baseline: Int) {
+        guard sprite.baselineRow > 0 else { draw(sprite, x: x, inkBottom: baseline); return }
+        draw(sprite, x: x, inkBottom: baseline + sprite.inkBottom - sprite.baselineRow)
     }
 
     /// Blends `sprite` in with its left edge at `x` and its ink's bottom row on `inkBottom`.
