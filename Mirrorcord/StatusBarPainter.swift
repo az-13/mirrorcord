@@ -88,6 +88,20 @@ final class StatusBarPainter {
     private var timeSprite: Sprite?
     private var batterySprite: Sprite?
     private var percentSprite: Sprite?
+    // iPad: time and date are drawn separately so their baselines and glyph sizes match iOS's status bar.
+    private var padTimeRect: PixelRect?
+    private var padDateRect: PixelRect?
+    private var padDateGap: Int = 16
+    private var padTimeBottom: Int = 26
+    private var padDateBottom: Int = 29
+    private var padPolarity = 1
+    private var padBatteryPolarity = 1
+    private var padPercentPolarity = 1
+    private var padTimeSprite: Sprite?
+    private var padDateSprite: Sprite?
+    private var padTextKey = ""
+    private var padText = ""
+    private var padDateText = ""
 
     /// Called on the capture's frame queue for every frame, before it is shown.
     func paint(_ sampleBuffer: CMSampleBuffer) {
@@ -105,29 +119,69 @@ final class StatusBarPainter {
         let key = "\(frame.width)x\(frame.height) \(geometry.width)"
         if key != learnedFor {
             learnedFor = key; learnedTime = nil; learnedBattery = nil; learnedPercent = nil; timeStyle = nil
-            timeSprite = nil; batterySprite = nil
+            timeSprite = nil; batterySprite = nil; percentSprite = nil
+            padTimeRect = nil; padDateRect = nil; padTimeSprite = nil; padDateSprite = nil
+            padTextKey = ""; padPolarity = 1; padBatteryPolarity = 1; padPercentPolarity = 1
         }
         let k = CGFloat(frame.width) / geometry.width   // pixels per point
         pixelsPerPoint = k
 
         // Time (and date on iPad)
         let timeBox = frame.pixelRect(geometry.timeSearch, scale: k)
-        if let found = frame.find(in: timeBox, gap: Int(2.5 * k), pick: geometry.timeIsLeftmostItem ? .leftmost : .all) {
+        let timeGap = Int(2.5 * k)
+        let detailGap = Int(4.5 * k)
+        let found = frame.find(in: timeBox, gap: timeGap, pick: geometry.timeIsLeftmostItem ? .leftmost : .all)
+        let padReady = geometry.isPad && timeStyle != nil && learnedTime?.template != nil
+            && padTimeRect != nil && padDateRect != nil
+        if padReady, let style = timeStyle, let learned = learnedTime, let t = padTimeRect, let d = padDateRect {
+            // iPad: once the demo time/date were learned, repaint them every frame. App switches change the
+            // bar's background and colour; forcing a fresh detection gate made the real time appear late.
+            var polarity = padPolarity
+            if let f = found, abs(f.rect.x0 - learned.rect.x0) <= 8, abs(f.rect.y0 - learned.rect.y0) <= 8 {
+                polarity = f.polarity
+            } else if let ref = frame.find(in: learned.rect.insetBy(-4), gap: timeGap, pick: .all) {
+                polarity = ref.polarity
+            }
+            padPolarity = polarity
+            frame.erase(learned.rect.insetBy(-2), polarity: polarity)
+            let (ts, ds) = padSprites(info: info, style: style, white: polarity > 0)
+            frame.draw(ts, x: t.x0 - ts.inkX, inkBottom: style.inkBottom - 1)
+            frame.draw(ds, x: t.x0 + ts.inkWidth + padDateGap - ds.inkX, inkBottom: padDateBottom)
+        } else if let found = found {
             let expected = geometry.digitHeight * k
             let plausible = Double(found.rect.height) > Double(expected) * 0.6 && Double(found.rect.height) < Double(expected) * 1.45
-                && found.rect.width >= found.rect.height * 2   // "9:41" is wide; the Lock Screen's padlock isn't
+                && found.rect.width >= found.rect.height * 2
             if plausible, confirm(&learnedTime, found) {
                 if learnedTime?.template == nil {
-                    let template = frame.template(of: found.rect, polarity: found.polarity)
+                    let source = (geometry.isPad ? frame.find(in: timeBox, gap: detailGap, pick: .leftmost) : nil) ?? found
+                    let template = frame.template(of: source.rect, polarity: source.polarity)
                     learnedTime?.template = template
-                    timeStyle = measureTime(template, at: found.rect, isPad: geometry.isPad)
-                    timeSprite = nil
+                    timeStyle = measureTime(template, at: source.rect, isPad: geometry.isPad)
+                    timeSprite = nil; padTimeSprite = nil; padDateSprite = nil; padTextKey = ""
+                    padPolarity = found.polarity
+                    if geometry.isPad {
+                        padTimeRect = source.rect
+                        padTimeBottom = source.rect.y1
+                        padDateBottom = found.rect.y1
+                        let start = source.rect.x1 + 1
+                        if start < timeBox.x1 {
+                            let after = PixelRect(x0: start, y0: timeBox.y0, x1: timeBox.x1, y1: timeBox.y1)
+                            padDateRect = frame.find(in: after, gap: detailGap, pick: .all)?.rect
+                        }
+                        if padDateRect == nil {
+                            padDateRect = PixelRect(x0: start, y0: found.rect.y0, x1: found.rect.x1, y1: found.rect.y1)
+                        }
+                        padDateGap = max(4, (padDateRect?.x0 ?? found.rect.x0) - source.rect.x1)
+                    }
                 }
                 frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
-                if let style = timeStyle {
-                    let sprite = timeSprite(info: info, style: style, isPad: geometry.isPad, white: found.polarity > 0)
-                    // iPhone: centred where iOS's time was; iPad: starts where it started. Digits sit on the same line.
-                    let x = geometry.isPad ? found.rect.x0 - sprite.inkX : style.inkMidX - sprite.inkX - sprite.inkWidth / 2
+                if geometry.isPad, let style = timeStyle, let t = padTimeRect, let d = padDateRect {
+                    let (ts, ds) = padSprites(info: info, style: style, white: found.polarity > 0)
+                    frame.draw(ts, x: t.x0 - ts.inkX, inkBottom: style.inkBottom - 1)
+                    frame.draw(ds, x: t.x0 + ts.inkWidth + padDateGap - ds.inkX, inkBottom: padDateBottom)
+                } else if let style = timeStyle {
+                    let sprite = timeSprite(info: info, style: style, isPad: false, white: found.polarity > 0)
+                    let x = style.inkMidX - sprite.inkX - sprite.inkWidth / 2
                     frame.draw(sprite, x: x, inkBottom: style.inkBottom)
                 }
             }
@@ -135,41 +189,85 @@ final class StatusBarPainter {
 
         // Battery (and the percentage left of it on iPad)
         let batteryBox = frame.pixelRect(geometry.batterySearch, scale: k)
-        let batteryFound = frame.find(in: batteryBox, gap: Int(1.8 * k), pick: .rightmost)
+        let batteryGap = Int((geometry.isPad ? 4.5 : 1.8) * k)
+        let batteryFound = frame.find(in: batteryBox, gap: batteryGap, pick: .rightmost)
         if debug, CACurrentMediaTime() - lastDebug > 3 {
             lastDebug = CACurrentMediaTime()
-            Log.info("status bar: frame \(frame.width)x\(frame.height) k=\(k) time \(String(describing: learnedTime?.rect)) style \(String(describing: timeStyle)) battery \(String(describing: batteryFound?.rect)) learned \(String(describing: learnedBattery?.rect)) template \(learnedBattery?.template != nil)")
+            Log.info("status bar: frame \(frame.width)x\(frame.height) k=\(k) time \(String(describing: learnedTime?.rect)) style \(String(describing: timeStyle)) battery \(String(describing: batteryFound?.rect)) learned \(String(describing: learnedBattery?.rect)) template \(learnedBattery?.template != nil) percent \(percent) pct \(String(describing: learnedPercent?.rect))")
         }
         if let found = batteryFound {
             let h = Double(found.rect.height), w = Double(found.rect.width)
             let plausible = h > Double(5 * k) && h < Double(16 * k) && w / h > 1.6 && w / h < 2.8
-            if plausible, confirm(&learnedBattery, found) {
-                if learnedBattery?.template == nil {
-                    learnedBattery?.template = frame.template(of: found.rect, polarity: found.polarity)
-                    batterySprite = nil
+            if plausible, confirm(&learnedBattery, found), learnedBattery?.template == nil {
+                learnedBattery?.template = frame.template(of: found.rect, polarity: found.polarity)
+                batterySprite = nil
+            }
+        }
+        if let battery = learnedBattery, let template = battery.template {
+            var polarity = padBatteryPolarity
+            if let f = batteryFound { polarity = f.polarity; padBatteryPolarity = f.polarity }
+            let rect = battery.rect
+            frame.erase(rect.insetBy(-2), polarity: polarity)
+            let sprite = batterySprite(template, percent: percent,
+                                       charging: info.charging || (info.fullyCharged && percent >= 99),
+                                       white: polarity > 0, numberInside: !geometry.isPad)
+            frame.draw(sprite, x: rect.x0 - 1, inkBottom: rect.y0 - 1 + sprite.inkBottom)
+            if geometry.isPad {
+                var left = batteryBox
+                left.x1 = rect.x0 - 1
+                var labelRect: PixelRect?
+                var white = padPercentPolarity > 0
+                if let label = frame.find(in: left, gap: detailGap, pick: .rightmost),
+                   confirm(&learnedPercent, label) {
+                    labelRect = learnedPercent?.rect ?? label.rect
+                    white = label.polarity > 0
+                    padPercentPolarity = label.polarity
+                } else if let lp = learnedPercent, lp.confirmations >= 6 {
+                    labelRect = lp.rect
                 }
-                frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
-                if let learned = learnedBattery, let template = learned.template {
-                    let sprite = batterySprite(template, percent: percent,
-                                               charging: info.charging || (info.fullyCharged && percent >= 99),
-                                               white: found.polarity > 0, numberInside: !geometry.isPad)
-                    frame.draw(sprite, x: learned.rect.x0 - 1, inkBottom: learned.rect.y0 - 1 + sprite.inkBottom)
-                }
-                if debug, let path = UserDefaults.standard.string(forKey: "statusBarDebugImage"), now() - lastDebugImage > 3 {
-                    lastDebugImage = now()
-                    saveTo = (URL(fileURLWithPath: path), Int(48 * k))
-                }
-                if geometry.isPad {
-                    var left = batteryBox
-                    left.x1 = found.rect.x0 - 1
-                    if let label = frame.find(in: left, gap: Int(2 * k), pick: .rightmost), confirm(&learnedPercent, label) {
-                        frame.erase(label.rect.insetBy(-2), polarity: label.polarity)
-                        let s = percentSprite(percent: percent, digitHeight: label.rect.height, white: label.polarity > 0)
-                        frame.draw(s, x: label.rect.x1 + 1 - s.inkX - s.inkWidth, inkBottom: label.rect.y1)
-                    }
+                if let lr = labelRect {
+                    frame.erase(lr.insetBy(-2), polarity: white ? 1 : -1)
+                    let s = percentSprite(percent: percent, digitHeight: lr.height, white: white)
+                    frame.draw(s, x: lr.x1 + 1 - s.inkX - s.inkWidth, inkBottom: lr.y1)
                 }
             }
         }
+        if debug, let path = UserDefaults.standard.string(forKey: "statusBarDebugImage"), now() - lastDebugImage > 3 {
+            lastDebugImage = now()
+            saveTo = (URL(fileURLWithPath: path), Int(48 * k))
+        }
+    }
+
+    /// iPad time and date, rendered as two sprites: the date's CJK glyphs and parentheses are smaller and lower
+    /// than the time's digits in iPadOS 26's status bar.
+    private func padSprites(info: DeviceInfo, style: TimeStyle, white: Bool) -> (time: Sprite, date: Sprite) {
+        let now = CACurrentMediaTime()
+        if now - lastTextCheck > 0.5 || padText.isEmpty {
+            lastTextCheck = now
+            let twentyFour = style.twentyFour ?? info.uses24HourClock
+            let fk = "\(info.timeZone.identifier) \(info.locale.identifier) \(twentyFour) pad"
+            if fk != formatterKey {
+                formatterKey = fk
+                formatter = DateFormatter()
+                formatter.timeZone = info.timeZone
+                formatter.locale = info.locale
+            }
+            let date = Date().addingTimeInterval(info.clockOffset)
+            formatter.dateFormat = twentyFour ? "HH:mm" : "h:mm"
+            padText = formatter.string(from: date)
+            formatter.setLocalizedDateFormatFromTemplate("EEEdMMM")
+            padDateText = formatter.string(from: date)
+        }
+        let key = "\(padText) \(padDateText) \(white) \(style.digitHeight) \(style.weight.rawValue) \(style.kern)"
+        if key != padTextKey || padTimeSprite == nil || padDateSprite == nil {
+            padTextKey = key
+            let color: NSColor = white ? .white : .black
+            padTimeSprite = Sprite.text(padText, digitHeight: style.digitHeight, weight: style.weight,
+                                        color: color, pixelsPerPoint: pixelsPerPoint, kern: style.kern)
+            padDateSprite = Sprite.text(padDateText, digitHeight: style.digitHeight * 0.89, weight: style.weight,
+                                        color: color, pixelsPerPoint: pixelsPerPoint)
+        }
+        return (padTimeSprite!, padDateSprite!)
     }
 
     /// True once this detection matches what was learned (iOS's demo items never change). Until then it learns.
@@ -216,12 +314,17 @@ final class StatusBarPainter {
         }
         var style = TimeStyle(digitHeight: CGFloat(y1 - y0 + 1), twentyFour: nil,
                               inkMidX: originX + (x0 + x1 + 1) / 2, inkBottom: originY + y1)
-        guard !isPad else { return style }
         // Glyphs: runs of inked columns. "09:41" has five, "9:41" four.
         var glyphs = 0, inGlyph = false
         for a in columnInk { if a > 0.35 { if !inGlyph { glyphs += 1; inGlyph = true } } else if a < 0.12 { inGlyph = false } }
-        let demo = glyphs >= 5 ? "09:41" : "9:41"
-        style.twentyFour = glyphs >= 5
+        let demo: String
+        if isPad {
+            // iPad: the template is the time alone; five glyphs can be 12-hour "10:36" or 24-hour "22:36".
+            demo = glyphs >= 5 ? "10:36" : "9:41"
+        } else {
+            demo = glyphs >= 5 ? "09:41" : "9:41"
+            style.twentyFour = glyphs >= 5
+        }
         let inkWidth = CGFloat(x1 - x0 + 1)
         var best = Float.greatestFiniteMagnitude
         for weight in [NSFont.Weight.regular, .medium, .semibold, .bold] {
@@ -309,9 +412,9 @@ extension StatusBarPainter.Geometry {
         let portrait = spec.screenPoints
         if spec.kind == .pad {
             let w = landscape ? portrait.height : portrait.width
-            return Self(width: w, timeSearch: CGRect(x: 8, y: 1, width: 170, height: 22),
+            return Self(width: w, timeSearch: CGRect(x: 8, y: 0, width: 180, height: 32),
                         batterySearch: CGRect(x: w - 110, y: 1, width: 104, height: 22),
-                        timeIsLeftmostItem: false, digitHeight: 8.6, isPad: true)
+                        timeIsLeftmostItem: false, digitHeight: 12.5, isPad: true)
         }
         guard !landscape else { return nil }
         let w = portrait.width
@@ -673,7 +776,10 @@ private struct Frame {
                 let span = ink - bg
                 var s: Float
                 if abs(span) > 24 { s = (value - bg) / span } else { s = abs(value - bg) > 24 ? 1 : 0 }
-                s = min(1, max(0, s * 3))
+                s = min(1, max(0, s * 8))   // erase faint anti-aliased edges too (iPad ghosting)
+                // Any remaining deviation from the interpolated background inside the item's box is a
+                // left-over edge (or an opposite-polarity remnant on a light bar): clear it fully.
+                if abs(value - bg) > 3 { s = 1 }
                 strength[(y - r.y0) * r.width + (x - r.x0)] = s
                 yBase[i] = UInt8(max(0, min(255, (value + (bg - value) * s).rounded())))
             }

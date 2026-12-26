@@ -37,7 +37,11 @@ extension DeviceSpec {
         // about 5.6% of the LONG edge — not the old 12%-of-the-SHORT-edge floor, which on a wide home-button
         // body like the SE swelled into a fat lozenge. Round phones keep their own, larger, measured radius.
         let long = short * max(screenPoints.width, screenPoints.height) / shortScreen
-        return max(screenCornerRadius * scale, long * 0.0556)
+        // Round-screen devices (iPhones, modern iPads) use the screen's own measured radius. Only square
+        // screens fall to the floor: on an iPad the 5.6%-of-long floor is huge (e.g. 116 pt instead of
+        // 32 pt) and rounds away the status bar's left and right ends.
+        let measured = screenCornerRadius * scale
+        return screenCornerRadius > 0 ? measured : long * 0.0556
     }
 }
 

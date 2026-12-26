@@ -67,11 +67,16 @@ final class DeviceInfoMonitor {
         ticks += 1
         do {
             let devices = (try? USBMux.listDevices()) ?? []
+            let usb = devices.filter { $0.connectionType == "USB" }
             let lockdown: Lockdown
-            if let device = devices.first(where: { RemoteControl.normalize($0.udid) == udid && $0.connectionType == "USB" }) {
+            if let device = usb.first(where: { RemoteControl.normalize($0.udid) == udid }) {
                 lockdown = try Lockdown(device: device)
             } else if let wireless = wirelessLockdown?() {
                 lockdown = wireless
+            } else if let device = usb.first {
+                // The capture device's uniqueID does not always match the usbmux UDID (seen on iPad):
+                // fall back to the only USB iOS device, like NativeDevice and RemoteControl do.
+                lockdown = try Lockdown(device: device)
             } else {
                 return
             }
