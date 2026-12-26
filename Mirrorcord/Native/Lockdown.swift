@@ -74,10 +74,13 @@ final class Lockdown {
         }
     }
 
-    /// The phone's "Show this iPhone when on Wi-Fi" switch (Finder's "Show this iPhone when on Wi-Fi"). nil when the
-    /// phone doesn't say.
+    /// The phone's "Show this iPhone when on Wi-Fi" switch (Finder's "Show this iPhone when on Wi-Fi"). A phone where
+    /// it has never been set answers MissingValue instead of false: that is off too. nil when the phone doesn't say.
     func wifiConnectionsEnabled() -> Bool? {
-        (try? value(domain: "com.apple.mobile.wireless_lockdown", key: "EnableWifiConnections")) as? Bool
+        guard let reply = try? request(["Request": "GetValue", "Domain": "com.apple.mobile.wireless_lockdown",
+                                        "Key": "EnableWifiConnections"]) else { return nil }
+        if reply["Error"] as? String == "MissingValue" { return false }
+        return reply["Value"] as? Bool
     }
 
     /// Turns that switch on. Only ever called when the user clicks the button that says so.
