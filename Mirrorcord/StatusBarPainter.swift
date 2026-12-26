@@ -99,6 +99,9 @@ final class StatusBarPainter {
     private var padPercentPolarity = 1
     private var padTimeSprite: Sprite?
     private var padDateSprite: Sprite?
+    private var padMarkerSprite: Sprite?
+    private var padMarkerText = ""
+    private var padMarkerPrefix = true
     private var padTextKey = ""
     private var padText = ""
     private var padDateText = ""
@@ -120,8 +123,8 @@ final class StatusBarPainter {
         if key != learnedFor {
             learnedFor = key; learnedTime = nil; learnedBattery = nil; learnedPercent = nil; timeStyle = nil
             timeSprite = nil; batterySprite = nil; percentSprite = nil
-            padTimeRect = nil; padDateRect = nil; padTimeSprite = nil; padDateSprite = nil
-            padTextKey = ""; padPolarity = 1; padBatteryPolarity = 1; padPercentPolarity = 1
+            padTimeRect = nil; padDateRect = nil; padTimeSprite = nil; padDateSprite = nil; padMarkerSprite = nil
+            padTextKey = ""; padMarkerText = ""; padPolarity = 1; padBatteryPolarity = 1; padPercentPolarity = 1
         }
         let k = CGFloat(frame.width) / geometry.width   // pixels per point
         pixelsPerPoint = k
@@ -144,9 +147,7 @@ final class StatusBarPainter {
             }
             padPolarity = polarity
             frame.erase(learned.rect.insetBy(-2), polarity: polarity)
-            let (ts, ds) = padSprites(info: info, style: style, white: polarity > 0)
-            frame.draw(ts, x: t.x0 - ts.inkX, inkBottom: style.inkBottom - 1)
-            frame.draw(ds, x: t.x0 + ts.inkWidth + padDateGap - ds.inkX, inkBottom: padDateBottom)
+            drawPadTimeDate(frame, timeRect: t, dateRect: d, style: style, info: info, white: polarity > 0)
         } else if let found = found {
             let expected = geometry.digitHeight * k
             let plausible = Double(found.rect.height) > Double(expected) * 0.6 && Double(found.rect.height) < Double(expected) * 1.45
@@ -157,7 +158,7 @@ final class StatusBarPainter {
                     let template = frame.template(of: source.rect, polarity: source.polarity)
                     learnedTime?.template = template
                     timeStyle = measureTime(template, at: source.rect, isPad: geometry.isPad)
-                    timeSprite = nil; padTimeSprite = nil; padDateSprite = nil; padTextKey = ""
+                    timeSprite = nil; padTimeSprite = nil; padDateSprite = nil; padMarkerSprite = nil; padTextKey = ""
                     padPolarity = found.polarity
                     if geometry.isPad {
                         padTimeRect = source.rect
@@ -176,9 +177,7 @@ final class StatusBarPainter {
                 }
                 frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
                 if geometry.isPad, let style = timeStyle, let t = padTimeRect, let d = padDateRect {
-                    let (ts, ds) = padSprites(info: info, style: style, white: found.polarity > 0)
-                    frame.draw(ts, x: t.x0 - ts.inkX, inkBottom: style.inkBottom - 1)
-                    frame.draw(ds, x: t.x0 + ts.inkWidth + padDateGap - ds.inkX, inkBottom: padDateBottom)
+                    drawPadTimeDate(frame, timeRect: t, dateRect: d, style: style, info: info, white: found.polarity > 0)
                 } else if let style = timeStyle {
                     let sprite = timeSprite(info: info, style: style, isPad: false, white: found.polarity > 0)
                     let x = style.inkMidX - sprite.inkX - sprite.inkWidth / 2
@@ -253,12 +252,22 @@ final class StatusBarPainter {
                 formatter.locale = info.locale
             }
             let date = Date().addingTimeInterval(info.clockOffset)
+            if twentyFour {
+                padMarkerText = ""
+            } else {
+                formatter.dateFormat = "a"
+                padMarkerText = formatter.string(from: date)
+                // Let ICU/localized template decide whether the marker is a prefix (ja/zh) or suffix (en).
+                formatter.setLocalizedDateFormatFromTemplate("ahmm")
+                let sample = formatter.string(from: date)
+                padMarkerPrefix = !padMarkerText.isEmpty && sample.hasPrefix(padMarkerText)
+            }
             formatter.dateFormat = twentyFour ? "HH:mm" : "h:mm"
             padText = formatter.string(from: date)
             formatter.setLocalizedDateFormatFromTemplate("EEEdMMM")
             padDateText = formatter.string(from: date)
         }
-        let key = "\(padText) \(padDateText) \(white) \(style.digitHeight) \(style.weight.rawValue) \(style.kern)"
+        let key = "\(padText) \(padDateText) \(padMarkerText) \(padMarkerPrefix) \(white) \(style.digitHeight) \(style.weight.rawValue) \(style.kern)"
         if key != padTextKey || padTimeSprite == nil || padDateSprite == nil {
             padTextKey = key
             let color: NSColor = white ? .white : .black
@@ -266,8 +275,30 @@ final class StatusBarPainter {
                                         color: color, pixelsPerPoint: pixelsPerPoint, kern: style.kern)
             padDateSprite = Sprite.text(padDateText, digitHeight: style.digitHeight * 0.89, weight: style.weight,
                                         color: color, pixelsPerPoint: pixelsPerPoint)
+            padMarkerSprite = padMarkerText.isEmpty ? nil :
+                Sprite.text(padMarkerText, digitHeight: style.digitHeight * 0.89, weight: style.weight,
+                            color: color, pixelsPerPoint: pixelsPerPoint)
         }
         return (padTimeSprite!, padDateSprite!)
+    }
+
+    /// iPad: optional 午前/午後 (AM/PM) marker + time + localized date, laid out left to right with the
+    /// marker before or after the time according to the device locale.
+    private func drawPadTimeDate(_ frame: Frame, timeRect t: PixelRect, dateRect d: PixelRect,
+                                 style: TimeStyle, info: DeviceInfo, white: Bool) {
+        let (ts, ds) = padSprites(info: info, style: style, white: white)
+        var timeX = t.x0
+        if let ms = padMarkerSprite, padMarkerPrefix {
+            frame.draw(ms, x: timeX - ms.inkX, inkBottom: padDateBottom)
+            timeX += ms.inkWidth + 4
+        }
+        frame.draw(ts, x: timeX - ts.inkX, inkBottom: style.inkBottom - 1)
+        var dateX = timeX + ts.inkWidth + padDateGap
+        if let ms = padMarkerSprite, !padMarkerPrefix {
+            frame.draw(ms, x: dateX - ms.inkX, inkBottom: padDateBottom)
+            dateX += ms.inkWidth + padDateGap
+        }
+        frame.draw(ds, x: dateX - ds.inkX, inkBottom: padDateBottom)
     }
 
     /// True once this detection matches what was learned (iOS's demo items never change). Until then it learns.
