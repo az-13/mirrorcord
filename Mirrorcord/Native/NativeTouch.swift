@@ -174,14 +174,25 @@ enum CoreDevice {
         return output
     }
 
-    /// The main display's rotation: "rot0", "rot90", "rot180" or "rot270". The touch panel doesn't rotate with it.
+    /// The touch-panel rotation: the display's current orientation composed with the panel's
+    /// nativeOrientation. iPads report nativeOrientation rot270 (their touch panel is turned from the
+    /// UI), so using currentOrientation alone sends every touch rotated by 90 degrees.
     static func orientation(_ device: NativeDevice) throws -> String {
         let connection = try device.open("com.apple.coredevice.deviceinfo")
         defer { connection.close() }
         let output = try invoke(connection, feature: "com.apple.coredevice.feature.getdisplayinfo")
         guard case .array(let displays)? = output["displays"] else { return "rot0" }
         let main = displays.first(where: { $0["displayId"]?.uint == 1 }) ?? displays.first
-        return main?["currentOrientation"]?.string ?? "rot0"
+        let current = main?["currentOrientation"]?.string ?? "rot0"
+        let native = main?["nativeOrientation"]?.string ?? "rot0"
+        let degrees = ["rot90": 90, "rot180": 180, "rot270": 270]
+        let total = ((degrees[current] ?? 0) + (degrees[native] ?? 0)) % 360
+        switch total {
+        case 90: return "rot90"
+        case 180: return "rot180"
+        case 270: return "rot270"
+        default: return "rot0"
+        }
     }
 }
 
