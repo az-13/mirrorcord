@@ -111,7 +111,8 @@ final class IndigoHID {
 
     /// `x`, `y`: 0...1 on the panel in its native portrait orientation. `second`: a second finger, for pinches
     /// (CoreDevice's digitizer event carries `pointOne` and an optional `pointTwo`).
-    func touch(_ phase: Phase, x: Double, y: Double, second: (x: Double, y: Double)? = nil) throws {
+    func touch(_ phase: Phase, x: Double, y: Double, second: (x: Double, y: Double)? = nil,
+               edge: UInt64 = 0) throws {
         func point(_ x: Double, _ y: Double) -> XPC {
             .dict([("x", .double(min(max(x, 0), 1))), ("y", .double(min(max(y, 0), 1)))])
         }
@@ -121,7 +122,7 @@ final class IndigoHID {
             ("messageType", .string("IndigoDigitizerEvent")),
             ("payload", .dict(payload + [
                 ("eventType", .uint64(phase.rawValue)),
-                ("edge", .uint64(0)),
+                ("edge", .uint64(edge)),
                 ("target", .uint64(0)),   // the main screen
             ])),
             ("featureIdentifier", .string("com.apple.coredevice.feature.remote.hid.digitizer")),

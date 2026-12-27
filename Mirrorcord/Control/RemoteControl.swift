@@ -453,19 +453,13 @@ final class RemoteControl {
         helperSend(["op": "button", "name": button.rawValue], kind: "button")
     }
 
-    /// App Switcher (iPhone Mirroring's ⌘2): a double-click of Home on a phone with a Home button; on a Face ID
-    /// phone, an edge swipe up from the bottom that pauses near the middle until the app cards appear. (A quick
-    /// swipe up just goes to the Home Screen — the dwell at the end is what asks iOS for the switcher instead.)
+    /// App Switcher (iPhone Mirroring's ⌘2): two quick Home presses, which iOS turns into the switcher on
+    /// both Home-button and Face ID devices (iPad included). A bottom-edge swipe with a dwell also opens it,
+    /// but iOS animates the current app shrinking first, so the button uses the native double-press instead.
     func openAppSwitcher(hasHomeButton: Bool) {
         guard usesWDA || state.isReady else { hintNotReady(); return }
-        if hasHomeButton {
-            if usesWDA { enqueue(.appSwitcher); return }
-            helperSend(["op": "doubleHome"], kind: "button")
-        } else {
-            drag(normalizedPath: [TouchSample(x: 0.5, y: 0.999, t: 0), TouchSample(x: 0.5, y: 0.85, t: 0.05),
-                                  TouchSample(x: 0.5, y: 0.6, t: 0.25), TouchSample(x: 0.5, y: 0.55, t: 0.5),
-                                  TouchSample(x: 0.5, y: 0.55, t: 0.95)])
-        }
+        if usesWDA { enqueue(.appSwitcher); return }
+        helperSend(["op": "doubleHome"], kind: "button")
     }
 
     /// Spotlight (iPhone Mirroring's ⌘3): to the Home Screen, then a swipe down from the middle.

@@ -37,6 +37,7 @@ final class NativeControl: ControlBackend {
     private var hid: IndigoHID?
     private var pasteboard: Pasteboard?
     private var orientation = "rot0"
+    private var touchEdge: UInt64 = 0
     private var pendingMove: [String: Any]?
     private var stopped = false
 
@@ -262,10 +263,11 @@ final class NativeControl: ControlBackend {
         case "button":
             guard let name = message["name"] as? String else { throw NativeError("which button?") }
             try press(hid, name, hold: message["hold"] as? Double ?? 0.05)
-        case "doubleHome":   // the App Switcher on iPhones with a Home button
-            try press(hid, "home", hold: 0.03)
-            Thread.sleep(forTimeInterval: 0.06)
-            try press(hid, "home", hold: 0.03)
+        case "doubleHome":   // App Switcher: two quick Home presses in one contiguous sequence
+            try hid.button("home", down: true)
+            try hid.button("home", down: false)
+            try hid.button("home", down: true)
+            try hid.button("home", down: false)
         case "copy":
             try ensurePasteboard(device).setText(message["text"] as? String ?? "")
         case "type":
@@ -354,7 +356,26 @@ final class NativeControl: ControlBackend {
             let (qx, qy) = Self.toPanel(u2, v2, rotation)
             other = (qx, qy)
         }
-        try hid.touch(op == "down" ? .down : op == "up" ? .up : .move, x: px, y: py, second: other)
+        let edge: UInt64
+        if op == "down" {
+            edge = Self.startingEdge(x: px, y: py)
+            touchEdge = edge
+        } else {
+            edge = touchEdge
+        }
+        try hid.touch(op == "down" ? .down : op == "up" ? .up : .move, x: px, y: py, second: other, edge: edge)
+        if op == "up" { touchEdge = 0 }
+    }
+
+    /// The Indigo edge flag for a contact that starts on a panel edge. A drag from an edge is a system gesture
+    /// only when the contact carries its edge (e.g. bottom-edge swipe-and-hold for the App Switcher).
+    static func startingEdge(x: Double, y: Double) -> UInt64 {
+        let inset = 0.005
+        if y <= inset { return 1 }              // top
+        if y >= 1 - inset { return 3 }          // bottom
+        if x <= inset { return 2 }              // left
+        if x >= 1 - inset { return 4 }          // right
+        return 0
     }
 
     private func press(_ hid: IndigoHID, _ name: String, hold: Double) throws {
