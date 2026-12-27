@@ -263,11 +263,11 @@ final class NativeControl: ControlBackend {
         case "button":
             guard let name = message["name"] as? String else { throw NativeError("which button?") }
             try press(hid, name, hold: message["hold"] as? Double ?? 0.05)
-        case "doubleHome":   // App Switcher: two quick Home presses in one contiguous sequence
-            try hid.button("home", down: true)
-            try hid.button("home", down: false)
-            try hid.button("home", down: true)
-            try hid.button("home", down: false)
+        case "doubleHome":   // App Switcher, on every model. Paced like a finger: buttons get no reply, so a press
+                             // iOS ignored for being too short would fail without a trace.
+            try press(hid, "home", hold: 0.03)
+            Thread.sleep(forTimeInterval: 0.06)
+            try press(hid, "home", hold: 0.03)
         case "copy":
             try ensurePasteboard(device).setText(message["text"] as? String ?? "")
         case "type":
@@ -358,7 +358,7 @@ final class NativeControl: ControlBackend {
         }
         let edge: UInt64
         if op == "down" {
-            edge = Self.startingEdge(x: px, y: py)
+            edge = other == nil ? Self.startingEdge(x: px, y: py) : 0   // a pinch is never an edge swipe
             touchEdge = edge
         } else {
             edge = touchEdge
