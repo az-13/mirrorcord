@@ -38,6 +38,7 @@ xcodebuild -project Mirrorcord.xcodeproj -scheme Mirrorcord -configuration Relea
 
 rm -rf "$OUT/Mirrorcord.app"
 ditto "$DERIVED/Build/Products/Release/Mirrorcord.app" "$OUT/Mirrorcord.app"
+strip -S "$OUT/Mirrorcord.app/Contents/MacOS/Mirrorcord"   # debug entries: they hold the paths of this Mac's folders
 
 sign() {
   codesign --force --options runtime --timestamp=none \
