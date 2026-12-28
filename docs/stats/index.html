@@ -34,30 +34,32 @@
   th { font-weight: 600; color: var(--muted); font-size: 14px; }
   td.bar { width: 45%; }
   td.bar i { display: block; height: 12px; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .link { border: 0; background: none; padding: 0; font: inherit; color: var(--link); cursor: pointer; text-decoration: underline; }
   details { margin-top: 14px; } summary { cursor: pointer; color: var(--link); font-size: 15px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Mirrorcord stats</h1>
-  <p class="muted" id="state">Loading… This can take a few seconds.</p>
+  <p class="muted" id="state">Loading… The first time can take up to half a minute.</p>
   <div class="tiles" id="tiles"></div>
 
-  <h2>Website visits per day</h2>
+  <h2>Website visits per day, last 14 days</h2>
   <div class="days" id="days"></div>
   <div class="axis" id="axis"></div>
   <p class="tip" id="tip"></p>
   <details><summary>Show as a table</summary><table id="daytable"></table></details>
 
-  <h2>Where visitors come from</h2>
+  <h2>Where visitors come from, all time</h2>
   <table id="sources"></table>
 
-  <h2>Pages</h2>
+  <h2>Pages, all time</h2>
   <table id="pages"></table>
 
   <p class="muted" style="margin-top:32px">A visit is someone arriving from outside the site. Someone who comes back counts
   again, and people who block scripts aren't counted, so read these as good estimates. Days are in UTC. Downloads and stars
   come from GitHub.</p>
+  <p class="muted" style="margin-top:12px"><span id="mine"></span> <button class="link" type="button" id="toggle"></button></p>
 </main>
 <script>
 (function () {
@@ -84,14 +86,16 @@
   // The service takes 30 questions per 10 seconds. A number that was never counted answers 404: that's 0.
   async function get(name) {
     var turn = Math.floor(asked++ / 28);
-    if (turn) await sleep(turn * 10500);
+    if (turn) await sleep(turn * 12000);
     for (var attempt = 0; attempt < 3; attempt++) {
+      var wait = 2000;
       try {
-        var answer = await fetch(api + name, { credentials: 'omit', cache: 'no-store' });
+        var answer = await fetch(api + name, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(5000) });
         if (answer.status === 404) return 0;
         if (answer.ok) return (await answer.json()).value;
+        if (answer.status === 429) wait = 12000;
       } catch (e) { /* try again */ }
-      await sleep(10500);
+      if (attempt < 2) await sleep(wait);
     }
     failed++;
     return null;
@@ -108,15 +112,17 @@
     return got;
   }
 
-  function tile(value, label) {
-    var t = el('div', null, 'tile');
-    t.append(el('b', show(value)), el('span', label));
+  // An empty box, filled in once its number is there.
+  function tile(label) {
+    var t = el('div', null, 'tile'), number = el('b', '…'), text = el('span', label);
+    t.append(number, text);
     $('tiles').append(t);
+    return function (value, label) { number.textContent = show(value); if (label) text.textContent = label; };
   }
 
+  // A sum with a day missing would look like a real, lower number.
   function sum(list, field) {
-    var known = list.filter(function (d) { return d[field] != null; });
-    return known.length ? known.reduce(function (n, d) { return n + d[field]; }, 0) : null;
+    return list.some(function (d) { return d[field] == null; }) ? null : list.reduce(function (n, d) { return n + d[field]; }, 0);
   }
 
   function name(date) {
@@ -131,7 +137,7 @@
       bar.style.height = Math.round((d.visits || 0) / top * 140) + 'px';
       col.type = 'button';
       col.setAttribute('aria-label', text);
-      if (last || d.visits === top) col.append(el('em', show(d.visits)));
+      if (last || d.visits == null || d.visits === top) col.append(el('em', show(d.visits)));
       col.append(bar);
       var tell = function () { $('tip').textContent = text; };
       col.addEventListener('pointerenter', tell); col.addEventListener('focus', tell); col.addEventListener('click', tell);
@@ -175,24 +181,40 @@
     days = dates.map(function (d) { return day(d, d < today); });
     var ask = function (list, kind) { return Promise.all(list.map(async function (x) { return [x[1], await get(kind + x[0])]; })); };
     var from = ask(sources, 'from-'), seen = ask(pages, 'page-');
-    days = await Promise.all(days);
-    var week = days.slice(-7), hub = await github, app = null, latest = null;
+    var recent = days.length < 7 ? 'visits since ' + name(dates[0]) : 'visits, last 7 days';
+    var tToday = tile('visits today'), tWeek = tile(recent), tApp = tile('app downloads, all versions'),
+      tLatest = tile('downloads of the latest version'), tStars = tile('GitHub stars');
+    var hub = await github, app = null, latest = null;
+    if (!hub[0] || !hub[1]) failed++;
     if (hub[0]) {
       var count = function (r) { return r.assets.reduce(function (n, a) { return n + a.download_count; }, 0); };
       app = hub[0].reduce(function (n, r) { return n + count(r); }, 0);
       latest = hub[0][0];
     }
-    tile(days[days.length - 1].visits, 'visits today');
-    tile(sum(week, 'visits'), week.length < 7 ? 'visits since ' + name(week[0].date) : 'visits, last 7 days');
-    tile(app, 'app downloads, all versions');
-    if (latest) tile(count(latest), 'downloads of ' + latest.tag_name.replace('v', ''));
-    tile(hub[1] ? hub[1].stargazers_count : null, 'GitHub stars');
+    tApp(app);
+    tLatest(latest ? count(latest) : null, latest && 'downloads of ' + latest.tag_name.replace('v', ''));
+    tStars(hub[1] ? hub[1].stargazers_count : null);
+    days = await Promise.all(days);
+    tToday(days[days.length - 1].visits);
+    tWeek(sum(days.slice(-7), 'visits'));
     drawDays(days);
     drawList($('sources'), await from, 'visit', 'visits');
     drawList($('pages'), await seen, 'view', 'views');
     $('state').textContent = failed ? 'Some numbers didn’t load (shown as –). Reload to try again.'
       : 'Counting since ' + name(FIRST) + ' 2026. Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
   }
+  // For the people who work on the site: their own visits would drown out the real ones.
+  function mine(change) {
+    var key = 'mirrorcord-no-count', off = false;
+    try {
+      off = !!localStorage.getItem(key);
+      if (change) { if (off) localStorage.removeItem(key); else localStorage.setItem(key, '1'); off = !off; }
+    } catch (e) { /* storage is off: this browser is counted */ }
+    $('mine').textContent = off ? 'Visits from this browser aren’t counted.' : 'Visits from this browser are counted.';
+    $('toggle').textContent = off ? 'Count them again' : 'Don’t count them';
+  }
+  $('toggle').addEventListener('click', function () { mine(true); });
+  mine(false);
   load();
 })();
 </script>

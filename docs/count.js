@@ -1,13 +1,14 @@
 // Counts visits to these pages by adding 1 to a few numbers at abacus.jasoncameron.dev, a free counter service.
-// No cookies, and nothing is stored in the browser. The numbers say how many visits a day, which page, roughly where
-// from (for example "google") and how many clicks on Download. Like any web server, the service sees the visitor's IP
-// address; this script sends nothing else about them.
-// The numbers are shown at https://az-13.github.io/mirrorcord/stats/
+// No cookies, no visitor ID, and nothing is stored in the browser. The numbers say how many visits a day, which page,
+// roughly where from (for example "google") and how many clicks on Download. Like any web server, the service sees the
+// visitor's IP address and browser type along with those.
+// The numbers are shown at https://az-13.github.io/mirrorcord/stats/, which also has a button to not be counted.
 (function () {
   'use strict';
   var site = 'https://az-13.github.io/mirrorcord/', space = 'mirrorcord-site';
   if (location.href.indexOf(site) !== 0) return;   // a copy on someone's own computer
   if (navigator.webdriver || /bot|crawl|spider|slurp|lighthouse|preview|headless/i.test(navigator.userAgent)) return;
+  try { if (localStorage.getItem('mirrorcord-no-count')) return; } catch (e) { /* storage is off */ }
 
   var pages = {
     '': 'home', 'zh/': 'zh', 'iphone-mirroring-intel-mac/': 'intel', 'iphone-mirroring-eu/': 'eu',
@@ -30,16 +31,16 @@
 
   // Where the visitor came from, as one of a few names. null: from another page of this site.
   function source() {
-    var tag = (/[?&](?:ref|utm_source)=([a-z.]+)/i.exec(location.search) || [])[1] || '', host = '';
+    var tag = (/[?&](?:ref|utm_source)=([\w.-]+)/i.exec(location.search) || [])[1] || '', host = '';
     try { host = new URL(document.referrer).hostname; } catch (e) { /* none */ }
     if (host === location.hostname) return null;
-    var from = (tag + ' ' + host).toLowerCase();
+    var from = (tag + ' ' + host).trim().toLowerCase();
     var known = [
       ['producthunt', /producthunt/], ['github', /github/],
       ['ai', /chatgpt|openai|perplexity|claude\.ai|gemini|copilot/], ['google', /(^|[ .])google/],
-      ['search', /bing\.|duckduckgo|yahoo|ecosia|baidu|yandex|sogou|search\.brave|qwant|startpage|kagi|(^|[ .])so\.com/],
-      ['x', /(^|[ .])t\.co$|(^|[ .])x\.com$|twitter/], ['reddit', /reddit/], ['facebook', /facebook|instagram|threads/],
-      ['hackernews', /ycombinator|hackernews/], ['youtube', /youtu/], ['china', /zhihu|v2ex|weibo|bilibili|douban|xiaohongshu/]
+      ['search', /(^|[ .])bing([ .]|$)|duckduckgo|yahoo|ecosia|baidu|yandex|sogou|search\.brave|qwant|startpage|kagi|(^|[ .])so\.com/],
+      ['x', /(^|[ .])(t\.co|x\.com)( |$)|^x( |$)|twitter/], ['reddit', /reddit/], ['facebook', /facebook|instagram|threads/],
+      ['hackernews', /ycombinator|^hacker-?news/], ['youtube', /youtu/], ['china', /zhihu|v2ex|weibo|bilibili|douban|xiaohongshu/]
     ];
     for (var i = 0; i < known.length; i++) if (known[i][1].test(from)) return known[i][0];
     return host || tag ? 'other' : 'direct';
@@ -59,7 +60,8 @@
   else count();
 
   document.addEventListener('click', function (event) {
+    // detail 2 is the second half of a double-click.
     var link = event.target.closest && event.target.closest('a[href*="/az-13/mirrorcord/releases"]');
-    if (link) { add('downloads-' + today()); add('download-' + page); }
+    if (link && !(event.detail > 1)) { add('downloads-' + today()); add('download-' + page); }
   });
 })();
