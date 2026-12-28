@@ -23,7 +23,7 @@ final class RemoteXPCConnection {
     private var replies: [XPC] = []
     private var buffers: [UInt32: Data] = [:]
     private var receivedSettings = false
-    private var failure: String?
+    private var failure: NativeError?
     private var consumed = 0
     private var nextStreamID: UInt32 = 5          // streams we open for files: odd, after 1 and 3
     private var fileStreams: Set<UInt32> = []
@@ -55,7 +55,10 @@ final class RemoteXPCConnection {
         while !receivedSettings && failure == nil && cond.wait(until: deadline) {}
         let ok = receivedSettings, why = failure
         cond.unlock()
-        guard ok else { stream.close(); throw NativeError("RemoteXPC handshake: \(why ?? "no answer")") }
+        guard ok else {
+            stream.close()
+            throw NativeError("RemoteXPC handshake: \(why?.message ?? "no answer")", stalled: why?.stalled ?? true)
+        }
     }
 
     func close() { stream.close() }
@@ -112,10 +115,10 @@ final class RemoteXPCConnection {
         defer { cond.unlock() }
         let deadline = Date().addingTimeInterval(timeout)
         while replies.isEmpty && failure == nil {
-            if !cond.wait(until: deadline) { throw NativeError("RemoteXPC: no reply in time") }
+            if !cond.wait(until: deadline) { throw NativeError("RemoteXPC: no reply in time", stalled: true) }
         }
         if !replies.isEmpty { return replies.removeFirst() }
-        throw NativeError("RemoteXPC: \(failure ?? "closed")")
+        throw NativeError("RemoteXPC: \(failure?.message ?? "closed")", stalled: failure?.stalled ?? false)
     }
 
     func request(_ message: XPC, timeout: TimeInterval = 10) throws -> XPC {
@@ -129,7 +132,7 @@ final class RemoteXPCConnection {
         cond.lock()
         defer { cond.unlock() }
         while true {
-            if let failure { throw NativeError("RemoteXPC: \(failure)") }
+            if let failure { throw NativeError("RemoteXPC: \(failure)", stalled: failure.stalled) }
             if resetFileStreams.contains(id) { throw NativeError("RemoteXPC: the device refused the file") }
             let budget = min(connectionWindow, streamWindows[id] ?? peerInitialWindow, peerMaxFrame, wanted)
             if budget > 0 {
@@ -137,7 +140,10 @@ final class RemoteXPCConnection {
                 streamWindows[id] = (streamWindows[id] ?? peerInitialWindow) - budget
                 return budget
             }
-            if !cond.wait(until: Date().addingTimeInterval(30)) { throw NativeError("RemoteXPC: the device stopped reading") }
+            if !cond.wait(until: Date().addingTimeInterval(30)) {
+                failure = NativeError("the device stopped reading", stalled: true)   // the rest of this message can't follow later
+                cond.broadcast()
+            }
         }
     }
 
@@ -161,7 +167,7 @@ final class RemoteXPCConnection {
                 try handleFrame(type: type, flags: flags, stream: id, payload: payload)
             }
         } catch {
-            cond.lock(); if failure == nil { failure = "\(error)" }; cond.broadcast(); cond.unlock()
+            cond.lock(); if failure == nil { failure = error as? NativeError ?? NativeError("\(error)") }; cond.broadcast(); cond.unlock()
         }
     }
 
@@ -196,11 +202,11 @@ final class RemoteXPCConnection {
             if flags & 0x1 == 0 { try sendFrame(.ping, flags: 0x1, stream: 0, payload: payload) }
         case .goAway:
             let reason = p.count > 8 ? String(decoding: p[8...], as: UTF8.self) : ""
-            cond.lock(); failure = "the device closed the connection \(reason)"; cond.broadcast(); cond.unlock()
+            cond.lock(); failure = NativeError("the device closed the connection \(reason)"); cond.broadcast(); cond.unlock()
         case .rstStream:
             cond.lock()
             // A file stream is reset once the device has what it wanted from it; only the message streams matter.
-            if fileStreams.contains(id) { resetFileStreams.insert(id) } else { failure = "the device reset stream \(id)" }
+            if fileStreams.contains(id) { resetFileStreams.insert(id) } else { failure = NativeError("the device reset stream \(id)") }
             cond.broadcast(); cond.unlock()
         case .data:
             cond.lock()

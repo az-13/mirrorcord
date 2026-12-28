@@ -15,41 +15,70 @@ enum DeveloperImage {
     static let mirror = "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/"
 
     /// Loads the image onto the iPhone. `status` gets short progress lines for the person waiting. `dryRun` (for
-    /// testing) does everything up to Apple's ticket and changes nothing on the iPhone.
-    static func mount(_ device: NativeDevice, dryRun: Bool = false, status: Status = { _ in }) throws {
-        let version = (try? device.lockdown.value(key: "ProductVersion")) as? String ?? "0"
-        let major = Int(version.split(separator: ".").first ?? "0") ?? 0
-        guard major >= 17 else { throw NativeError("touch control needs iOS 17 or later (this iPhone has iOS \(version))") }
-        let features = device.discovery.features(of: Cryptexd.serviceName)
-        let useCryptex = major >= 27 && device.has(Cryptexd.serviceName) && (features.isEmpty || features.contains("CryptexInstall"))
-
+    /// testing) does everything up to Apple's ticket and changes nothing on the iPhone. `reconnect` opens the iPhone
+    /// again when the connection to it was lost on the way (`device` stays the caller's to close).
+    static func mount(_ device: NativeDevice, dryRun: Bool = false, reconnect: (() throws -> NativeDevice)? = nil,
+                      status: Status = { _ in }) throws {
         // First connects sometimes stall: right after the iPhone is trusted, just after Developer Mode is toggled, or
-        // while it's locked, the image mounter can go quiet and never answer. Reads are now bounded (ImageMounter's
-        // readTimeout), so a stall throws here instead of hanging the connection forever — and most clear on their own
-        // with one reconnect-and-retry. A real problem (Developer Mode off, no image for this model, another app's
+        // while it's locked, the image mounter (or cryptexd, on iOS 27) can go quiet and never answer. Waiting for either
+        // is bounded, so a stall throws here instead of hanging the connection forever, and most clear on their own with
+        // one reconnect-and-retry. A real problem (Developer Mode off, no image for this model, another app's
         // image stuck) isn't a stall, so it's thrown straight through without a pointless second wait.
-        var lastError: Error?
+        var device = device
+        var reopened: NativeDevice?
+        defer { reopened?.close() }
+        var sentCryptex = false
         for attempt in 1...2 {
             do {
-                if useCryptex { try mountCryptex(device, dryRun: dryRun, status: status) }
+                if device.tunnel.isClosed, let reconnect {
+                    reopened?.close()
+                    device = try reconnect()
+                    reopened = device
+                }
+                let version = try device.lockdown.value(key: "ProductVersion") as? String ?? "?"
+                guard let major = version.split(separator: ".").first.flatMap({ Int($0) }) else {
+                    throw NativeError("the iPhone didn't say which iOS it has")
+                }
+                guard major >= 17 else { throw NativeError("touch control needs iOS 17 or later (this iPhone has iOS \(version))") }
+                let features = device.discovery.features(of: Cryptexd.serviceName)
+                let useCryptex = major >= 27 && device.has(Cryptexd.serviceName) && (features.isEmpty || features.contains("CryptexInstall"))
+                if useCryptex { try mountCryptex(device, dryRun: dryRun, sent: &sentCryptex, status: status) }
                 else { try mountPersonalizedImage(device, dryRun: dryRun, status: status) }
                 return
             } catch {
-                guard attempt < 2, isTransientStall(error) else { throw error }
-                lastError = error
+                guard isTransientStall(error) else { throw error }
+                guard attempt < 2 else {
+                    Log.error("developer image: stalled again (\(error.localizedDescription))")
+                    throw NativeError("the iPhone doesn't answer while the developer tools are loading. If this goes on, restart it",
+                                      stalled: true)
+                }
                 Log.info("developer image: mount attempt \(attempt) stalled (\(error.localizedDescription)); reconnecting and retrying")
                 status("The iPhone was busy; loading the developer tools again…")
                 Thread.sleep(forTimeInterval: 2)
             }
         }
-        throw lastError ?? NativeError("developer image: couldn't load the developer tools")
     }
 
     /// A mount failure worth one automatic retry: the iPhone went quiet or dropped the mounter connection (a busy
     /// first connect), as opposed to a definite problem the user has to fix.
     private static func isTransientStall(_ error: Error) -> Bool {
-        let text = (error as? NativeError)?.message ?? error.localizedDescription
-        return text.contains("stopped responding") || text.contains("the connection closed")
+        guard let error = error as? NativeError else { return false }
+        return error.stalled || error.message.contains("the connection closed")
+    }
+
+    /// Whether the cryptex is there although installing it failed: a busy iPhone can finish after it stopped answering.
+    private static func arrivedLate(_ cryptexd: Cryptexd, after error: Error, status: Status) -> Bool {
+        let stalled = isTransientStall(error)
+        if stalled { status("The iPhone is still busy; waiting for it…") }
+        let until = Date().addingTimeInterval(stalled ? 30 : 0)
+        while true {
+            if let version = try? cryptexd.installedDDI() {
+                Log.info("developer image: the \(version) cryptex did get installed (\(error.localizedDescription))")
+                return true
+            }
+            guard Date() < until, !cryptexd.isDisconnected else { return false }
+            Thread.sleep(forTimeInterval: 2)
+        }
     }
 
     // MARK: iOS 27 and later: a cryptex
@@ -63,9 +92,14 @@ enum DeveloperImage {
         "Cryptex1,GenericVolume": "Image.dmg.root_hash",
     ]
 
-    private static func mountCryptex(_ device: NativeDevice, dryRun: Bool, status: Status) throws {
+    /// `sent`: whether the image went to the iPhone, in this attempt or the one before.
+    private static func mountCryptex(_ device: NativeDevice, dryRun: Bool, sent: inout Bool, status: Status) throws {
         let cryptexd = Cryptexd(device)
         let installed = try cryptexd.installedDDI()
+        if sent, let installed {
+            Log.info("developer image: the \(installed) cryptex did get installed, only late")
+            return
+        }
         let mounted = try isMountedByImageMounter(device)
         if dryRun {
             status("dry run: cryptex \(installed ?? "not installed"), \(mounted ? "mounted" : "not mounted")")
@@ -132,9 +166,17 @@ enum DeveloperImage {
             ("Cryptex1,Version", .string(identity["Cryptex1,Version"] as? String ?? "")),
             ("Cryptex1,PreauthVersion", .string(identity["Cryptex1,PreauthorizationVersion"] as? String ?? "")),
         ])
-        try cryptexd.install(image: try payload("Cryptex1,GenericDmg"), trustCache: try payload("Cryptex1,GenericTrustCache"),
-                             ticket: ticket, info: try payload("Cryptex1,CryptexInfoPlist"),
-                             volumeHash: try payload("Cryptex1,GenericVolume"), properties: properties)
+        let image = try payload("Cryptex1,GenericDmg"), trustCache = try payload("Cryptex1,GenericTrustCache")
+        let info = try payload("Cryptex1,CryptexInfoPlist"), volumeHash = try payload("Cryptex1,GenericVolume")
+        if sent, try cryptexd.installedDDI() != nil { return }   // the first one arrived in the meantime
+        sent = true
+        do {
+            try cryptexd.install(image: image, trustCache: trustCache, ticket: ticket, info: info, volumeHash: volumeHash,
+                                 properties: properties)
+        } catch {
+            guard arrivedLate(cryptexd, after: error, status: status) else { throw error }
+            return
+        }
         guard try cryptexd.installedDDI() != nil else {
             throw NativeError("the iPhone accepted the developer tools but doesn't list them")
         }
@@ -371,6 +413,8 @@ final class Cryptexd {
     private let device: NativeDevice
     init(_ device: NativeDevice) { self.device = device }
 
+    var isDisconnected: Bool { device.tunnel.isClosed }
+
     /// One request on its own connection; returns the reply's `argv`.
     func invoke(_ routine: String, _ argv: [(String, XPC)] = []) throws -> XPC? {
         let connection = try device.open(Self.serviceName)
@@ -437,7 +481,8 @@ final class Cryptexd {
         for (i, (_, bytes)) in files.enumerated() { try connection.sendFile(transferID: UInt64(i + 1), bytes) }
         let reply: XPC
         do { reply = try connection.receive(timeout: 90) } catch {
-            throw NativeError("the iPhone didn't confirm loading the developer tools (\(error))")
+            throw NativeError("the iPhone didn't confirm loading the developer tools (\(error))",
+                              stalled: (error as? NativeError)?.stalled ?? false)
         }
         _ = try Self.unwrap("install", reply)
     }
@@ -451,7 +496,7 @@ final class ImageMounter {
     /// match cryptexd's install timeout and to leave room for the device to write and verify the ~17 MB image.
     static let readTimeout = 90
     private let lockdown: Lockdown
-    private var stream: ByteStream
+    private var stream: ServiceStream
 
     init(_ lockdown: Lockdown) throws {
         self.lockdown = lockdown

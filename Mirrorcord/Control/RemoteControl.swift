@@ -85,7 +85,9 @@ final class RemoteControl {
     let probe = FrameChangeProbe()
 
     private var enabled = false
-    private var preferredUDID: String?
+    private var preferredUDID: String? { didSet { if preferredUDID != oldValue { controlledUDID = nil } } }
+    /// The one on USB that turned out to be it.
+    private var controlledUDID: String?
     private var watchTask: Task<Void, Never>?
     private var failures = 0
 
@@ -214,9 +216,12 @@ final class RemoteControl {
     private func checkConnection() async {
         let devices = await Task.detached { (try? USBMux.listDevices()) ?? [] }.value
         let usb = wirelessOnly ? [] : devices.filter { $0.connectionType == "USB" }
-        let wanted = preferredUDID.map { Self.normalize($0) }
-        let device = usb.first(where: { wanted != nil && Self.normalize($0.udid) == wanted }) ?? usb.first
-        guard let device else {
+        // The device that's on screen, and no other one that's plugged in too: clicks on the picture mustn't land there.
+        // Once it's known it stays that one, whatever else gets plugged in.
+        var found = usb.first { $0.udid == controlledUDID }
+        if found == nil { found = preferredUDID == nil ? usb.first : USBMux.captured(uniqueID: preferredUDID!, among: usb) }
+        if preferredUDID != nil, let found { controlledUDID = found.udid }
+        guard let device = found else {
             if let wireless = wirelessDevice?(), !wireless.tunnel.isClosed, !usesWDA {
                 await checkHelper(udid: wireless.lockdown.udid, wireless: wireless)
                 return

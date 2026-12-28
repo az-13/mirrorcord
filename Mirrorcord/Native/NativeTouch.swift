@@ -19,9 +19,7 @@ final class NativeDevice {
     convenience init(udid: String? = nil, revealDeveloperMode: Bool = false) throws {
         let started = Date()
         let usb = try USBMux.listDevices().filter { $0.connectionType == "USB" }
-        let normalized = udid.map { $0.replacingOccurrences(of: "-", with: "").lowercased() }
-        guard let device = usb.first(where: { $0.udid.replacingOccurrences(of: "-", with: "").lowercased() == normalized })
-                ?? usb.first else {
+        guard let device = udid.map({ USBMux.captured(uniqueID: $0, among: usb) }) ?? usb.first else {
             throw NativeError("no iPhone on USB: plug it in and unlock it")
         }
         try self.init(lockdown: try Lockdown(device: device), revealDeveloperMode: revealDeveloperMode,
@@ -176,7 +174,7 @@ enum CoreDevice {
     }
 
     /// The touch-panel rotation: the display's current orientation composed with the panel's
-    /// nativeOrientation. iPads report nativeOrientation rot270 (their touch panel is turned from the
+    /// nativeOrientation. Many iPads report nativeOrientation rot270 (their touch panel is turned from the
     /// UI), so using currentOrientation alone sends every touch rotated by 90 degrees.
     static func orientation(_ device: NativeDevice) throws -> String {
         let connection = try device.open("com.apple.coredevice.deviceinfo")
@@ -205,6 +203,8 @@ final class Pasteboard {
         connection = try device.open("com.apple.coredevice.pasteboardservice")
     }
 
+    var isOpen: Bool { connection.isOpen }
+
     func setText(_ text: String) throws {
         let types = ["public.utf8-plain-text", "public.plain-text", "public.text"]
         let bytes = Data(text.utf8)
@@ -226,7 +226,7 @@ extension Lockdown {
     /// iOS hides the Developer Mode switch until a developer tool asks for it; this makes it appear in
     /// Settings > Privacy & Security. It does not turn Developer Mode on.
     func revealDeveloperModeSwitch() throws {
-        let service = try connect(try startService("com.apple.amfi.lockdown"))
+        let service = try connect(try startService("com.apple.amfi.lockdown"), readTimeout: 10)
         defer { service.close() }
         try Lockdown.sendPlist(["action": 0], on: service)
         _ = try? Lockdown.receivePlist(from: service)

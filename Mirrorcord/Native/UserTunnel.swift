@@ -31,6 +31,9 @@ final class UserTunnel {
     private var closed = false
     private var timer: DispatchSourceTimer?
     private(set) var closeReason: String?
+    private var closedByStall = false
+    /// Set when a packet couldn't be sent: part of it may have gone, so nothing can follow it. Under `writeLock`.
+    private var writeError: Error?
     private var closeHandlers: [(String) -> Void] = []
     var isClosed: Bool { lock.lock(); defer { lock.unlock() }; return closed }
     /// Called once, on a background thread, when the tunnel goes down (the phone was unplugged, for example).
@@ -45,7 +48,8 @@ final class UserTunnel {
 
     init(lockdown: Lockdown) throws {
         resendAfter = lockdown.link.isWiFi ? 1.0 : 0.5
-        stream = try lockdown.connect(try lockdown.startService(Self.serviceName))
+        let stream = try lockdown.connect(try lockdown.startService(Self.serviceName), readTimeout: 30)
+        self.stream = stream
         let request = try JSONSerialization.data(withJSONObject: ["type": "clientHandshakeRequest", "mtu": 16000])
         var length = UInt16(request.count).bigEndian
         try stream.write(Data("CDTunnel".utf8) + Data(bytes: &length, count: 2) + request)
@@ -65,6 +69,7 @@ final class UserTunnel {
         localAddressText = local
         rsdPort = UInt16(reply["serverRSDPort"] as? Int ?? 58783)
         mtu = client["mtu"] as? Int ?? 1280
+        stream.setReadTimeout(nil)   // from here on it may well be quiet
 
         let thread = Thread { [weak self] in self?.readLoop() }
         thread.name = "Mirrorcord tunnel"
@@ -88,18 +93,23 @@ final class UserTunnel {
         connections.removeAll()
         let handlers = closeHandlers
         closeHandlers = []
+        let stalled = closedByStall
         lock.unlock()
         guard !wasClosed else { return }
         timer?.cancel()
         stream.close()
-        for c in all { c.fail("the tunnel closed") }
+        for c in all { c.fail(stalled ? .stoppedResponding : NativeError("the tunnel closed")) }
         for handler in handlers { handler(closeReason ?? "the tunnel closed") }
     }
 
     /// Opens a TCP connection to `port` on the phone and waits for it to be established.
     func connect(port: UInt16, timeout: TimeInterval = 5) throws -> TCPConnection {
         lock.lock()
-        guard !closed else { lock.unlock(); throw NativeError("the tunnel is closed") }
+        guard !closed else {
+            let stalled = closedByStall
+            lock.unlock()
+            throw NativeError("the tunnel is closed", stalled: stalled)
+        }
         var localPort = UInt16.random(in: 49152...65000)
         while connections[localPort] != nil { localPort = UInt16.random(in: 49152...65000) }
         let connection = TCPConnection(tunnel: self, localPort: localPort, remotePort: port, mss: max(536, mtu - 60),
@@ -142,7 +152,22 @@ final class UserTunnel {
 
     func sendPacket(_ packet: Data) throws {
         writeLock.lock(); defer { writeLock.unlock() }
-        try stream.write(packet)
+        if let writeError { throw writeError }
+        do { try stream.write(packet) } catch {
+            writeError = error
+            lost(error)
+            // Not from here: whoever sends may hold a connection's lock, and closing needs those.
+            DispatchQueue.global(qos: .userInitiated).async { [self] in close() }
+            throw error
+        }
+    }
+
+    /// Remembers why the tunnel goes down: the first reason is the real one.
+    private func lost(_ error: Error) {
+        lock.lock(); defer { lock.unlock() }
+        guard closeReason == nil, !closed else { return }
+        closeReason = "\(error)"
+        closedByStall = (error as? NativeError)?.stalled ?? false
     }
 
     private func tick() {
@@ -174,7 +199,7 @@ final class UserTunnel {
                 connection?.handle(segment)
             }
         } catch {
-            closeReason = "\(error)"
+            lost(error)
         }
         close()
     }
@@ -289,8 +314,10 @@ final class TCPConnection: ByteStream {
     private var lastProgress = Date()
     private var received = Data()
     private var peerFinished = false
-    private var failure: String?
+    private var failure: NativeError?
     private static let window: UInt16 = 65535
+    /// How long a write waits for the iPhone to take more data, in seconds.
+    private static let writeTimeout: TimeInterval = 60
 
     init(tunnel: UserTunnel, localPort: UInt16, remotePort: UInt16, mss: Int, resendAfter: TimeInterval = 0.5) {
         self.tunnel = tunnel
@@ -318,8 +345,8 @@ final class TCPConnection: ByteStream {
             while state == .synSent && failure == nil && cond.wait(until: retry) {}
             if Date() >= deadline { break }
         }
-        if let failure { throw NativeError("tunnel connect to port \(remotePort): \(failure)") }
-        guard state == .established else { throw NativeError("tunnel connect to port \(remotePort) timed out") }
+        if let failure { throw NativeError("tunnel connect to port \(remotePort): \(failure)", stalled: failure.stalled) }
+        guard state == .established else { throw NativeError("tunnel connect to port \(remotePort) timed out", stalled: true) }
     }
 
     /// Called on the tunnel's reader thread.
@@ -332,7 +359,7 @@ final class TCPConnection: ByteStream {
             if let reply { try? tunnel.sendPacket(reply) }
         }
         if s.flags & TCPSegment.rst != 0 {
-            failure = state == .synSent ? "refused" : "reset by the iPhone"
+            failure = NativeError(state == .synSent ? "refused" : "reset by the iPhone")
             state = .closed
             return
         }
@@ -392,7 +419,7 @@ final class TCPConnection: ByteStream {
     /// False once the connection was reset or closed.
     var isOpen: Bool { cond.lock(); defer { cond.unlock() }; return state == .established && failure == nil }
 
-    func fail(_ reason: String) {
+    func fail(_ reason: NativeError) {
         cond.lock()
         if failure == nil { failure = reason }
         state = .closed
@@ -412,12 +439,13 @@ final class TCPConnection: ByteStream {
             return Data(out)
         }
         if peerFinished { return Data() }
-        throw NativeError(failure ?? "closed")
+        throw failure ?? NativeError("closed")
     }
 
     func write(_ data: Data) throws {
         sendLock.lock(); defer { sendLock.unlock() }
         var offset = 0
+        var blockedSince = Date()
         while offset < data.count {
             cond.lock()
             var chunkSize = 0
@@ -425,9 +453,20 @@ final class TCPConnection: ByteStream {
                 let inFlight = Int(sndNxt &- sndUna)
                 chunkSize = min(mss, data.count - offset, Int(sndWnd) - inFlight)
                 if chunkSize > 0 { break }
+                // A busy iPhone can stop taking data (loading the developer tools does that): don't wait forever.
+                // The rest of this message can't follow later, so the connection ends here.
+                if Date().timeIntervalSince(blockedSince) > Self.writeTimeout {
+                    failure = .stoppedResponding
+                    state = .closed
+                    let reset = packet(seq: sndNxt, flags: TCPSegment.rst | TCPSegment.ack)
+                    cond.broadcast()
+                    cond.unlock()
+                    try? tunnel.sendPacket(reset)
+                    throw NativeError.stoppedResponding
+                }
                 cond.wait(until: Date().addingTimeInterval(0.5))
             }
-            if let failure { cond.unlock(); throw NativeError(failure) }
+            if let failure { cond.unlock(); throw failure }
             guard state == .established else { cond.unlock(); throw NativeError("the connection is closed") }
             let chunk = data.subdata(in: data.startIndex + offset ..< data.startIndex + offset + chunkSize)
             let segment = packet(seq: sndNxt, flags: TCPSegment.ack | TCPSegment.psh, payload: chunk)
@@ -437,6 +476,7 @@ final class TCPConnection: ByteStream {
             cond.unlock()
             try tunnel.sendPacket(segment)
             offset += chunkSize
+            blockedSince = Date()
         }
     }
 
@@ -446,7 +486,7 @@ final class TCPConnection: ByteStream {
         let segment = wasOpen ? packet(seq: sndNxt, flags: TCPSegment.fin | TCPSegment.ack) : nil
         if wasOpen { sndNxt &+= 1 }
         state = .closed
-        if failure == nil { failure = "closed" }
+        if failure == nil { failure = NativeError("closed") }
         cond.broadcast()
         cond.unlock()
         if let segment { try? tunnel.sendPacket(segment) }

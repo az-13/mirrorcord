@@ -10,6 +10,12 @@ protocol ByteStream: AnyObject {
     func close()
 }
 
+/// A connection to a service on the iPhone.
+protocol ServiceStream: ByteStream {
+    /// Reads that get nothing for this many seconds fail. nil: they wait forever.
+    func setReadTimeout(_ seconds: Int?)
+}
+
 extension ByteStream {
     func readExactly(_ count: Int) throws -> Data {
         var out = Data()
@@ -24,14 +30,19 @@ extension ByteStream {
 
 struct NativeError: LocalizedError, CustomStringConvertible {
     let message: String
-    init(_ message: String) { self.message = message }
+    /// The iPhone didn't answer, or didn't take what was sent, in time. That can clear on its own, unlike a clear no.
+    let stalled: Bool
+    init(_ message: String, stalled: Bool = false) { self.message = message; self.stalled = stalled }
+    static let stoppedResponding = NativeError("the iPhone stopped responding", stalled: true)
     var errorDescription: String? { message }
     var description: String { message }
 }
 
 /// A plain socket (for example one usbmuxd connected to a port on the iPhone).
-final class SocketStream: ByteStream {
+final class SocketStream: ServiceStream {
     let fd: Int32
+    /// A write gave up (see setWriteTimeout).
+    fileprivate(set) var writeStalled = false
     private var closed = false
     init(fd: Int32) { self.fd = fd }
     deinit { close() }
@@ -41,19 +52,40 @@ final class SocketStream: ByteStream {
         while true {
             let n = Darwin.read(fd, &buffer, max)
             if n < 0 && errno == EINTR { continue }
-            if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { throw NativeError("the iPhone stopped responding") }
+            if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { throw NativeError.stoppedResponding }
             if n < 0 { throw NativeError("read: \(String(cString: strerror(errno)))") }
             return Data(buffer[0..<n])
         }
     }
 
-    func write(_ data: Data) throws { try USBMux.writeAll(fd, data) }
+    func write(_ data: Data) throws {
+        guard !closed else { throw NativeError("the connection is closed") }
+        try data.withUnsafeBytes { raw in
+            var offset = 0
+            while offset < raw.count {
+                let n = Darwin.write(fd, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                if n < 0 && errno == EINTR { continue }
+                if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { writeStalled = true; throw NativeError.stoppedResponding }
+                if n < 0 { throw NativeError("write: \(String(cString: strerror(errno)))") }
+                offset += n
+            }
+        }
+    }
 
     /// A blocking read that gets nothing for this long fails (a TLS stream doesn't use this: it polls instead).
-    func setReadTimeout(_ seconds: Int) {
+    func setReadTimeout(_ seconds: Int?) { setTimeout(SO_RCVTIMEO, seconds ?? 0) }
+
+    /// A write that can't send anything for this long fails. The stream is of no use then: part of it may have gone.
+    func setWriteTimeout(_ seconds: Int) { setTimeout(SO_SNDTIMEO, seconds) }
+
+    private func setTimeout(_ option: Int32, _ seconds: Int) {
+        guard !closed else { return }
         var timeout = timeval(tv_sec: seconds, tv_usec: 0)
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(fd, SOL_SOCKET, option, &timeout, socklen_t(MemoryLayout<timeval>.size))
     }
+
+    /// Ends the connection, and with it a read or write that's waiting, but keeps the socket until close().
+    func hangUp() { if !closed { shutdown(fd, SHUT_RDWR) } }
 
     /// Waits until the socket has something to read (or was closed). `timeoutMs` -1 waits forever.
     func waitReadable(timeoutMs: Int32) -> Bool {
@@ -78,11 +110,12 @@ final class SocketStream: ByteStream {
 ///
 /// Uses Secure Transport (deprecated, but present through macOS 15) because it can run over our own socket after a
 /// plain-text start. The identity is built in memory, so nothing touches the keychain.
-final class TLSStream: ByteStream {
+final class TLSStream: ServiceStream {
     private let socket: SocketStream
     private let context: SSLContext
     private let lock = NSLock()   // Secure Transport contexts aren't thread safe; reads and writes take turns
     private var readTimeoutMs: Int32 = -1   // -1 = wait forever (default); set so a stalled read can't hang forever
+    private var writeFailed = false, closed = false
 
     init(socket: SocketStream, certificatePEM: Data, privateKeyPEM: Data) throws {
         self.socket = socket
@@ -101,12 +134,15 @@ final class TLSStream: ByteStream {
             status = SSLHandshake(context)
             if status == errSSLPeerAuthCompleted { continue }
             if status == errSSLWouldBlock {
-                guard socket.waitReadable(timeoutMs: 10_000) else { throw NativeError("TLS handshake timed out") }
+                guard socket.waitReadable(timeoutMs: 10_000) else { throw NativeError("TLS handshake timed out", stalled: true) }
                 continue
             }
             break
         }
-        guard status == errSecSuccess else { throw NativeError("TLS handshake failed (\(status))") }
+        guard status == errSecSuccess else {
+            if socket.writeStalled { throw NativeError.stoppedResponding }
+            throw NativeError("TLS handshake failed (\(status))")
+        }
     }
 
     /// The socket is read without blocking inside Secure Transport (the callback says "would block" when nothing is
@@ -121,7 +157,7 @@ final class TLSStream: ByteStream {
             if processed > 0 { return Data(buffer[0..<processed]) }
             switch status {
             case errSSLWouldBlock:
-                if !socket.waitReadable(timeoutMs: readTimeoutMs) { throw NativeError("the iPhone stopped responding") }
+                if !socket.waitReadable(timeoutMs: readTimeoutMs) { throw NativeError.stoppedResponding }
             case errSSLClosedGraceful, errSSLClosedNoNotify, errSSLClosedAbort: return Data()
             default: throw NativeError("TLS read failed (\(status))")
             }
@@ -130,10 +166,11 @@ final class TLSStream: ByteStream {
 
     /// Makes reads give up after `seconds` rather than waiting forever, so a request on this stream can't hang if the
     /// iPhone stops answering. Mirrors `SocketStream.setReadTimeout`; here it bounds the poll wait on would-block.
-    func setReadTimeout(_ seconds: Int) { readTimeoutMs = Int32(seconds * 1000) }
+    func setReadTimeout(_ seconds: Int?) { readTimeoutMs = seconds.map { Int32($0 * 1000) } ?? -1 }
 
     func write(_ data: Data) throws {
         lock.lock(); defer { lock.unlock() }
+        guard !closed, !writeFailed else { throw NativeError("the connection is closed") }
         var offset = 0
         while offset < data.count {
             var processed = 0
@@ -141,12 +178,23 @@ final class TLSStream: ByteStream {
                 SSLWrite(context, raw.baseAddress!.advanced(by: offset), data.count - offset, &processed)
             }
             offset += processed
-            if status != errSecSuccess && status != errSSLWouldBlock { throw NativeError("TLS write failed (\(status))") }
+            if status != errSecSuccess && status != errSSLWouldBlock {
+                writeFailed = true   // part of a record may have gone, so nothing can follow it
+                throw socket.writeStalled ? NativeError.stoppedResponding : NativeError("TLS write failed (\(status))")
+            }
         }
     }
 
     func close() {
-        lock.lock(); SSLClose(context); lock.unlock()
+        if !lock.lock(before: Date().addingTimeInterval(1)) {
+            socket.hangUp()   // a write is stuck: this ends it
+            lock.lock()
+        } else if !closed, !writeFailed {
+            socket.setWriteTimeout(2)
+            SSLClose(context)
+        }
+        closed = true
+        lock.unlock()
         socket.close()
     }
 
@@ -227,6 +275,7 @@ private func tlsWrite(_ connection: SSLConnectionRef, _ data: UnsafeRawPointer, 
     while done < wanted {
         let n = Darwin.write(socket.fd, data.advanced(by: done), wanted - done)
         if n < 0 && errno == EINTR { continue }
+        if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { socket.writeStalled = true }
         if n <= 0 { length.pointee = done; return errSecIO }
         done += n
     }

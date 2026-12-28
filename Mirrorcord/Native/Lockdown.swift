@@ -22,11 +22,28 @@ enum PhoneLink {
 /// can change is "Show this iPhone when on Wi-Fi", and only when the user clicks to turn it on.
 final class Lockdown {
     static let port: UInt16 = 62078
+    /// Seconds a request waits for its answer.
+    private static let readTimeout = 30
+    /// Seconds a write to any service waits for the iPhone to take something. It counts anew when part of it went, so
+    /// a large write can take a few times that to fail. Over Wi-Fi the socket has a shorter one.
+    private static let writeTimeout = 30
 
     let link: PhoneLink
     let udid: String
     let pairRecord: [String: Any]
-    private var stream: ByteStream
+    private let requestLock = NSRecursiveLock(), streamLock = NSLock()
+    private var currentStream: ByteStream
+    private var closed = false
+    /// An answer didn't come in time. If it still came, it would be taken for the next question's, so that one gets a
+    /// new session.
+    private var needsNewSession = false
+    private var stream: ByteStream {
+        get { streamLock.lock(); defer { streamLock.unlock() }; return currentStream }
+        set {
+            streamLock.lock(); currentStream = newValue; let closed = closed; streamLock.unlock()
+            if closed { newValue.close() }
+        }
+    }
 
     convenience init(device: USBMux.Device) throws {
         try self.init(link: .usb(device), udid: device.udid)
@@ -39,8 +56,14 @@ final class Lockdown {
         self.udid = udid
         self.pairRecord = try pairRecord ?? USBMux.readPairRecord(udid: udid)
         let socket = SocketStream(fd: try link.connect(port: Self.port))
-        stream = socket
-        if link.isWiFi { socket.setReadTimeout(8) }   // a phone that went away must not hang a read forever
+        currentStream = socket
+        try startSession(on: socket, checkUDID: checkUDID)
+    }
+
+    private func startSession(on socket: SocketStream, checkUDID: Bool) throws {
+        // A phone that went away, or is too busy to answer, must not hang a read forever.
+        socket.setReadTimeout(link.isWiFi ? 8 : Self.readTimeout)
+        if !link.isWiFi { socket.setWriteTimeout(Self.writeTimeout) }
         let type = try request(["Request": "QueryType"])
         guard type["Type"] as? String == "com.apple.mobile.lockdown" else { throw NativeError("lockdown: unexpected service") }
         // Over USB lockdown names the device before a session starts; over Wi-Fi only after (a different phone
@@ -63,7 +86,9 @@ final class Lockdown {
         let session = try request(["Request": "StartSession", "HostID": hostID, "SystemBUID": buid])
         if let error = session["Error"] as? String { throw NativeError("lockdown: \(error) (unlock the iPhone and tap Trust)") }
         if session["EnableSessionSSL"] as? Bool == true {
-            stream = try TLSStream(socket: socket, certificatePEM: try pem("HostCertificate"), privateKeyPEM: try pem("HostPrivateKey"))
+            let tls = try TLSStream(socket: socket, certificatePEM: try pem("HostCertificate"), privateKeyPEM: try pem("HostPrivateKey"))
+            tls.setReadTimeout(Self.readTimeout)
+            stream = tls
         }
         if checkAfterSession {
             guard let found = try value(key: "UniqueDeviceID") as? String,
@@ -92,7 +117,11 @@ final class Lockdown {
 
     deinit { stream.close() }
 
-    func close() { stream.close() }
+    /// Doesn't wait for a request that's under way: that fails then.
+    func close() {
+        streamLock.lock(); closed = true; streamLock.unlock()
+        stream.close()
+    }
 
     func pem(_ key: String) throws -> Data {
         if let data = pairRecord[key] as? Data { return data }
@@ -126,8 +155,9 @@ final class Lockdown {
     /// Connects to a service lockdown started, with TLS when it asks for it. `readTimeout` (seconds) bounds reads on
     /// the returned stream so a service that stops answering fails instead of hanging forever; nil (the default) keeps
     /// the wait-forever behaviour that long-lived services like the heartbeat rely on.
-    func connect(_ service: Service, readTimeout: Int? = nil) throws -> ByteStream {
+    func connect(_ service: Service, readTimeout: Int? = nil) throws -> ServiceStream {
         let socket = SocketStream(fd: try link.connect(port: service.port))
+        if !link.isWiFi { socket.setWriteTimeout(Self.writeTimeout) }
         guard service.ssl else {
             if let readTimeout { socket.setReadTimeout(readTimeout) }
             return socket
@@ -140,10 +170,24 @@ final class Lockdown {
     // MARK: Wire format
 
     func request(_ message: [String: Any]) throws -> [String: Any] {
-        var dict = message
-        dict["Label"] = "Mirrorcord"
-        try Self.sendPlist(dict, on: stream)
-        return try Self.receivePlist(from: stream)
+        requestLock.lock(); defer { requestLock.unlock() }
+        do {
+            if needsNewSession {
+                Log.info("lockdown: the iPhone answered too late; starting a new session")
+                let socket = SocketStream(fd: try link.connect(port: Self.port))
+                stream = socket
+                needsNewSession = false
+                try startSession(on: socket, checkUDID: link.isWiFi)
+            }
+            var dict = message
+            dict["Label"] = "Mirrorcord"
+            try Self.sendPlist(dict, on: stream)
+            return try Self.receivePlist(from: stream)
+        } catch {
+            needsNewSession = true
+            stream.close()
+            throw error
+        }
     }
 
     static func sendPlist(_ dict: [String: Any], on stream: ByteStream) throws {

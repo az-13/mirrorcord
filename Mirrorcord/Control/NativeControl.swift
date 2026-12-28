@@ -96,7 +96,7 @@ final class NativeControl: ControlBackend {
             // The developer disk image isn't loaded: the first time, after an iOS update, or (iOS 17–26) after a restart.
             Log.info("native control: the developer disk image isn't loaded; loading it")
             let started = CACurrentMediaTime()
-            try DeveloperImage.mount(device) { [weak self] text in
+            try DeveloperImage.mount(device, reconnect: { try NativeDevice(udid: udid, revealDeveloperMode: true) }) { [weak self] text in
                 Log.info("native control: \(text)")
                 DispatchQueue.main.async { self?.onStatus?(text) }
             }
@@ -401,7 +401,8 @@ final class NativeControl: ControlBackend {
     /// The iPhone clipboard connection, opened once and kept for the session. Runs on `queue`.
     private func ensurePasteboard(_ device: NativeDevice) throws -> Pasteboard {
         lock.lock(); var pb = self.pasteboard; lock.unlock()
-        if pb == nil {
+        if pb?.isOpen != true {
+            pb?.close()
             pb = try Pasteboard(device: device)
             lock.lock(); self.pasteboard = pb; lock.unlock()
         }

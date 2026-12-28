@@ -9,6 +9,7 @@ enum USBMux {
         let deviceID: Int
         let udid: String
         let connectionType: String   // "USB" or "Network"
+        var productID: Int?          // USB's: the same for every iPhone, and another one for iPads
     }
 
     enum MuxError: LocalizedError {
@@ -38,9 +39,22 @@ enum USBMux {
                   let id = (props["DeviceID"] as? Int) ?? (entry["DeviceID"] as? Int) else { return nil }
             return Device(deviceID: id,
                           udid: props["SerialNumber"] as? String ?? "",
-                          connectionType: props["ConnectionType"] as? String ?? "USB")
+                          connectionType: props["ConnectionType"] as? String ?? "USB",
+                          productID: props["ProductID"] as? Int)
         }
     }
+
+    /// The device on USB that a capture device's unique ID belongs to. On an iPhone that ID is the UDID; an iPad's can be
+    /// something else, so when nothing matches, it's the only device that's plugged in, not counting iPhones.
+    static func captured(uniqueID: String, among devices: [Device]) -> Device? {
+        let usb = devices.filter { $0.connectionType == "USB" }
+        let wanted = RemoteControl.normalize(uniqueID)
+        if let match = usb.first(where: { RemoteControl.normalize($0.udid) == wanted }) { return match }
+        let others = usb.count > 1 ? usb.filter { $0.productID != iPhoneProductID } : usb
+        return others.count == 1 ? others[0] : nil
+    }
+
+    private static let iPhoneProductID = 0x12A8
 
     /// The pair record this Mac saved when the iPhone was trusted (certificates and the host key that lockdown's TLS
     /// needs). usbmuxd keeps it in a root-only folder and hands it to any local client that asks by UDID.
@@ -148,6 +162,7 @@ enum USBMux {
         try data.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
             while offset < count {
                 let n = Darwin.read(fd, raw.baseAddress!.advanced(by: offset), count - offset)
+                if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { throw NativeError("usbmuxd didn't answer in time", stalled: true) }
                 if n < 0 { if errno == EINTR { continue }; throw MuxError.socket("read: \(String(cString: strerror(errno)))") }
                 if n == 0 { throw MuxError.socket("connection closed") }
                 offset += n
