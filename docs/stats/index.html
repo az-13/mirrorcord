@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mirrorcord stats</title>
+<link rel="icon" href="../icon.png">
+<style>
+  :root { color-scheme: light dark; --text: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #fff; --box: #f5f5f7; --bar: #0071e3; --link: #0066cc; }
+  @media (prefers-color-scheme: dark) { :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; --bg: #111; --box: #1c1c1e; --bar: #3987e5; --link: #4ea1ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 22px 56px; }
+  a { color: var(--link); }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 36px 0 10px; }
+  .muted { color: var(--muted); font-size: 14px; margin: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; margin: 22px 0 0; }
+  .tile { background: var(--box); border-radius: 10px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 28px; line-height: 1.25; font-weight: 600; }
+  .tile span { color: var(--muted); font-size: 14px; }
+  .days { display: flex; align-items: flex-end; gap: 2px; height: 170px; border-bottom: 1px solid var(--line); }
+  .day { flex: 1 1 0; max-width: 52px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+  .day i { display: block; width: 100%; max-width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; }
+  .day em { font-style: normal; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .day:hover, .day:focus-visible { background: var(--box); outline: none; }
+  .axis { display: flex; gap: 2px; color: var(--muted); font-size: 12px; }
+  .axis span { flex: 1 1 0; max-width: 52px; text-align: center; white-space: nowrap; }
+  .tip { min-height: 22px; color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--muted); font-size: 14px; }
+  td.bar { width: 45%; }
+  td.bar i { display: block; height: 12px; background: var(--bar); border-radius: 0 4px 4px 0; }
+  details { margin-top: 14px; } summary { cursor: pointer; color: var(--link); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mirrorcord stats</h1>
+  <p class="muted" id="state">Loading… This can take a few seconds.</p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Website visits per day</h2>
+  <div class="days" id="days"></div>
+  <div class="axis" id="axis"></div>
+  <p class="tip" id="tip"></p>
+  <details><summary>Show as a table</summary><table id="daytable"></table></details>
+
+  <h2>Where visitors come from</h2>
+  <table id="sources"></table>
+
+  <h2>Pages</h2>
+  <table id="pages"></table>
+
+  <p class="muted" style="margin-top:32px">A visit is someone arriving from outside the site. Someone who comes back counts
+  again, and people who block scripts aren't counted, so read these as good estimates. Days are in UTC. Downloads and stars
+  come from GitHub.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var FIRST = '2026-12-28', DAYS = 14, api = 'https://abacus.jasoncameron.dev/get/mirrorcord-site/';
+  var pages = [['home', 'Home'], ['zh', 'Chinese'], ['intel', 'Intel Macs'], ['eu', 'EU'], ['scrcpy', 'scrcpy for iPhone'],
+    ['usb', 'Mirror over USB'], ['de', 'German (EU)'], ['fr', 'French (EU)']];
+  var sources = [['google', 'Google'], ['github', 'GitHub'], ['direct', 'Typed in, or unknown'], ['search', 'Other search engines'],
+    ['ai', 'AI assistants'], ['x', 'X'], ['reddit', 'Reddit'], ['facebook', 'Facebook, Instagram'], ['producthunt', 'Product Hunt'],
+    ['hackernews', 'Hacker News'], ['youtube', 'YouTube'], ['china', 'Zhihu, V2EX, Weibo…'], ['other', 'Other sites']];
+  var $ = function (id) { return document.getElementById(id); };
+  var sleep = function (ms) { return new Promise(function (done) { setTimeout(done, ms); }); };
+  var show = function (n) { return n == null ? '–' : n.toLocaleString('en'); };
+  var many = function (n, one, more) { return show(n) + ' ' + (n === 1 ? one : more); };
+  var failed = 0, asked = 0;
+
+  function el(tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  // The service takes 30 questions per 10 seconds. A number that was never counted answers 404: that's 0.
+  async function get(name) {
+    var turn = Math.floor(asked++ / 28);
+    if (turn) await sleep(turn * 10500);
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        var answer = await fetch(api + name, { credentials: 'omit', cache: 'no-store' });
+        if (answer.status === 404) return 0;
+        if (answer.ok) return (await answer.json()).value;
+      } catch (e) { /* try again */ }
+      await sleep(10500);
+    }
+    failed++;
+    return null;
+  }
+
+  // Days that are over don't change any more, so this browser keeps them.
+  async function day(date, over) {
+    var key = 'stats-' + date, kept = null;
+    try { kept = over && JSON.parse(localStorage.getItem(key)); } catch (e) { /* ask again */ }
+    if (kept) return kept;
+    var n = await Promise.all([get('visits-' + date), get('views-' + date), get('downloads-' + date)]);
+    var got = { date: date, visits: n[0], views: n[1], clicks: n[2] };
+    if (over && n.indexOf(null) < 0) try { localStorage.setItem(key, JSON.stringify(got)); } catch (e) { /* not kept */ }
+    return got;
+  }
+
+  function tile(value, label) {
+    var t = el('div', null, 'tile');
+    t.append(el('b', show(value)), el('span', label));
+    $('tiles').append(t);
+  }
+
+  function sum(list, field) {
+    var known = list.filter(function (d) { return d[field] != null; });
+    return known.length ? known.reduce(function (n, d) { return n + d[field]; }, 0) : null;
+  }
+
+  function name(date) {
+    return new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  }
+
+  function drawDays(days) {
+    var top = Math.max.apply(null, days.map(function (d) { return d.visits || 0; }).concat(1));
+    days.forEach(function (d, i) {
+      var col = el('button', null, 'day'), bar = el('i'), last = i === days.length - 1;
+      var text = name(d.date) + (last ? ' (so far)' : '') + ': ' + many(d.visits, 'visit', 'visits') + ', ' + many(d.views, 'page', 'pages') + ' seen, ' + many(d.clicks, 'click', 'clicks') + ' on Download';
+      bar.style.height = Math.round((d.visits || 0) / top * 140) + 'px';
+      col.type = 'button';
+      col.setAttribute('aria-label', text);
+      if (last || d.visits === top) col.append(el('em', show(d.visits)));
+      col.append(bar);
+      var tell = function () { $('tip').textContent = text; };
+      col.addEventListener('pointerenter', tell); col.addEventListener('focus', tell); col.addEventListener('click', tell);
+      $('days').append(col);
+      $('axis').append(el('span', i === 0 || last || (days.length - 1 - i) % 4 === 0 && i > 1 ? name(d.date) : ''));
+      if (last) tell();
+    });
+    var head = el('tr');
+    ['Day', 'Visits', 'Pages seen', 'Clicks on Download'].forEach(function (h) { head.append(el('th', h)); });
+    $('daytable').append(head);
+    days.slice().reverse().forEach(function (d) {
+      var row = el('tr');
+      row.append(el('td', name(d.date)), el('td', show(d.visits)), el('td', show(d.views)), el('td', show(d.clicks)));
+      $('daytable').append(row);
+    });
+  }
+
+  function drawList(table, rows, one, more) {
+    var top = Math.max.apply(null, rows.map(function (r) { return r[1] || 0; }).concat(1));
+    rows.sort(function (a, b) { return (b[1] || 0) - (a[1] || 0); });
+    rows.forEach(function (r) {
+      if (r[1] === 0) return;
+      var row = el('tr'), cell = el('td', null, 'bar'), bar = el('i');
+      bar.style.width = (r[1] || 0) / top * 100 + '%';
+      cell.append(bar);
+      row.append(el('td', r[0]), cell, el('td', many(r[1], one, more)));
+      table.append(row);
+    });
+    if (!table.rows.length) table.append(el('caption', 'Nothing counted yet.', 'muted'));
+  }
+
+  async function load() {
+    var today = new Date().toISOString().slice(0, 10), dates = [], days;
+    for (var i = DAYS - 1; i >= 0; i--) {
+      var date = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+      if (date >= FIRST) dates.push(date);
+    }
+    var github = Promise.all(['/releases?per_page=100', ''].map(function (path) {
+      return fetch('https://api.github.com/repos/az-13/mirrorcord' + path).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    }));
+    days = dates.map(function (d) { return day(d, d < today); });
+    var ask = function (list, kind) { return Promise.all(list.map(async function (x) { return [x[1], await get(kind + x[0])]; })); };
+    var from = ask(sources, 'from-'), seen = ask(pages, 'page-');
+    days = await Promise.all(days);
+    var week = days.slice(-7), hub = await github, app = null, latest = null;
+    if (hub[0]) {
+      var count = function (r) { return r.assets.reduce(function (n, a) { return n + a.download_count; }, 0); };
+      app = hub[0].reduce(function (n, r) { return n + count(r); }, 0);
+      latest = hub[0][0];
+    }
+    tile(days[days.length - 1].visits, 'visits today');
+    tile(sum(week, 'visits'), week.length < 7 ? 'visits since ' + name(week[0].date) : 'visits, last 7 days');
+    tile(app, 'app downloads, all versions');
+    if (latest) tile(count(latest), 'downloads of ' + latest.tag_name.replace('v', ''));
+    tile(hub[1] ? hub[1].stargazers_count : null, 'GitHub stars');
+    drawDays(days);
+    drawList($('sources'), await from, 'visit', 'visits');
+    drawList($('pages'), await seen, 'view', 'views');
+    $('state').textContent = failed ? 'Some numbers didn’t load (shown as –). Reload to try again.'
+      : 'Counting since ' + name(FIRST) + ' 2026. Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+  }
+  load();
+})();
+</script>
+</body>
+</html>
