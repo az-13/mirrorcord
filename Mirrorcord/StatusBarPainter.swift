@@ -33,7 +33,7 @@ final class StatusBarPainter {
     }
 
     private let lock = NSLock()
-    private var sharedGeometry: Geometry?
+    private var sharedSpec: DeviceSpec?
     private var sharedInfo: DeviceInfo?
     private var sharedEnabled = true
 
@@ -42,11 +42,14 @@ final class StatusBarPainter {
         set { lock.lock(); sharedEnabled = newValue; lock.unlock() }
     }
 
-    func setGeometry(_ geometry: Geometry?) {
-        lock.lock(); sharedGeometry = geometry; lock.unlock()
+    /// The device in the picture; nil while there is none. Where its status bar is follows from each frame's own size, so
+    /// it's right from the first frame after the device turns.
+    func setSpec(_ spec: DeviceSpec?) {
+        lock.lock(); sharedSpec = spec; lock.unlock()
     }
 
-    func update(info: DeviceInfo) {
+    /// nil: nothing is known about the device, so nothing is painted (not the last device's battery and time).
+    func update(info: DeviceInfo?) {
         lock.lock(); sharedInfo = info; lock.unlock()
     }
 
@@ -58,9 +61,9 @@ final class StatusBarPainter {
         var rect: PixelRect; var count: Int; var confirmations: Int; var misses = 0
         var template: Template?
     }
+    private let pad = PadStatusBar()
     private var learnedTime: Learned?
     private var learnedBattery: Learned?
-    private var learnedPercent: Learned?
     private var learnedFor: String = ""
 
     /// How iOS draws its time on this iPhone, measured from its own "9:41": the font weight and letter spacing that
@@ -71,8 +74,14 @@ final class StatusBarPainter {
         var digitHeight: CGFloat
         var twentyFour: Bool?
         var inkMidX: Int, inkBottom: Int
+        /// "9:41 AM": Home button iPhones write AM or PM too in 12-hour time.
+        var marker: (font: Sprite.Font, space: String)?
+        /// More than "09:41" has: it may be that.
+        var isLong = false
     }
     private var timeStyle: TimeStyle?
+    private var timeReading: PadStatusBar.Reading<TimeStyle>?
+    private let reader = DispatchQueue(label: "io.github.az-13.mirrorcord.statusbar", qos: .userInitiated)
 
     private var formatter = DateFormatter()
     private var formatterKey = ""
@@ -87,30 +96,38 @@ final class StatusBarPainter {
     private func now() -> CFTimeInterval { CACurrentMediaTime() }
     private var timeSprite: Sprite?
     private var batterySprite: Sprite?
-    private var percentSprite: Sprite?
 
     /// Called on the capture's frame queue for every frame, before it is shown.
     func paint(_ sampleBuffer: CMSampleBuffer) {
         lock.lock()
-        let geometry = sharedGeometry, info = sharedInfo, enabled = sharedEnabled
+        let spec = sharedSpec, info = sharedInfo, enabled = sharedEnabled
         lock.unlock()
-        guard enabled, let geometry, let info, let percent = info.batteryPercent,
-              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer), let frame = Frame(buffer) else { return }
+        guard enabled, let spec, let info, let percent = info.batteryPercent,
+              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer),
+              let geometry = Geometry.make(spec: spec, pictureSize: CGSize(width: CVPixelBufferGetWidth(buffer),
+                                                                          height: CVPixelBufferGetHeight(buffer))),
+              CVPixelBufferGetWidth(buffer) > 320, CVPixelBufferGetHeight(buffer) > 320,
+              let frame = Frame(buffer) else { return }
         var saveTo: (URL, Int)?
         defer {
             frame.done()
             if let (url, rows) = saveTo { frame.saveTop(rows: rows, to: url) }   // once unlocked, so it sees the paint
         }
 
+        if geometry.isPad {
+            pad.paint(frame, geometry: geometry, info: info, percent: percent, scale: CGFloat(frame.width) / geometry.width)
+            return
+        }
+
         let key = "\(frame.width)x\(frame.height) \(geometry.width)"
         if key != learnedFor {
-            learnedFor = key; learnedTime = nil; learnedBattery = nil; learnedPercent = nil; timeStyle = nil
+            learnedFor = key; learnedTime = nil; learnedBattery = nil; timeStyle = nil; timeReading = nil
             timeSprite = nil; batterySprite = nil
         }
         let k = CGFloat(frame.width) / geometry.width   // pixels per point
         pixelsPerPoint = k
 
-        // Time (and date on iPad)
+        // Time
         let timeBox = frame.pixelRect(geometry.timeSearch, scale: k)
         if let found = frame.find(in: timeBox, gap: Int(2.5 * k), pick: geometry.timeIsLeftmostItem ? .leftmost : .all) {
             let expected = geometry.digitHeight * k
@@ -120,20 +137,25 @@ final class StatusBarPainter {
                 if learnedTime?.template == nil {
                     let template = frame.template(of: found.rect, polarity: found.polarity)
                     learnedTime?.template = template
-                    timeStyle = measureTime(template, at: found.rect, isPad: geometry.isPad)
+                    let style = measureTime(template, at: found.rect)
+                    timeStyle = style.isLong ? nil : style
+                    // This one takes longer, and the picture mustn't wait for it.
+                    timeReading = !style.isLong ? nil : PadStatusBar.Reading(found.rect, on: reader) {
+                        Self.measureMarker(template, at: found.rect, info: info, k: k, otherwise: style)
+                    }
                     timeSprite = nil
                 }
+                if let result = timeReading?.result { timeStyle = result; timeReading = nil }
                 frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
                 if let style = timeStyle {
-                    let sprite = timeSprite(info: info, style: style, isPad: geometry.isPad, white: found.polarity > 0)
-                    // iPhone: centred where iOS's time was; iPad: starts where it started. Digits sit on the same line.
-                    let x = geometry.isPad ? found.rect.x0 - sprite.inkX : style.inkMidX - sprite.inkX - sprite.inkWidth / 2
-                    frame.draw(sprite, x: x, inkBottom: style.inkBottom)
+                    // Centred where iOS's time was, its digits on the same line.
+                    let sprite = timeSprite(info: info, style: style, white: found.polarity > 0)
+                    frame.draw(sprite, x: style.inkMidX - sprite.inkX - sprite.inkWidth / 2, inkBottom: style.inkBottom)
                 }
             }
         }
 
-        // Battery (and the percentage left of it on iPad)
+        // Battery
         let batteryBox = frame.pixelRect(geometry.batterySearch, scale: k)
         let batteryFound = frame.find(in: batteryBox, gap: Int(1.8 * k), pick: .rightmost)
         if debug, CACurrentMediaTime() - lastDebug > 3 {
@@ -152,21 +174,12 @@ final class StatusBarPainter {
                 if let learned = learnedBattery, let template = learned.template {
                     let sprite = batterySprite(template, percent: percent,
                                                charging: info.charging || (info.fullyCharged && percent >= 99),
-                                               white: found.polarity > 0, numberInside: !geometry.isPad)
+                                               white: found.polarity > 0, numberInside: true)
                     frame.draw(sprite, x: learned.rect.x0 - 1, inkBottom: learned.rect.y0 - 1 + sprite.inkBottom)
                 }
                 if debug, let path = UserDefaults.standard.string(forKey: "statusBarDebugImage"), now() - lastDebugImage > 3 {
                     lastDebugImage = now()
                     saveTo = (URL(fileURLWithPath: path), Int(48 * k))
-                }
-                if geometry.isPad {
-                    var left = batteryBox
-                    left.x1 = found.rect.x0 - 1
-                    if let label = frame.find(in: left, gap: Int(2 * k), pick: .rightmost), confirm(&learnedPercent, label) {
-                        frame.erase(label.rect.insetBy(-2), polarity: label.polarity)
-                        let s = percentSprite(percent: percent, digitHeight: label.rect.height, white: label.polarity > 0)
-                        frame.draw(s, x: label.rect.x1 + 1 - s.inkX - s.inkWidth, inkBottom: label.rect.y1)
-                    }
                 }
             }
         }
@@ -201,7 +214,7 @@ final class StatusBarPainter {
 
     /// Works out how to draw the time so it looks exactly like iOS's: renders iOS's own demo time ("9:41", or "09:41"
     /// with 24-hour time) in each weight of San Francisco, spaced to the same width, and keeps whichever matches best.
-    private func measureTime(_ t: Template, at rect: PixelRect, isPad: Bool) -> TimeStyle {
+    private func measureTime(_ t: Template, at rect: PixelRect) -> TimeStyle {
         // Ink box of the strokes (half coverage and up), in template pixels.
         var x0 = t.width, x1 = -1, y0 = t.height, y1 = -1
         var columnInk = [Float](repeating: 0, count: t.width)
@@ -216,10 +229,10 @@ final class StatusBarPainter {
         }
         var style = TimeStyle(digitHeight: CGFloat(y1 - y0 + 1), twentyFour: nil,
                               inkMidX: originX + (x0 + x1 + 1) / 2, inkBottom: originY + y1)
-        guard !isPad else { return style }
         // Glyphs: runs of inked columns. "09:41" has five, "9:41" four.
         var glyphs = 0, inGlyph = false
         for a in columnInk { if a > 0.35 { if !inGlyph { glyphs += 1; inGlyph = true } } else if a < 0.12 { inGlyph = false } }
+        style.isLong = glyphs > 5
         let demo = glyphs >= 5 ? "09:41" : "9:41"
         style.twentyFour = glyphs >= 5
         let inkWidth = CGFloat(x1 - x0 + 1)
@@ -245,14 +258,29 @@ final class StatusBarPainter {
         return style
     }
 
+    /// The same for "9:41 AM".
+    private static func measureMarker(_ t: Template, at rect: PixelRect, info: DeviceInfo, k: CGFloat, otherwise: TimeStyle) -> TimeStyle {
+        guard let found = PadStatusBar.readMarker(t, info: info, k: k) else { return otherwise }
+        var style = otherwise
+        style.twentyFour = false
+        style.marker = (found.font, found.space)
+        style.inkBottom = rect.y0 - 1 + Int(found.pen.y.rounded()) - 1
+        Log.info("status bar: iOS time has AM or PM, \(found.font)")
+        return style
+    }
+
     // MARK: Sprites
 
-    private func timeSprite(info: DeviceInfo, style: TimeStyle, isPad: Bool, white: Bool) -> Sprite {
+    private func timeSprite(info: DeviceInfo, style: TimeStyle, white: Bool) -> Sprite {
         let now = CACurrentMediaTime()
         if now - lastTextCheck > 0.5 || text.isEmpty {
             lastTextCheck = now
-            let twentyFour = style.twentyFour ?? info.uses24HourClock
-            let fk = "\(info.timeZone.identifier) \(info.locale.identifier) \(twentyFour) \(isPad)"
+            // 24-hour time is "09:41" in most languages, but "9:41" in some (Japanese, Spanish, Czech): there, only the
+            // iPhone's setting tells it from 12-hour time.
+            let hours24 = DateFormatter.dateFormat(fromTemplate: "Hmm", options: 0, locale: info.locale) ?? "HH:mm"
+            let sameAs12 = !hours24.contains("HH") && style.twentyFour == false
+            let twentyFour = sameAs12 ? info.uses24HourClock : style.twentyFour ?? info.uses24HourClock
+            let fk = "\(info.timeZone.identifier) \(info.locale.identifier)"
             if fk != formatterKey {
                 formatterKey = fk
                 formatter = DateFormatter()
@@ -260,19 +288,16 @@ final class StatusBarPainter {
                 formatter.locale = info.locale
             }
             let date = Date().addingTimeInterval(info.clockOffset)
-            formatter.dateFormat = twentyFour ? "HH:mm" : "h:mm"
-            var t = formatter.string(from: date)
-            if isPad {
-                formatter.setLocalizedDateFormatFromTemplate("EEEdMMM")
-                t += "  " + formatter.string(from: date)
-            }
-            text = t
+            formatter.dateFormat = style.marker.map { PadStatusBar.Texts.timeFormat(.twelveWithMarker, info: info, space: $0.space) }
+                ?? (twentyFour ? (sameAs12 ? "H:mm" : "HH:mm") : "h:mm")
+            text = formatter.string(from: date)
         }
         let key = "\(text) \(white)"
         if key != textKey || timeSprite == nil {
             textKey = key
-            timeSprite = Sprite.text(text, digitHeight: style.digitHeight, weight: style.weight,
-                                     color: white ? .white : .black, pixelsPerPoint: pixelsPerPoint, kern: style.kern)
+            timeSprite = style.marker.map { Sprite.BigText(text, font: $0.font).sprite(shiftX: 0, shiftY: 0, white: white) }
+                ?? Sprite.text(text, digitHeight: style.digitHeight, weight: style.weight,
+                               color: white ? .white : .black, pixelsPerPoint: pixelsPerPoint, kern: style.kern)
         }
         return timeSprite!
     }
@@ -287,17 +312,6 @@ final class StatusBarPainter {
         }
         return batterySprite!
     }
-
-    private var percentKey = ""
-    private func percentSprite(percent: Int, digitHeight: Int, white: Bool) -> Sprite {
-        let key = "\(percent) \(digitHeight) \(white)"
-        if key != percentKey || percentSprite == nil {
-            percentKey = key
-            percentSprite = Sprite.text("\(percent)%", digitHeight: CGFloat(digitHeight), weight: .semibold,
-                                        color: white ? .white : .black, pixelsPerPoint: pixelsPerPoint)
-        }
-        return percentSprite!
-    }
 }
 
 extension StatusBarPainter.Geometry {
@@ -309,8 +323,9 @@ extension StatusBarPainter.Geometry {
         let portrait = spec.screenPoints
         if spec.kind == .pad {
             let w = landscape ? portrait.height : portrait.width
-            return Self(width: w, timeSearch: CGRect(x: 8, y: 1, width: 170, height: 22),
-                        batterySearch: CGRect(x: w - 110, y: 1, width: 104, height: 22),
+            // Room for the date and larger text; how tall the bar is depends on the iPadOS version (see PadStatusBar).
+            return Self(width: w, timeSearch: CGRect(x: 2, y: 1, width: 270, height: 40),
+                        batterySearch: CGRect(x: w - 150, y: 1, width: 148, height: 40),
                         timeIsLeftmostItem: false, digitHeight: 8.6, isPad: true)
         }
         guard !landscape else { return nil }
@@ -452,6 +467,14 @@ struct Sprite {
         let level = Float(max(0, min(100, percent))) / 100
         let boundary = Float(bodyStart) + Float(bodyEnd - bodyStart + 1) * level
         let dim: Float = 0.35
+        // iPads draw an outline with the charge inside it: then only the charge gets shorter.
+        var core = PixelRect(x0: w, y0: h, x1: -1, y1: -1)
+        for y in 0..<h { for x in 0..<w where t.alpha[y * w + x] > 0.85 {
+            core = PixelRect(x0: min(core.x0, x), y0: min(core.y0, y), x1: max(core.x1, x), y1: max(core.y1, y))
+        } }
+        let middle = h / 2
+        let outlined = !numberInside && core.width > h && core.x0 >= 2 && core.x0 < w / 4
+            && (0..<max(0, core.x0 - 1)).contains { (0.2...0.75).contains(t.alpha[middle * w + $0]) }
 
         let foreground: (Float, Float, Float) = white ? (1, 1, 1) : (0, 0, 0)
         let fill: (Float, Float, Float) = charging ? (white ? (0.188, 0.820, 0.345) : (0.204, 0.780, 0.349))
@@ -487,14 +510,49 @@ struct Sprite {
             cut = mask.alpha
         }
 
+        // While charging, an iPad's has a bolt in the text's colour, with a point's space around it.
+        var bolt = [Float]()
+        if outlined, charging {
+            let point = CGFloat(core.width) / 20
+            func shape(_ space: CGFloat) -> [Float] {
+                render(width: w, height: h) { ctx in
+                    ctx.translateBy(x: CGFloat(core.x0) - 2 * point, y: CGFloat(core.y0) - 2 * point)
+                    ctx.scaleBy(x: point, y: point)
+                    let corners: [(CGFloat, CGFloat)] = [(13.2, 0), (14.1, 0.2), (12.55, 4.65), (15.6, 4.65), (16, 5.2), (10.6, 12), (9.9, 11.7),
+                                                         (11.45, 7.15), (8.3, 7.15), (7.9, 6.5)]
+                    ctx.addLines(between: corners.map { CGPoint(x: $0.0, y: $0.1) })
+                    ctx.closePath()
+                    ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.setStrokeColor(CGColor(gray: 1, alpha: 1))
+                    ctx.setLineWidth(2 * space); ctx.setLineJoin(.round)
+                    ctx.drawPath(using: space > 0 ? .fillStroke : .fill)
+                }.alpha
+            }
+            bolt = shape(0)
+            cut = shape(1)
+        }
+
         var alpha = [Float](repeating: 0, count: w * h)
         var weights = [Float](repeating: 0, count: w * h)   // share of the charge colour in each pixel
         for y in 0..<h { for x in 0..<w {
             let i = y * w + x
             let a = t.alpha[i]
+            if !bolt.isEmpty, cut[i] > 0 {
+                let inside = x >= core.x0 - 1 && x <= core.x1 + 1 && y >= core.y0 - 1 && y <= core.y1 + 1
+                let edge = Float(core.x0) + max(Float(core.width) * level, 2)
+                let rest = a * (inside ? min(1, max(0, edge - Float(x))) : 1) * (1 - cut[i])
+                alpha[i] = min(1, rest + bolt[i])
+                weights[i] = inside && alpha[i] > 0 ? rest / (rest + bolt[i]) : 0
+                continue
+            }
             guard a > 0 else { continue }
             let charged: Float
-            if x <= bodyEnd {
+            if outlined {
+                let inside = x >= core.x0 - 1 && x <= core.x1 + 1 && y >= core.y0 - 1 && y <= core.y1 + 1
+                let edge = Float(core.x0) + max(Float(core.width) * level, 2)
+                charged = inside ? min(1, max(0, edge - Float(x))) : 0
+                alpha[i] = inside ? a * charged : a
+                weights[i] = inside ? 1 : 0
+            } else if x <= bodyEnd {
                 charged = min(1, max(0, boundary - Float(x)))
                 alpha[i] = a * (charged + (1 - charged) * dim) * (1 - cut[i])
                 weights[i] = charged / max(0.0001, charged + (1 - charged) * dim)
@@ -517,7 +575,7 @@ struct Template {
 }
 
 /// A capture frame (420v or 420f), locked for writing.
-private struct Frame {
+struct Frame {
     let buffer: CVPixelBuffer
     let width: Int, height: Int
     let yBase: UnsafeMutablePointer<UInt8>, yStride: Int
@@ -556,12 +614,28 @@ private struct Frame {
 
     /// Finds status bar text or icons in `box`: pixels well away from their row's background, light on dark or dark
     /// on light. Columns with such pixels make up items; items are split where there is a gap of `gap` columns.
-    func find(in box: PixelRect, gap: Int, pick: Pick) -> Found? {
+    func find(in box: PixelRect, gap: Int, pick: Pick, faint: Bool = false) -> Found? {
+        guard let ink = ink(in: box, gap: gap, faint: faint) else { return nil }
+        let chosen: (Int, Int)
+        switch pick {
+        case .all: chosen = (ink.items.first!.0, ink.items.last!.1)
+        case .leftmost: chosen = ink.items.first!
+        case .rightmost: chosen = ink.items.last!
+        }
+        return measure(chosen, in: box, ink)
+    }
+
+    /// The items in a box (first and last column of each), and what they were told apart from.
+    struct Ink { var items: [(Int, Int)]; var background: [Int]; var polarity: Int; var threshold: Int }
+
+    /// `beside`: what's left and right of the box is background too. `faint`: also takes thin strokes and outlines when
+    /// the text itself isn't far from its background, like white on a grey wallpaper.
+    func ink(in box: PixelRect, gap: Int, beside: Bool = true, faint: Bool = false) -> Ink? {
         guard box.width > 4, box.height > 4 else { return nil }
-        let threshold = 48
+        var threshold = 48
         // Background per row: the median of the row across the box and as far again on each side, so that even an
         // item filling most of the box (the battery) is a small part of it.
-        let bx0 = max(0, box.x0 - box.width), bx1 = min(width - 1, box.x1 + box.width)
+        let bx0 = beside ? max(0, box.x0 - box.width) : box.x0, bx1 = beside ? min(width - 1, box.x1 + box.width) : box.x1
         var background = [Int](repeating: 0, count: box.height)
         var histogram = [Int](repeating: 0, count: 256)
         for (i, y) in (box.y0...box.y1).enumerated() {
@@ -571,6 +645,12 @@ private struct Frame {
             let half = (bx1 - bx0 + 2) / 4
             for j in 0..<256 { seen += histogram[j]; if seen > half { value = j; break } }
             background[i] = value
+        }
+        if faint {
+            var most = 0
+            for (i, y) in (box.y0...box.y1).enumerated() { for x in box.x0...box.x1 { most = max(most, abs(luma(x, y) - background[i])) } }
+            guard most > threshold else { return nil }
+            threshold = min(threshold, most * 3 / 10)
         }
         // Which way the text goes: lighter or darker than the background.
         var lighter = 0, darker = 0
@@ -596,13 +676,12 @@ private struct Frame {
         }
         if start >= 0 { items.append((start, lastInk)) }
         guard !items.isEmpty else { return nil }
-        let chosen: (Int, Int)
-        switch pick {
-        case .all: chosen = (items.first!.0, items.last!.1)
-        case .leftmost: chosen = items.first!
-        case .rightmost: chosen = items.last!
-        }
-        // Rows of the chosen item, and its pixel count.
+        return Ink(items: items, background: background, polarity: polarity, threshold: threshold)
+    }
+
+    /// The rows of an item, and its pixel count.
+    func measure(_ chosen: (Int, Int), in box: PixelRect, _ ink: Ink) -> Found? {
+        let background = ink.background, polarity = ink.polarity, threshold = ink.threshold
         var y0 = Int.max, y1 = -1, count = 0
         for (i, y) in (box.y0...box.y1).enumerated() {
             for c in chosen.0...chosen.1 where (luma(box.x0 + c, y) - background[i]) * polarity > threshold {

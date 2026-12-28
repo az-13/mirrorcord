@@ -10,6 +10,8 @@ struct DeviceInfo: Equatable {
     var timeZone: TimeZone = .current
     var uses24HourClock = false
     var locale = Locale.current
+    /// The device's language, such as "en" or "zh-Hans".
+    var language: String?
     /// The phone's clock minus the Mac's, in seconds.
     var clockOffset: TimeInterval = 0
     /// "Show this iPhone when on Wi-Fi": Wi-Fi mirroring needs it. nil until known.
@@ -22,13 +24,17 @@ struct DeviceInfo: Equatable {
 /// Reads model, clock settings and battery from lockdown (no Developer Mode needed, nothing changed on the device),
 /// then the battery again every 5 seconds. Callbacks arrive on the main queue.
 final class DeviceInfoMonitor {
-    var onUpdate: ((DeviceInfo) -> Void)?
+    /// nil: another device now, and nothing is known about it yet.
+    var onUpdate: ((DeviceInfo?) -> Void)?
     /// Over Wi-Fi: a lockdown connection to the phone (called on the monitor's queue). nil = USB only.
     var wirelessLockdown: (() -> Lockdown?)?
 
     private let queue = DispatchQueue(label: "io.github.az-13.mirrorcord.deviceinfo", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var udid: String?
+    private var captured = false
+    /// The UDID of the device on screen once it's found: from then on it's that one, whatever else is plugged in.
+    private var resolved: String?
     private var info = DeviceInfo()
     private var haveBasics = false
     private var ticks = 0
@@ -36,14 +42,18 @@ final class DeviceInfoMonitor {
     /// Reads the model and settings again at the next poll (after "Show this iPhone when on Wi-Fi" was turned on).
     func refreshBasics() { queue.async { [self] in haveBasics = false } }
 
-    /// Starts watching the device with this UDID (the capture device's unique ID). Safe to call again.
-    func start(udid: String) {
+    /// Starts watching the device with this UDID. `captured`: it's the capture device's unique ID, which on an iPad may
+    /// not be the UDID (see USBMux.captured). Safe to call again.
+    func start(udid: String, captured: Bool = false) {
         let wanted = RemoteControl.normalize(udid)
         queue.async { [self] in
             guard self.udid != wanted || timer == nil else { return }
             stopOnQueue()
             self.udid = wanted
+            self.captured = captured
+            resolved = nil
             info = DeviceInfo()
+            DispatchQueue.main.async { [weak self] in self?.onUpdate?(nil) }   // the last device's no longer holds
             haveBasics = false
             ticks = 0
             let t = DispatchSource.makeTimerSource(queue: queue)
@@ -68,7 +78,12 @@ final class DeviceInfoMonitor {
         do {
             let devices = (try? USBMux.listDevices()) ?? []
             let lockdown: Lockdown
-            if let device = devices.first(where: { RemoteControl.normalize($0.udid) == udid && $0.connectionType == "USB" }) {
+            if captured, resolved == nil {
+                resolved = USBMux.captured(uniqueID: udid, among: devices)?.udid
+                if resolved == nil, ticks == 1 { Log.info("device info: \(devices.count) devices, and none is surely the one on screen") }
+            }
+            let wanted = RemoteControl.normalize(resolved ?? udid)
+            if let device = devices.first(where: { RemoteControl.normalize($0.udid) == wanted && $0.connectionType == "USB" }) {
                 lockdown = try Lockdown(device: device)
             } else if let wireless = wirelessLockdown?() {
                 lockdown = wireless
@@ -91,11 +106,13 @@ final class DeviceInfoMonitor {
                     }
                 }
                 if !lockdown.link.isWiFi { next.wifiConnections = lockdown.wifiConnectionsEnabled() }
-                if let intl = try? lockdown.value(domain: "com.apple.international") as? [String: Any],
-                   let id = intl["Locale"] as? String {
-                    next.locale = Locale(identifier: id)
+                if let intl = try? lockdown.value(domain: "com.apple.international") as? [String: Any] {
+                    if let id = intl["Locale"] as? String { next.locale = Locale(identifier: id) }
+                    next.language = intl["Language"] as? String
                 }
                 haveBasics = true
+            } else if let uses24 = (try? lockdown.value(key: "Uses24HourClock")) as? Bool {
+                next.uses24HourClock = uses24
             }
             if let battery = try? lockdown.value(domain: "com.apple.mobile.battery") as? [String: Any] {
                 next.batteryPercent = battery["BatteryCurrentCapacity"] as? Int

@@ -15,7 +15,9 @@ struct DeviceSpec: Equatable {
         let long = max(screenPoints.width, screenPoints.height)
         let twoX: Set<String> = ["iPhone8,1", "iPhone8,4", "iPhone9,1", "iPhone9,3", "iPhone10,1", "iPhone10,4",
                                  "iPhone11,8", "iPhone12,1", "iPhone12,8", "iPhone14,6"]
-        if kind == .pad { return long / ((productType ?? "").hasPrefix("iPad14,1") || (productType ?? "").hasPrefix("iPad11,1") ? 163 : 132) }
+        let minis: Set<String> = ["iPad4,4", "iPad4,5", "iPad4,6", "iPad4,7", "iPad4,8", "iPad4,9", "iPad5,1", "iPad5,2", "iPad11,1", "iPad11,2",
+                                  "iPad14,1", "iPad14,2", "iPad16,1", "iPad16,2"]
+        if kind == .pad { return long / (minis.contains(productType ?? "") ? 163 : 132) }
         return long / (twoX.contains(productType ?? "") || productType == nil && long <= 667 ? 163 : 153.5)
     }
 
@@ -31,6 +33,8 @@ struct DeviceSpec: Equatable {
     /// Portrait.
     var screenPoints: CGSize
     var cutout: Cutout = .none
+    /// How round the screen's corners are, in points, where its size doesn't tell.
+    var cornerRadius: CGFloat?
 }
 
 extension DeviceSpec {
@@ -58,8 +62,8 @@ extension DeviceSpec {
         func phone(_ types: [String], _ w: CGFloat, _ h: CGFloat, _ cutout: Cutout = .none) {
             for type in types { t[type] = DeviceSpec(kind: .phone, screenPoints: CGSize(width: w, height: h), cutout: cutout) }
         }
-        func pad(_ types: [String], _ w: CGFloat, _ h: CGFloat) {
-            for type in types { t[type] = DeviceSpec(kind: .pad, screenPoints: CGSize(width: w, height: h)) }
+        func pad(_ types: [String], _ w: CGFloat, _ h: CGFloat, corners: CGFloat? = nil) {
+            for type in types { t[type] = DeviceSpec(kind: .pad, screenPoints: CGSize(width: w, height: h), cornerRadius: corners) }
         }
 
         // Home button iPhones: 6, 6s, 7, 8, SE (2nd and 3rd generation); the Plus models; SE (1st generation).
@@ -88,7 +92,7 @@ extension DeviceSpec {
         phone(["iPhone18,4"], 420, 912, .island)
 
         // iPads: mini 2 to 5, 9.7-inch; 10.2-inch; 10.5-inch and Air 3; 12.9-inch Pros; mini 6 and A17 Pro; 11-inch
-        // Pros; Air 4, 5, M2, M3 (11-inch), iPad 10 and A16; 13-inch Airs; M4 Pros.
+        // Pros; Air 4, 5, M2, M3 (11-inch); iPad 10 and A16 (rounder corners); 13-inch Airs; M4 and M5 Pros.
         pad(["iPad4,4", "iPad4,5", "iPad4,6", "iPad4,7", "iPad4,8", "iPad4,9", "iPad5,1", "iPad5,2", "iPad11,1", "iPad11,2",
              "iPad4,1", "iPad4,2", "iPad4,3", "iPad5,3", "iPad5,4", "iPad6,3", "iPad6,4", "iPad6,11", "iPad6,12",
              "iPad7,5", "iPad7,6"], 768, 1024)
@@ -100,10 +104,10 @@ extension DeviceSpec {
         pad(["iPad14,1", "iPad14,2", "iPad16,1", "iPad16,2"], 744, 1133)
         pad(["iPad8,1", "iPad8,2", "iPad8,3", "iPad8,4", "iPad8,9", "iPad8,10", "iPad13,4", "iPad13,5", "iPad13,6",
              "iPad13,7", "iPad14,3", "iPad14,4"], 834, 1194)
-        pad(["iPad13,1", "iPad13,2", "iPad13,16", "iPad13,17", "iPad13,18", "iPad13,19", "iPad15,7", "iPad15,8",
-             "iPad14,8", "iPad14,9", "iPad15,3", "iPad15,4"], 820, 1180)
-        pad(["iPad16,3", "iPad16,4"], 834, 1210)
-        pad(["iPad16,5", "iPad16,6"], 1032, 1376)
+        pad(["iPad13,1", "iPad13,2", "iPad13,16", "iPad13,17", "iPad14,8", "iPad14,9", "iPad15,3", "iPad15,4"], 820, 1180)
+        pad(["iPad13,18", "iPad13,19", "iPad15,7", "iPad15,8"], 820, 1180, corners: 25)
+        pad(["iPad16,3", "iPad16,4", "iPad17,1", "iPad17,2"], 834, 1210)
+        pad(["iPad16,5", "iPad16,6", "iPad17,3", "iPad17,4"], 1032, 1376)
         return t
     }()
 }

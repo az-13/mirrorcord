@@ -39,6 +39,7 @@
 		AD7994D630210336D0A060BC /* XPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0827B37B31435D85AFE3169 /* XPC.swift */; };
 		B49F87A96668FAE4AD51852B /* NativeControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */; };
 		C8B88E450912253DF78C7FA8 /* UserTunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC47164494685C6619C772A /* UserTunnel.swift */; };
+		D0D37EC2CC6D7EFA68E612CE /* PadStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C50420D7FD60CB7F0DA5A8F /* PadStatusBar.swift */; };
 		E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2624E248581658D4598338E /* TLSStream.swift */; };
 		EA04D2D1F6B1BBC1429CCEC4 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */; };
 		F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D1C0747650803D6236CD7D /* Onboarding.swift */; };
@@ -52,6 +53,7 @@
 		0333A5ADD7D925CABDB51349 /* Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Latency.swift; sourceTree = "<group>"; };
 		04D1C0747650803D6236CD7D /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
 		0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceModels.swift; sourceTree = "<group>"; };
+		0C50420D7FD60CB7F0DA5A8F /* PadStatusBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadStatusBar.swift; sourceTree = "<group>"; };
 		18F691001DF2EE5C00FABEEA /* DirectVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectVideo.swift; sourceTree = "<group>"; };
 		1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1F8B81409029A6E85705AD59 /* USBMux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBMux.swift; sourceTree = "<group>"; };
@@ -160,6 +162,7 @@
 				C80166F59940B0EC726A8E32 /* MirrorView.swift */,
 				E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */,
 				04D1C0747650803D6236CD7D /* Onboarding.swift */,
+				0C50420D7FD60CB7F0DA5A8F /* PadStatusBar.swift */,
 				8694FE11ADDF210085C949B1 /* PhoneLook.swift */,
 				A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */,
 				5BDC068803F0F099EF12652E /* StatusBarPainter.swift */,
@@ -282,6 +285,7 @@
 				591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */,
 				6C5E6D8E53381114E3EF9771 /* OfferSheet.swift in Sources */,
 				F0836CE7D232A76E9034FA98 /* Onboarding.swift in Sources */,
+				D0D37EC2CC6D7EFA68E612CE /* PadStatusBar.swift in Sources */,
 				8DD59755EBEE83D609230E42 /* PhoneLook.swift in Sources */,
 				953EFA2A0496CB94E7268C29 /* PortForwarder.swift in Sources */,
 				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
@@ -327,7 +331,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -343,7 +347,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
 				PRODUCT_NAME = Mirrorcord;
 			};
@@ -354,9 +358,12 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				GCC_OPTIMIZATION_LEVEL = s;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				ONLY_ACTIVE_ARCH = NO;
 				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 5.0;
 			};
@@ -371,7 +378,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -387,7 +394,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
 				PRODUCT_NAME = Mirrorcord;
 			};

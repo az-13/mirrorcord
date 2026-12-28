@@ -10,18 +10,21 @@ import CoreMedia
 extension DeviceSpec {
     /// How round the screen's corners are, in the device's own points. Home-button models have square screens.
     var screenCornerRadius: CGFloat {
+        if let cornerRadius { return cornerRadius }
         let w = screenPoints.width
         switch kind {
         case .pad:
             // Home-button iPads (9.7, 10.2, 10.5-inch and the older Pros) have square screens; the rest are round.
-            return [768, 810].contains(w) || (w == 834 && screenPoints.height == 1112) ? 0 : 18
+            if [768, 810].contains(w) || (w == 834 && screenPoints.height == 1112) { return 0 }
+            if w == 744 { return 21.5 }                                         // mini 6 and A17 Pro
+            return w == 1032 || screenPoints.height == 1210 ? 30 : 18           // M4 and M5 Pros; the others
         case .phone:
             switch cutout {
             case .none: return 0
             case .notch(let notch):
                 if w == 375 { return notch == 226 || notch == 180 ? 44 : 39 }   // 12 and 13 mini; X, XS, 11 Pro
                 if w == 414 { return notch == 230 ? 41.5 : 39 }                 // XR, 11; XS Max, 11 Pro Max
-                return 47.33                                                    // 12 to 14, 16e
+                return w == 428 ? 53.33 : 47.33                                 // 12 Pro Max to 14 Plus; 12 to 14, 16e
             case .island:
                 return w >= 402 && w != 430 ? 62 : 55                           // 16 Pro and later; 14 Pro to 16
             }
@@ -40,8 +43,10 @@ extension DeviceSpec {
         // Round-screen devices (iPhones, modern iPads) use the screen's own measured radius. Only square
         // screens fall to the floor: on an iPad the 5.6%-of-long floor is huge (e.g. 116 pt instead of
         // 32 pt) and rounds away the status bar's left and right ends.
+        // A square-screen iPad gets the round ones' corner, for the same reason.
         let measured = screenCornerRadius * scale
-        return screenCornerRadius > 0 ? measured : long * 0.0556
+        if screenCornerRadius > 0 { return measured }
+        return kind == .pad ? 18 * scale : long * 0.0556
     }
 }
 

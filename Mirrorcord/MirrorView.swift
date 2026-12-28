@@ -43,8 +43,8 @@ final class MirrorView: NSView {
     /// Model, clock and battery from the device (nil until lockdown has answered).
     var deviceInfo: DeviceInfo? {
         didSet {
-            guard let deviceInfo else { return }
             statusBar.update(info: deviceInfo)
+            guard let deviceInfo else { return }
             if deviceInfo.productVersion != oldValue?.productVersion { overlay.refreshTint() }   // its wallpaper
             if deviceInfo.productType != oldValue?.productType || deviceInfo.deviceClass != oldValue?.deviceClass {
                 needsLayout = true   // where the status bar is depends on the model
@@ -179,7 +179,7 @@ final class MirrorView: NSView {
         freezeLayer.frame = bounds
         CATransaction.commit()
         toastView.maxWidth = bounds.width - 24
-        statusBar.setGeometry(isLive ? .make(spec: spec, pictureSize: videoSize) : nil)
+        statusBar.setSpec(isLive ? spec : nil)
     }
 
     func showEmptyState(symbol: String, title: String, detail: String, button: (String, () -> Void)? = nil, busy: Bool = false) {

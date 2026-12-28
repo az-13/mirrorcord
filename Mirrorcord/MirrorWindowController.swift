@@ -480,8 +480,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         capture.onStateChange = { [weak self] state in self?.captureStateChanged(state) }
         capture.onVideoSizeChange = { [weak self] size in self?.videoSizeChanged(size) }
         deviceInfo.onUpdate = { [weak self] info in
-            if let type = info.productType { UserDefaults.standard.set(type, forKey: Self.lastProductTypeKey) }
-            if let version = info.productVersion { UserDefaults.standard.set(version, forKey: PhoneWallpaper.versionKey) }
+            if let type = info?.productType { UserDefaults.standard.set(type, forKey: Self.lastProductTypeKey) }
+            if let version = info?.productVersion { UserDefaults.standard.set(version, forKey: PhoneWallpaper.versionKey) }
             self?.mirror.deviceInfo = info
             self?.updateTitle()
             self?.updateCorners()   // the model decides how round the corners are
@@ -619,7 +619,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             liveName = name
             updateTitle()
             rememberPhone(name: name)
-            if let udid = capture.deviceUniqueID { deviceInfo.start(udid: udid) }
+            if let udid = capture.deviceUniqueID { deviceInfo.start(udid: udid, captured: true) }
             window?.makeFirstResponder(mirror)
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
             noteLiveSession()
@@ -636,10 +636,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// Remembers the phone on the cable (as usbmuxd spells its UDID): it's the one to look for on Wi-Fi later.
     private func rememberPhone(name: String) {
         guard let unique = capture.deviceUniqueID else { return }
-        let wanted = RemoteControl.normalize(unique)
         Task.detached {
             let devices = (try? USBMux.listDevices()) ?? []
-            guard let device = devices.first(where: { RemoteControl.normalize($0.udid) == wanted }) else { return }
+            guard let device = USBMux.captured(uniqueID: unique, among: devices) else { return }
             await MainActor.run { [weak self] in self?.knownPhone = (device.udid, name) }
         }
     }
@@ -1029,6 +1028,16 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                                : "Showing iOS's own 9:41 status bar")
     }
 
+    /// Window > iPad Status Bar: how the iPad's clock is written.
+    @objc func choosePadClock(_ sender: NSMenuItem) {
+        guard let choice = (sender.representedObject as? String).flatMap(PadClock.init) else { return }
+        UserDefaults.standard.set(choice.rawValue, forKey: PadClock.key)
+    }
+
+    @objc func togglePadDate() {
+        UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: PadClock.hidesDateKey), forKey: PadClock.hidesDateKey)
+    }
+
     // MARK: Actions (also reached from the menu bar)
 
     @objc func pressHome() { remote.press(.home) }
@@ -1328,6 +1337,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case #selector(toggleSound): item.state = soundMuted ? .on : .off
         case #selector(toggleShowClicks): item.state = mirror.showsClicks ? .on : .off
         case #selector(toggleRealStatusBar): item.state = mirror.showsRealStatusBar ? .on : .off
+        // Only an iPad on the cable has its bar painted this way.
+        case #selector(choosePadClock(_:)):
+            item.state = item.representedObject as? String == PadClock.chosen.rawValue ? .on : .off
+            return source == .cable && mirror.showsRealStatusBar && mirror.spec.kind == .pad
+        case #selector(togglePadDate):
+            item.state = UserDefaults.standard.bool(forKey: PadClock.hidesDateKey) ? .off : .on
+            return source == .cable && mirror.showsRealStatusBar && mirror.spec.kind == .pad
         case #selector(useNativeEngine): item.state = RemoteControl.Engine.current == .native ? .on : .off
         case #selector(usePythonEngine): item.state = RemoteControl.Engine.current == .python ? .on : .off
         case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone),

@@ -158,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         submenu("Window", [
             item("Keep on Top", #selector(MirrorWindowController.toggleKeepOnTop), "t", [.command, .option]),
             item("Show Real Time and Battery", #selector(MirrorWindowController.toggleRealStatusBar)),
+            padClockMenu(),
             item("Show Clicks", #selector(MirrorWindowController.toggleShowClicks)),
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
         ])
@@ -171,6 +172,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Show Log File", #selector(showLog), target: self),
         ])
         return main
+    }
+
+    /// How the iPad's clock is written, for when Mirrorcord can't tell from the picture (see PadClock).
+    private func padClockMenu() -> NSMenuItem {
+        let holder = NSMenuItem(title: "iPad Status Bar", action: nil, keyEquivalent: "")
+        let menu = NSMenu(title: "iPad Status Bar")
+        for (title, clock) in [("Match the iPad", PadClock.automatic), ("24-Hour Time", .twentyFour), ("12-Hour Time", .twelve),
+                               ("12-Hour Time With AM/PM", .twelveWithMarker)] {
+            let item = NSMenuItem(title: title, action: #selector(MirrorWindowController.choosePadClock(_:)), keyEquivalent: "")
+            item.representedObject = clock.rawValue
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Show Date", action: #selector(MirrorWindowController.togglePadDate), keyEquivalent: ""))
+        holder.submenu = menu
+        return holder
     }
 
     private func engineMenu() -> NSMenuItem {
