@@ -59,8 +59,8 @@
   <h2>Une alternative gratuite&nbsp;: Mirrorcord</h2>
   <p><b>Mirrorcord</b> est une app Mac gratuite et open source que j'ai créée. Elle affiche l'écran de votre iPhone en
   direct dans une fenêtre sur votre Mac et vous permet de le contrôler&nbsp;: cliquez pour toucher, balayez à deux
-  doigts sur le trackpad, tapez avec le clavier du Mac, et utilisez les boutons Accueil, volume et verrouillage depuis
-  la fenêtre. Avec le câble, le son de l'iPhone sort par le Mac.</p>
+  doigts sur le trackpad, tapez avec le clavier du Mac, et ouvrez l'écran d'accueil et le sélecteur d'app depuis
+  la fenêtre, ou réglez le volume et verrouillez l'iPhone depuis la barre des menus. Avec le câble, le son de l'iPhone sort par le Mac.</p>
   <p>Mirrorcord n'utilise pas du tout la Recopie de l'iPhone d'Apple, il n'y a donc aucune restriction de région. Il
   passe par un câble USB, comme QuickTime Player pour afficher un iPhone branché, ou par votre propre réseau Wi-Fi. Il fonctionne donc de la même façon
   en France, en Belgique, en Allemagne, en Italie, en Espagne ou ailleurs.</p>
@@ -68,9 +68,9 @@
   <table>
     <tr><th></th><th>Recopie de l'iPhone (Apple)</th><th>Mirrorcord</th></tr>
     <tr><td>Disponible dans l'UE</td><td>Non</td><td><b>Oui</b></td></tr>
-    <tr><td>Connexion</td><td>Sans fil</td><td>Câble USB ou Wi-Fi (le Wi-Fi demande le câble une fois)</td></tr>
+    <tr><td>Connexion</td><td>Sans fil</td><td>Câble USB ou Wi-Fi (le Wi-Fi demande iOS 27 ou ultérieur, et le câble une fois)</td></tr>
     <tr><td>Mac</td><td>Puce Apple, ou Intel avec puce T2, sous macOS Sequoia 15 ou ultérieur</td><td>N'importe quel Mac sous macOS 13 Ventura ou ultérieur, Intel ou puce Apple</td></tr>
-    <tr><td>Contrôle à la souris et au clavier</td><td>Oui</td><td>Oui (activez le mode développeur sur l'iPhone)</td></tr>
+    <tr><td>Contrôle à la souris et au clavier</td><td>Oui</td><td>Oui (iOS 17.4 ou ultérieur, avec le mode développeur activé)</td></tr>
     <tr><td>Son de l'iPhone sur le Mac</td><td>Oui</td><td>Oui, avec le câble</td></tr>
     <tr><td>Notifications de l'iPhone sur le Mac</td><td>Oui</td><td>Non</td></tr>
     <tr><td>Prix</td><td>Gratuit</td><td>Gratuit et open source</td></tr>
@@ -85,15 +85,18 @@
   <ol>
     <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Téléchargez Mirrorcord</a>, ouvrez le .dmg et
       faites glisser l'app dans Applications.</li>
-    <li>La première fois, macOS la bloque car elle n'est pas notarisée par Apple&nbsp;: ouvrez Réglages Système &gt;
-      Confidentialité et sécurité et cliquez sur <b>Ouvrir quand même</b>.</li>
-    <li>Branchez votre iPhone avec un câble, déverrouillez-le et touchez <b>Se fier</b>. Autorisez l'accès à la caméra
+    <li>Ouvrez Mirrorcord une fois. macOS bloque l'app car elle n'est pas notarisée par Apple&nbsp;: fermez ce message
+      sans placer l'app dans la corbeille. Ouvrez ensuite Réglages Système &gt; Confidentialité et sécurité, faites
+      défiler vers le bas, cliquez sur <b>Ouvrir quand même</b> et confirmez. C'est à faire une seule fois.</li>
+    <li>Choisissez <b>Cable</b> (câble). Branchez votre iPhone avec un câble, déverrouillez-le et touchez <b>Se fier</b>. Autorisez l'accès à l'appareil photo
       et au micro quand macOS le demande&nbsp;: c'est ainsi que macOS transmet l'image et le son d'un iPhone
       branché.</li>
-    <li>L'image s'affiche. Pour le contrôle, activez le mode développeur sur l'iPhone (Réglages &gt; Confidentialité
+    <li>Cliquez sur <b>Continue</b> dans les écrans de bienvenue, puis sur <b>Get Started</b>. L'image s'affiche. Pour le contrôle, activez le mode développeur sur l'iPhone (Réglages &gt; Confidentialité
       et sécurité &gt; Mode développeur). Mirrorcord vous montre les étapes s'il est désactivé.</li>
-    <li>Sans câble&nbsp;? Choisissez <b>Wi-Fi</b> à l'ouverture de Mirrorcord, cliquez sur <b>Turn On Wi-Fi</b> s'il
-      le demande, puis débranchez. Le Wi-Fi nécessite le mode développeur.</li>
+    <li>Sans câble&nbsp;? Il faut iOS 27 ou ultérieur. Une fois le mode développeur activé, et le câble toujours branché, choisissez Device &gt;
+      Connect Over Wi-Fi dans la barre des menus, cliquez sur <b>Turn On Wi-Fi</b> si Mirrorcord le demande, puis
+      débranchez. Sous macOS 15 ou ultérieur, cliquez aussi sur <b>Autoriser</b> si macOS demande l'accès aux
+      appareils de votre réseau local. Ensuite, choisissez simplement <b>Wi-Fi</b> à l'ouverture de Mirrorcord.</li>
   </ol>
 
   <div class="box">

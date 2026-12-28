@@ -51,13 +51,13 @@
     <tr><td>Connection</td><td>USB or Wi-Fi</td><td>USB or Wi-Fi (Wi-Fi needs the cable once)</td></tr>
     <tr><td>Control</td><td>Mouse and keyboard</td><td>Mouse, trackpad swipes and pinch, keyboard</td></tr>
     <tr><td>Sound</td><td>Yes</td><td>Yes, over USB</td></tr>
-    <tr><td>Phone setup</td><td>USB debugging on</td><td>Developer Mode on (for control and Wi-Fi)</td></tr>
+    <tr><td>Phone setup</td><td>USB debugging on</td><td>Developer Mode on (iOS 17.4 or later for control, iOS 27 or later for Wi-Fi)</td></tr>
     <tr><td>Root or jailbreak</td><td>Not needed</td><td>Not needed</td></tr>
     <tr><td>Price</td><td>Free, open source</td><td>Free, open source</td></tr>
   </table>
-  <p>Control is quick: a click reaches the iPhone in a few milliseconds, and control is ready about half a second after
-  the picture appears. You also get Home, App Switcher, volume and lock buttons, screenshots, keep-on-top and ⌘V to
-  paste your Mac's clipboard into the phone.</p>
+  <p>Control is quick: a click reaches the iPhone in a few milliseconds, and control is ready about 0.3 s after
+  the picture appears. You also get Home and App Switcher buttons, volume and lock shortcuts, screenshots,
+  keep-on-top and ⌘V to send your Mac's clipboard to the phone.</p>
 
   <figure>
     <img src="../hero.png" alt="Mirrorcord windows on a Mac showing a live iPhone" width="1760" height="1120" loading="lazy">
@@ -75,9 +75,15 @@
   <h2>Try it</h2>
   <ol>
     <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a> and drag it into Applications.</li>
-    <li>Open it from System Settings &gt; Privacy &amp; Security &gt; <b>Open Anyway</b> the first time (it isn't notarized).</li>
-    <li>Plug in and unlock your iPhone, tap Trust, and allow Camera and Microphone access.</li>
-    <li>Turn on Developer Mode on the iPhone for control.</li>
+    <li>Open Mirrorcord once. It isn't notarized, so macOS blocks it: close that message (don't click Move to Trash).
+      Then go to System Settings &gt; Privacy &amp; Security, scroll down, click <b>Open Anyway</b> and confirm. You only
+      do this once.</li>
+    <li>Pick <b>Cable</b>, plug in and unlock your iPhone, tap Trust, and allow Camera and Microphone access.
+      Click <b>Continue</b> through the welcome screens, then <b>Get Started</b>.</li>
+    <li>Turn on Developer Mode on the iPhone, for control and for Wi-Fi. Mirrorcord shows you how if it's off.</li>
+    <li>For Wi-Fi (iOS 27 or later), with the cable still in, choose Device &gt; Connect Over Wi-Fi in the menu bar, click <b>Turn On
+      Wi-Fi</b> if Mirrorcord asks. On macOS 15 or later, also click <b>Allow</b> if macOS asks about finding devices on
+      your local network. Then unplug.</li>
   </ol>
   <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>
 

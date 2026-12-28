@@ -27,33 +27,34 @@
 <p align="center"><sub>本文是英文 README 的翻译，如有出入，以<a href="README.md">英文版</a>为准。</sub></p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="三个 Mirrorcord 窗口在镜像 iPhone：秒表、计算器，以及本项目的 GitHub 页面" width="100%">
+  <img src="docs/hero.png" alt="三个 Mirrorcord 窗口在镜像 iPhone：秒表、计算器，以及 Mirrorcord 网站" width="100%">
 </p>
 
 <p align="center"><sub>真实截图：iPhone SE（第二代，iOS 27），由一台 Early 2015 MacBook Pro 控制。
-窗口标题里的手机名称已替换为“iPhone”。这些截图摄于 1.2.4 之前，所以显示的是 iOS 的 9:41 演示状态栏，而不是真实的时间和电量。</sub></p>
+截图里显示的是 iOS 的 9:41 演示状态栏，而不是真实的时间和电量。</sub></p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Mirrorcord 演示：在 Mac 上点击 iPhone 计算器的按键，用 Mac 键盘输入数字，长按调出拷贝菜单，以及截图按钮" width="375">
+  <img src="docs/demo.gif" alt="Mirrorcord 演示：在 Mac 上点击 iPhone 计算器的按键，算出 355 ÷ 113" width="375">
 </p>
 
-<p align="center"><sub>真实录屏，正常速度。点击变成轻点（白色圆圈来自 Window > Show Clicks），
-Mac 键盘可以直接往 iPhone 里打字，长按会调出“拷贝”，相机按钮会保存一张截图。</sub></p>
+<p align="center"><sub>在 Mac 上点击 iPhone 的计算器。鼠标指针移动时，底部的按钮会出现；在 App 里，指针停下 2 秒后它们会隐藏。</sub></p>
 
 ## 功能
 
 - 📱 **实时画面**：通过 USB 或 Wi-Fi，最高每秒 60 帧，画面到达 Mac 后约 12 毫秒就显示出来
-- 📶 **用线还是用 Wi-Fi，由你选**：每次打开 Mirrorcord 都会问你。Wi-Fi 需要先插一次线，让 Mac 和 iPhone
-  互相认识（[详情](#wi-fi)）
+- 📶 **用线还是用 Wi-Fi，由你选**：每次打开 Mirrorcord 都会问你。Wi-Fi 需要 iOS 27 或更高版本，还要先插一次线，
+  让 Mac 和 iPhone 互相认识（[详情](#wi-fi)）
 - 🖱️ **完整控制**：点击 = 轻点，拖动 = 滑动，支持触控板双指滑动、双指捏合缩放，右键或按住 = 长按
 - ⌨️ **直接打字**到 iPhone，⌘V 可以把 Mac 剪贴板的内容发过去
-- 🔘 **实体按键**：主屏幕、App 切换器、音量加减和锁屏，可以用工具栏，也可以用快捷键
+- 🔘 **按键**：主屏幕和 App 切换器在窗口里；音量、锁屏、聚焦搜索和控制中心在菜单栏里，也可以用快捷键
 - 🕘 **真实的时间和电量**：iOS 在每次 USB 采集时都显示 9:41 和满格电量。Mirrorcord 用 iOS 自己的样式
-  把手机真实的时间和电量画回去，日期显示在窗口标题里
+  把手机真实的时间和电量画回去
 - 🔊 **iPhone 的声音在 Mac 上播放**（用线连接时），可以一键静音
 - ⚡ **两种控制引擎**：内置的 Native 引擎（快，什么都不用装）或 Python 引擎（pymobiledevice3）。
   在欢迎界面或 Device > Control Engine 菜单里选择
 - 📸 **其他**：截图保存到桌面、窗口置顶、跟随手机旋转、内置延迟测量
+- 📲 **iPad 也能用**：触控、App 切换器和窗口形状已在 iPad Pro 11 英寸上用线测试过。还没有在真正的 iPad 上确认：
+  Wi-Fi（需要 iPadOS 27 或更高版本），以及真实的时间和电量
 - 💻 **在「iPhone 镜像」用不了的地方也能用**：macOS 13 Ventura 或更高版本，没有 T2 芯片的 Intel Mac，
   OpenCore Legacy Patcher 机器
 - 🔓 **不用越狱，没有破解任何东西**：画面来自 iPhone 自带的屏幕采集信号（QuickTime 用的那个），
@@ -74,7 +75,7 @@ OCLP 能给它们装上新版 macOS，但它自己的文档也写着：打过补
 |---|---|---|
 | Mac | Apple 芯片，或带 T2 芯片的 Intel Mac | 任何能运行 macOS 13 或更高版本的 Mac，Intel 或 Apple 芯片都可以，包括 OCLP 机器 |
 | macOS | Sequoia 15 或更高版本 | 13 Ventura 或更高版本 |
-| iPhone | iOS 18 或更高版本，同一个 Apple 账户 | 已在 iOS 27.0 上测试。画面用的是和 QuickTime Player 相同的信号。 |
+| iPhone | iOS 18 或更高版本，同一个 Apple 账户 | 控制需要 iOS 17.4 或更高版本，Wi-Fi 需要 iOS 27 或更高版本（更早的版本不会这样发送屏幕画面）。用线看画面时，用的是和 QuickTime Player 相同的信号。 |
 | 连接方式 | 无线 | USB 线或 Wi-Fi（Wi-Fi 需要先插一次线） |
 | iPhone 设置 | 登录同一个 Apple 账户 | 信任这台 Mac。控制和 Wi-Fi 需要打开开发者模式 |
 | 声音在 Mac 上播放 | 可以 | 用线连接时可以 |
@@ -89,33 +90,28 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 
 目标平台：Intel 或 Apple 芯片上的 macOS 13 Ventura 或更高版本，使用 Xcode 15.2 / Swift 5.9 构建。
 
-## 状态（Early 2015 MacBook Pro，Intel i5，通过 OpenCore Legacy Patcher 运行 macOS 13.7.8，Xcode 15.2，iPhone SE 第二代，iOS 27.0，2026 年 12 月 8 日）
+## 状态（Early 2015 MacBook Pro，Intel i5，通过 OpenCore Legacy Patcher 运行 macOS 13.7.8，Xcode 15.2，iPhone SE 第二代，iOS 27.0，2026 年 12 月 28 日按 2.0.1 更新）
 
 | 功能 | 状态 |
 |---|---|
-| 在窗口中显示 iPhone 实时画面（USB） | **可用。** 启动后 4–9 秒出画面，750×1334，约每秒 60 帧。 |
+| 在窗口中显示 iPhone 实时画面（USB） | **可用。** 选择用线后 4–9 秒出画面，750×1334，约每秒 60 帧。 |
 | 通过 Wi-Fi 显示 iPhone 实时画面（2.0） | **可用**（2026 年 12 月 15 日）。选择 Wi-Fi 后 2–3 秒出画面，750×1334，每秒 55–60 帧，没有丢帧，硬件解码，窗口在前台时约占 9% 的 CPU。 |
 | 点击 / 拖动 / 触控板 / 按键 -> iPhone | 两种引擎都**可用**（见“控制是怎么实现的”）。在 App 里，Native（默认）在出画面后 0.3 秒就绪，Python 要 6 秒。Native 不用任何设置。通过 Wi-Fi 也能控制，始终使用 Native。 |
 | 欢迎界面：用线还是 Wi-Fi、选择引擎 | **可用。** 第一次启动时显示。每次打开 Mirrorcord 都会重新问用线还是 Wi-Fi；引擎随时可以在 Device > Control Engine 里切换。 |
-| Wi-Fi 首次设置（先插一次线，再点 Turn On Wi-Fi） | 已实现。还没有用从没插到这台 Mac 上过的 iPhone 测试过，也没有测试过用 Wi-Fi 时插着线的情况。 |
+| Wi-Fi 首次设置（先插一次线，再点 Turn On Wi-Fi） | 已实现。还没有用从没插到这台 Mac 上过的 iPhone 测试过，也没有测试过用 Wi-Fi 时插着线的情况。从 2.0.1 起，对于从没设置过这一项的 iPhone，Mirrorcord 也会显示 **Turn On Wi-Fi** 这一步（用模拟的 iPhone 测试过）。 |
 | 触控板双指捏合缩放 | 已实现，Native 引擎。 |
-| 打字 | 英文字母、数字和符号可以直接打。其他文字（中文、带重音的字母、表情）请按 ⌘V，通过 iPhone 的剪贴板发送。 |
-| 把 Apple 的开发者工具加载到 iPhone（第一次，或 iOS 更新后） | 已内置在 App 里。在手机上测试到了 Apple 签名这一步；最后的加载目前只用 Python 引擎测试过。 |
+| 打字 | 使用 Native 引擎时，英文字母、数字和符号可以直接打。使用 Python 引擎时，2.0.0 和 2.0.1 有个 bug：这些按键到不了 iPhone，但 ⌘V 可以用。从 Edit > Emoji & Symbols 选的表情会自动粘贴（Native 引擎）。中文、带重音的字母或较长的文字：先在 Mac 上拷贝，按 ⌘V 发到 iPhone 的剪贴板，再在 iPhone 上按住文本框，点 **“粘贴”**。 |
+| 把 Apple 的开发者工具加载到 iPhone（第一次，或 iOS 更新后） | 已内置在 App 里。从 2.0.1 起，每一步都有时间限制，失败时 Mirrorcord 会自动再试一次。在手机上测试到了 Apple 签名这一步；最后的加载目前只用 Python 引擎和模拟的 iPhone 测试过。 |
 | iPhone 的声音在 Mac 上播放、静音 | 可用 |
-| 旋转、窗口置顶、截图到桌面 | 已实现。**横屏**下的触控还没有在手机上测试过。 |
+| 旋转、窗口置顶、截图到桌面 | 已实现。**横屏**下的触控在 iPad Pro 11 英寸上可用（两个方向都测试过），还没有在 iPhone 上测试过。 |
+| iPad | 触控、窗口形状和 App 切换器在 iPad Pro 11 英寸（iPadOS 26.7.5）上用线时**可用**。真实的时间、日期和电量只用 Apple 的 iPad 模拟器截图测试过，Wi-Fi（需要 iPadOS 27 或更高版本）还没有在 iPad 上测试过。 |
 | 签名 | 使用自己的自签名证书（不含任何个人姓名），没有经过 Apple 公证。从 1.2.2 起，更新后 macOS 会保留摄像头和麦克风权限。第一次怎么打开见“安装”。 |
 
-目前只在一部 iPhone 和一台 Mac 上测试过。如果你试用了，请[告诉我效果如何](https://github.com/az-13/mirrorcord/discussions/1)，
-不管能不能用。
+我自己只用上面那部 iPhone 和那台 Mac 测试。其他人反馈能用的有：iPhone 15 Pro Max（用线、Wi-Fi 和控制）、
+iPhone 14 Pro Max（画面和控制）、iPhone 15（画面和声音）以及 iPad Pro 11 英寸。他们的 Mac 运行 macOS 14 或 26，
+其中有些是黑苹果。如果你试用了，请[告诉我效果如何](https://github.com/az-13/mirrorcord/discussions/1)，不管能不能用。
 
 ## 安装
-
-<p align="center">
-  <img src="docs/setup.gif" alt="安装 Mirrorcord：打开磁盘镜像，把 Mirrorcord 拖进“应用程序”，然后是选好 Native 引擎的欢迎界面" width="740">
-</p>
-
-<p align="center"><sub>打开 .dmg，把 Mirrorcord 拖进“应用程序”，以及第一次启动的欢迎界面，正常速度。
-欢迎界面上的手机名称已隐藏。</sub></p>
 
 1. 从[最新版本](https://github.com/az-13/mirrorcord/releases/latest)下载 **Mirrorcord .dmg** 文件，
    打开它，把 **Mirrorcord** 拖进 **“应用程序”**。
@@ -124,10 +120,11 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
    “系统设置” > “隐私与安全性”，往下滚动，点 **“仍要打开”** 并确认。只需要做一次。
    - 在 macOS 13 和 14 上有时可以走捷径：在“应用程序”里右键点 Mirrorcord，选 **“打开”**。
 3. 用线时，画面马上就能用：它是 iPhone 自带的录屏信号，手机上不需要任何额外设置。Wi-Fi 见 [Wi-Fi](#wi-fi)。
-4. 第一次启动时，一个简短的欢迎界面会问你用线还是用 Wi-Fi 连接，一步步带你连上，并让你选控制引擎。保持
+4. 第一次启动时，一个简短的欢迎界面会问你用线还是用 Wi-Fi 连接，并让你选控制引擎。
+   第一次请选 **Cable**（用线），想用 Wi-Fi 也一样，因为 Wi-Fi 的设置要从插线开始。保持
    **Native**（推荐）就好：什么都不用装，不用终端，不用 Python。控制需要打开 iPhone 的
-   **开发者模式**，因为它用到的输入服务属于 Apple 的开发者磁盘镜像，而 iOS 16 及以后只有在开发者模式打开时
-   才会加载这个镜像。如果没打开，Mirrorcord 会让这个开关显示出来，并告诉你在哪里打开。
+   **开发者模式**，因为它用到的输入服务属于 Apple 的开发者磁盘镜像，而 iPhone 只有在开发者模式打开时
+   才会加载这个镜像。如果没打开，Mirrorcord 会让这个开关显示出来，并告诉你在哪里打开。控制需要 iOS 17.4 或更高版本。
 
 想自己编译？见“编译”。
 
@@ -146,10 +143,11 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 **通过 Wi-Fi：** 完成 [Wi-Fi](#wi-fi) 里的一次性设置后，让 iPhone 保持解锁，并和 Mac 连在同一个 Wi-Fi 网络上。
 2–3 秒后就会出现画面。
 
-**控制：** 点底部的手形按钮。手变成绿色就可以控制了。第一次使用以及 iOS 更新后，
-Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几秒（下载 17 MB，每个 iOS 版本只下载一次）。
+**控制：** 默认就是打开的。Mirrorcord 显示 **Control ready** 后，就可以点击、滑动和打字了。
+Device > Control iPhone（⌘K）可以关闭或重新打开控制。第一次使用时、iOS 更新后，以及在 iOS 17–26 上
+每次重启 iPhone 后，Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几秒（下载 17 MB，通常只有第一次需要）。
 
-<img src="docs/window.png" alt="Mirrorcord 窗口：iPhone 计算器和下方的控制条" width="300" align="right">
+<img src="docs/window.png" alt="Mirrorcord 窗口：iPhone 计算器和底部的按钮条，有主屏幕、App 切换器和 iPhone Size" width="300" align="right">
 
 操作方式：
 
@@ -159,25 +157,27 @@ Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几�
   这不受 Mac“自然滚动”设置的影响。鼠标滚轮则和其他 Mac App 一样，遵循这个设置。
 - 触控板上**双指捏合** = 在 iPhone 上捏合，以鼠标指针为中心，照片和地图都能缩放。两个手指连按两下 =
   在 iPhone 上连按两下。（Native 引擎。）
-- **打字**：先在 iPhone 上点一下文本框，再打字。⌘V 发送 Mac 剪贴板。打字时，iPhone 会显示屏幕正在被共享，
+- **打字**：先在 iPhone 上点一下文本框，再打字。⌘V 会把 Mac 剪贴板里较短的英文直接打出来。中文、带重音的字母和
+  较长的文字会发到 iPhone 的剪贴板：在 iPhone 上按住文本框，点 **“粘贴”**。打字时，iPhone 会显示屏幕正在被共享，
   它的摄像头和麦克风会暂停（iOS 的键盘需要一个屏幕流）。最后一次按键 20 秒后，或者退出时，Mirrorcord 会结束它。
 - **Window > Show Clicks** 会在你点击的位置画一个圆圈。默认关闭。
 - **Device > Show Latency…** 显示测量到的延迟。
 
-画面下方的控制条从左到右是：主屏幕、App 切换器、音量减、音量加、锁屏，然后是连接方式（线缆或 Wi-Fi 图标：
-用线时，点它可以改用 Wi-Fi；用 Wi-Fi 时，点它可以暂停或恢复 AirDrop 无线接口）、截图（把 PNG 保存到桌面）、
-置顶（图钉）、控制开关（手形）。手的颜色表示状态：
+把鼠标指针移到画面上，底部会出现按钮条：主屏幕、App 切换器和 iPhone Size（让画面和你手里的手机一样大）。
+指针停下 2 秒后它会隐藏；View > Always Show Toolbar 可以让它一直显示。其他功能都在菜单栏里：音量、锁屏、声音、
+用线还是 Wi-Fi 在 **Device** 菜单，截图在 **File** 菜单，窗口置顶在 **Window** 菜单。
 
-- 灰色：关闭
-- 橙色：等待手机
+只有控制还不能用的时候，按钮条里才会多出一个手形按钮。把指针停在上面可以看到原因：
+
+- 灰色：控制已关闭，点这只手可以打开
+- 橙色：正在等待手机，或者出了问题、Mirrorcord 正在重试
 - 黄色：正在连接
-- 绿色：就绪
-- 红色：失败
 
 <br clear="right">
 
-快捷键：截图 ⌘S · 置顶 ⌥⌘T · 主屏幕 ⇧⌘H · App 切换器 ⌃⇧⌘H · 音量 ⌘↑ / ⌘↓ · 锁屏 ⌘L ·
-控制开关 ⌘K · 重新连接 ⌘R · 实际大小 ⌘0 · 粘贴到 iPhone ⌘V。
+快捷键：主屏幕 ⌘1 · App 切换器 ⌘2 · 聚焦搜索 ⌘3 · 控制中心 ⌘4 · 缩放 ⌘+ / ⌘- · 实际大小 ⌘0 ·
+iPhone Size ⌘9 · 音量 ⌘↑ / ⌘↓ · 锁屏 ⌘L · 截图 ⌘S · 粘贴到 iPhone ⌘V · 控制开关 ⌘K ·
+重新连接 ⌘R · 置顶 ⌥⌘T。
 
 **更新和反馈。** Mirrorcord 每天去 GitHub 检查一次有没有新版本，下载任何东西之前都会先问你
 （Mirrorcord > Check for Updates… 可以立刻检查）。它只读取公开的版本列表：GitHub 能看到 Mirrorcord 的版本号，
@@ -190,15 +190,17 @@ Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几�
 9:41、满格电量。Mac 上没有办法关掉它，所以 Mirrorcord 把它盖掉：通过 USB 读取手机真实的时钟和电量
 （和访达用的是同一个配对连接，不需要开发者模式），在每一帧显示之前重新画上去，字重和电池形状都照着
 它替换掉的那个 9:41 来。大约占用一个 CPU 核心的 5%，不增加延迟。信号和 Wi-Fi 仍然是满格：iPhone 不会通过
-USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS 的 9:41。通过 Wi-Fi 时，iPhone
-自己就会发送真实的状态栏，包括信号，所以不需要重画。
+USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS 的 9:41。在 iPad 上，Mirrorcord 还会把日期
+画回去；如果时间或日期不对，可以在 Window > iPad Status Bar 里设置。通过 Wi-Fi 时，iPhone 自己
+就会发送真实的状态栏，包括信号，所以时间和电量不需要重画。在带主屏幕按钮的 iPhone 上，Mirrorcord 只会去掉
+iOS 在共享屏幕时显示的蓝紫色横条。
 
 限制：
 
 - iPhone 必须保持**解锁**。Mirrorcord 可以锁屏，但永远不会输入你的密码。
 - 安全界面（输入密码、Apple Pay、部分银行或密码输入框）可能会忽略远程的触控或输入。这是 iOS 在保护你。
 - 控制需要一直开着开发者模式（“设置” > “隐私与安全性” > “开发者模式”）。用线时只看画面不需要它；
-  Wi-Fi 连画面也需要它。
+  Wi-Fi 连画面也需要它。控制需要 iOS 17.4 或更高版本，Wi-Fi 需要 iOS 27 或更高版本。
 - 通过 Wi-Fi 时，iPhone 和 Mac 必须在同一个网络上，iPhone 也会显示屏幕正在被共享。iPhone 的声音只能走线。
 
 ## 延迟（2026 年 12 月 6 日在上面的设备上测量）
@@ -230,27 +232,36 @@ USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS
 
 ## Wi-Fi
 
-2.0 版新增。Mirrorcord 问你的时候选 **Wi-Fi**，它就会通过你的网络显示并控制 iPhone，不用线。
+2.0 版新增，iPhone 需要 **iOS 27 或更高版本**。Mirrorcord 问你的时候选 **Wi-Fi**，它就会通过你的网络显示并控制 iPhone，不用线。
 
 **一次性设置：**
 
-1. 用 USB 线把 iPhone 连到 Mac，解锁，如果提示就点 **“信任”**。这和访达用的是同一个配对；之后 Mirrorcord
-   要靠它通过 Wi-Fi 认出这部 iPhone。
-2. 如果 Mirrorcord 显示 **Turn On Wi-Fi**，点它。这会打开 iPhone 的“Show this iPhone when on Wi-Fi”设置，
-   和访达里的是同一个开关。只有你点了，Mirrorcord 才会改它。
-3. 拔掉线。之后只要 iPhone 解锁，并且和 Mac 在同一个 Wi-Fi 网络上，它就会出现。插上线充电也没关系：
+1. 第一次先选 **Cable**（用线），macOS 请求摄像头和麦克风权限时请允许：用线看画面需要它们。用 USB 线把 iPhone
+   连到 Mac，解锁，如果提示就点 **“信任”**。这和访达用的是同一个配对；之后 Mirrorcord 要靠它通过 Wi-Fi 认出这部 iPhone。
+2. 在 iPhone 上打开**开发者模式**。如果没打开，Mirrorcord 会告诉你怎么做。iPhone 会重启；重启后解锁，点 **“打开”**。
+3. 线先别拔，选择 Device > Connect Over Wi-Fi。如果 Mirrorcord 显示 **Turn On Wi-Fi**，点它。这会打开
+   iPhone 的“接入 Wi-Fi 时显示此 iPhone”（Show this iPhone when on Wi-Fi）设置，和访达里的是同一个开关。
+   只有你点了，Mirrorcord 才会改它。
+4. 拔掉线。之后只要 iPhone 解锁，并且和 Mac 在同一个 Wi-Fi 网络上，它就会出现。插上线充电也没关系：
    在你选择用线之前，Mirrorcord 会一直用 Wi-Fi。
+
+<p align="center">
+  <img src="docs/setup.gif" alt="两段并排的 Mirrorcord 录屏：在 iPhone 计算器上点出同一道算式，左边用 USB 线，右边用 Wi-Fi" width="740">
+</p>
+
+<p align="center"><sub>同一道算式，左边用线，右边用 Wi-Fi：两段录屏并排放在一起，不是速度对比。
+用 Wi-Fi 时本来会显示 iPhone 真实的状态栏，这里为了保护隐私，用 iOS 的 9:41 状态栏盖住了。</sub></p>
 
 Wi-Fi 需要 iPhone 打开**开发者模式**，画面和控制都需要，因为 Wi-Fi 画面来自 Xcode 用的开发者服务。
 手机上没有 Apple 的开发者磁盘镜像时，Mirrorcord 会通过 Wi-Fi 加载它。在 macOS 15 或更高版本上，如果 macOS
-问是否允许 Mirrorcord 查找本地网络上的设备，点“允许”。数据不会离开你的网络。Wi-Fi 不需要摄像头权限。
+问是否允许 Mirrorcord 查找本地网络上的设备，点“允许”。数据不会离开你的网络。设置好以后，用 Wi-Fi 不需要摄像头权限；用线需要。
 
 **更流畅的画面：AirDrop 无线接口。** Mac 的 AirDrop（隔空投送）无线接口（`awdl0`）大约每秒两次短暂借用
 Wi-Fi 网卡，表现为画面卡顿（实测：开着时每秒卡顿 2.3 次，关掉时没有）。第一次通过 Wi-Fi 镜像时，Mirrorcord
 会提出在镜像期间暂停它。如果你同意，macOS 会问一次你的密码，Mirrorcord 会添加一条规则
 `/etc/sudoers.d/mirrorcord-airdrop-radio`，让你的账户不用密码就能运行 `ifconfig awdl0 down` 和
-`ifconfig awdl0 up`，仅限这两条命令。停止镜像、切换到用线或退出时，它会重新打开（如果 Mirrorcord 崩溃了，
-会在下次启动或重启后打开）。它关着的时候，隔空投送和接力（Handoff）会暂停。
+`ifconfig awdl0 up`，仅限这两条命令。之后它会一直关着，直到你退出 Mirrorcord，切换到用线也一样
+（如果 Mirrorcord 崩溃了，会在下次启动或重启后打开）。它关着的时候，隔空投送和接力（Handoff）会暂停。
 Device > Pause AirDrop Radio on Wi-Fi 可以打开或关闭这个功能，`sudo rm /etc/sudoers.d/mirrorcord-airdrop-radio`
 可以删除这条规则。
 
@@ -273,7 +284,7 @@ Wi-Fi 发送。背后的原型和测量数据在 `tools/wifi-test` 里。
 
 除了 **Apple 的开发者磁盘镜像**（和 Xcode 加载的是同一个），手机上不会安装任何东西。在 iOS 27 上，
 它会一直留在手机上，重启也不会消失，直到下一次 iOS 更新；在 iOS 17–26 上，每次重启 iOS 都会把它移除。
-只要它不在，打开控制时 Mirrorcord 就会重新加载。镜像只下载一次（约 17 MB），来源是公开镜像站
+只要它不在，Mirrorcord 连接时就会自动重新加载。镜像只下载一次（约 17 MB），来源是公开镜像站
 github.com/doronz88/DeveloperDiskImage，每个文件都会按该镜像站的 SHA-384 列表校验，保存在
 `~/Library/Application Support/Mirrorcord/DeveloperDiskImage`，然后像 Xcode 一样请 Apple 的签名服务器
 为你的手机做个性化签名。
@@ -292,8 +303,8 @@ Mirrorcord 会先把它卸载，再加载 Apple 当前的版本；如果 iPhone 
   然后从 PyPI 安装 `pymobiledevice3==11.70.0`（约 200 MB）到
   `~/Library/Application Support/Mirrorcord/helper`。删除这个文件夹即可卸载。
 
-两种引擎用的是同样的 iPhone 服务和同样的开发者磁盘镜像，运行起来感觉一样。2026 年 12 月 8 日在上面的设备上测量，
-同一部手机，同一根线：
+两种引擎用的是同样的 iPhone 服务和同样的开发者磁盘镜像，轻点、滑动和按键的感觉一样。双指捏合缩放只有 Native 支持，
+2.0.0 和 2.0.1 里打字也只有 Native 能用（这是个 bug）。2026 年 12 月 8 日用第 1 版在上面的设备上测量，同一部手机，同一根线：
 
 | | Native | Python |
 |---|---|---|
@@ -303,8 +314,8 @@ Mirrorcord 会先把它卸载，再加载 Apple 当前的版本；如果 iPhone 
 | 内存 | 约 5 MB | 约 74 MB |
 | 设置 | 不需要 | 一次性，约 200 MB |
 
-**开发者模式。** 在开发者工具和手机通信过之前，iOS 会隐藏“开发者模式”开关。如果它是关着的，
-Mirrorcord 会让这个开关显示出来，并告诉你怎么打开：“设置” > “隐私与安全性” > “开发者模式”，然后重启手机。
+**开发者模式。** 在开发者工具和手机通信过之前，iOS 会隐藏“开发者模式”开关。用线连接时，
+如果它是关着的，Mirrorcord 会让这个开关显示出来，并告诉你怎么打开：“设置” > “隐私与安全性” > “开发者模式”，然后重启手机。
 之后它会自动连接。
 
 从源码编译时，如果项目文件夹里有 `helper/.venv`，Python 引擎会使用它：

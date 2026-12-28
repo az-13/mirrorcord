@@ -62,8 +62,9 @@
   the arrow next to the record button and pick your iPhone. You can't tap anything, though.</p>
   <p><b>Mirrorcord</b> is a free app I made for exactly this situation, on a 2015 MacBook Pro. It uses the same USB
   picture as QuickTime, or works over Wi-Fi, and adds control: click to tap, swipe with two fingers on the trackpad, type with the Mac
-  keyboard, and use Home, volume and lock from the window. Over the cable, the iPhone's sound plays through the Mac. It runs on
-  macOS 13 Ventura or later, Intel or Apple silicon, OCLP Macs included.</p>
+  keyboard, and use Home and App Switcher in the window, or volume and lock from the menu bar. Over the cable, the iPhone's sound plays through the Mac. It runs on
+  macOS 13 Ventura or later, Intel or Apple silicon, OCLP Macs included. Control needs iOS 17.4 or later on the
+  iPhone, and Wi-Fi needs iOS 27 or later.</p>
 
   <figure>
     <img src="../hero.png" alt="Mirrorcord windows on a Mac showing a live iPhone" width="1760" height="1120" loading="lazy">
@@ -74,20 +75,25 @@
   <ol>
     <li><a href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>, open the .dmg and drag
       it into Applications.</li>
-    <li>The first time, macOS blocks it because it isn't notarized: open System Settings &gt; Privacy &amp; Security
-      and click <b>Open Anyway</b>.</li>
-    <li>Plug in your iPhone with a cable, unlock it and tap <b>Trust</b>. Allow Camera and Microphone access when
+    <li>Open Mirrorcord once. It isn't notarized, so macOS blocks it: close that message (don't click Move to Trash).
+      Then go to System Settings &gt; Privacy &amp; Security, scroll down, click <b>Open Anyway</b> and confirm. You only
+      do this once.</li>
+    <li>Pick <b>Cable</b>, plug in your iPhone, unlock it and tap <b>Trust</b>. Allow Camera and Microphone access when
       macOS asks; that's how macOS hands over a connected iPhone's screen and sound.</li>
-    <li>The picture appears. For control, turn on Developer Mode on the iPhone (Settings &gt; Privacy &amp; Security
+    <li>Click <b>Continue</b> through the welcome screens, then <b>Get Started</b>. The picture appears.
+      For control, turn on Developer Mode on the iPhone (Settings &gt; Privacy &amp; Security
       &gt; Developer Mode). Mirrorcord shows the steps if it's off.</li>
-    <li>Want it without the cable? Pick <b>Wi-Fi</b> when Mirrorcord opens, click <b>Turn On Wi-Fi</b> if it asks,
-      and unplug. Wi-Fi needs Developer Mode on. Mirrorcord asks the iPhone for H.264 video, which every Mac decodes
+    <li>Want it without the cable? That needs iOS 27 or later. Once Developer Mode is on, and with the cable still in,
+      choose Device &gt; Connect Over Wi-Fi in the menu bar and click <b>Turn On Wi-Fi</b> if Mirrorcord asks. On macOS 15 or
+      later, also click <b>Allow</b> if macOS asks about finding devices on your local network. Then unplug. From then on, just pick
+      <b>Wi-Fi</b> when Mirrorcord opens. Mirrorcord asks the iPhone for H.264 video, which every Mac decodes
       in hardware, older Intel Macs included.</li>
   </ol>
 
   <div class="box">
     <b>Good to know:</b> it works over USB or Wi-Fi, there's no jailbreak, and your iPhone's screen never leaves your Mac. Typing works for plain
-    letters, numbers and symbols; for emoji or accented text, copy it on the Mac and press ⌘V.
+    letters, numbers and symbols. For accents, other languages or long text, copy it on the Mac, press ⌘V, then touch
+    and hold the text field on the iPhone and tap Paste.
   </div>
 
   <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download Mirrorcord</a>
