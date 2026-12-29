@@ -39,7 +39,6 @@ enum DeveloperImage {
                 guard let major = version.split(separator: ".").first.flatMap({ Int($0) }) else {
                     throw NativeError("the iPhone didn't say which iOS it has")
                 }
-                guard major >= 17 else { throw NativeError("touch control needs iOS 17 or later (this iPhone has iOS \(version))") }
                 let features = device.discovery.features(of: Cryptexd.serviceName)
                 let useCryptex = major >= 27 && device.has(Cryptexd.serviceName) && (features.isEmpty || features.contains("CryptexInstall"))
                 if useCryptex { try mountCryptex(device, dryRun: dryRun, sent: &sentCryptex, status: status) }

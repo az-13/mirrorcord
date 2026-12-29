@@ -108,6 +108,8 @@ final class MirrorView: NSView {
     private var scrollOffset: CGPoint = .zero
     /// True once a trackpad swipe has put its finger down on the iPhone (it's then streamed live, like a drag).
     private var scrollFingerDown = false
+    /// An accent typed on the Mac, waiting for its letter.
+    private var deadKeys = DeadKeys()
     /// A trackpad pinch in progress: where it's centred (view points) and how far it has opened (1 = as it started).
     private var pinchCenter: CGPoint?
     private var pinchScale: CGFloat = 1
@@ -386,6 +388,7 @@ final class MirrorView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        finishAccent()
         let p = convert(event.locationInWindow, from: nil)
         guard isLive, let n = normalized(p) else { path = []; return }
         downTimestamp = event.timestamp
@@ -427,6 +430,7 @@ final class MirrorView: NSView {
 
     /// Right-click = long press (opens context menus / jiggle mode on iPhone).
     override func rightMouseDown(with event: NSEvent) {
+        finishAccent()
         let p = convert(event.locationInWindow, from: nil)
         guard isLive, let n = normalized(p) else { return }
         showDot(at: p)
@@ -654,9 +658,12 @@ final class MirrorView: NSView {
     override func keyDown(with event: NSEvent) {
         guard let remote, isLive else { super.keyDown(with: event); return }
         if event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control) {
+            finishAccent()
             super.keyDown(with: event); return
         }
+        if [36, 76, 48, 117, 123, 124, 125, 126].contains(event.keyCode) { finishAccent() }   // Return, Tab, ⌦, arrows
         switch event.keyCode {
+        case 51 where deadKeys.isPending: break   // takes back the accent, not the letter before it
         case 51: remote.key(.backspace)
         case 117: remote.key(.forwardDelete)
         case 36, 76: remote.key(.enter)
@@ -666,24 +673,55 @@ final class MirrorView: NSView {
         case 124: remote.key(.right)
         case 125: remote.key(.down)
         case 126: remote.key(.up)
+        case 102, 104, 110: break   // 英数, かな and a PC keyboard's Menu key type nothing
         default:
-            guard let chars = event.characters, !chars.isEmpty else { return }
-            // Skip function keys (F1, Home, etc. arrive as private-use characters).
-            if chars.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) }) { return }
-            // Send the physical key and let the iPhone apply its own keyboard layout, so £, @, " and the rest come out
-            // right on a non-US Mac keyboard. Option-made characters (é, €…) have no iPhone key, so send those as text
-            // (the WDA engine types them; native control leaves them for copy–paste).
-            if !event.modifierFlags.contains(.option), let usage = VirtualKeyboard.usage(forKeyCode: event.keyCode) {
-                remote.key(.keyStroke(text: chars, usage: usage, shift: event.modifierFlags.contains(.shift)))
-            } else {
-                remote.key(.text(chars))
+            let chars = event.characters ?? ""
+            // Skip function keys (F1, Home, etc. arrive as private-use characters) and control codes.
+            if chars.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) || $0.value < 0x20 || $0.value == 0x7F }) { break }
+            if let typed = deadKeys.type(keyCode: event.keyCode, characters: chars,
+                                         modifiers: event.modifierFlags, isRepeat: event.isARepeat) {
+                if !typed.isEmpty { remote.key(.exact(typed)) }
+                return
             }
+            guard !chars.isEmpty else { return }
+            // Send the physical key and let the iPhone apply its own keyboard layout, so £, @, " and the rest come out
+            // right on a non-US Mac keyboard. Option-made characters (€, # on a UK keyboard…) go as they are. What's left
+            // is the number pad.
+            guard !event.modifierFlags.contains(.option) else { remote.key(.exact(chars)); return }
+            guard let usage = VirtualKeyboard.usage(forKeyCode: event.keyCode) else { remote.key(.text(chars)); return }
+            var shift = event.modifierFlags.contains(.shift)
+            if event.modifierFlags.contains(.capsLock), chars != event.characters(byApplyingModifiers: shift ? .shift : []) {
+                // The iPhone doesn't know the Mac's Caps Lock is on. Shift usually makes the same character, but not on
+                // the French é key (a digit) or a Hebrew keyboard (where Caps Lock types Latin letters).
+                guard event.characters(byApplyingModifiers: shift ? [] : .shift) == chars else { remote.key(.exact(chars)); return }
+                shift.toggle()
+            }
+            remote.key(.keyStroke(text: chars, usage: usage, shift: shift))
+            return
         }
+        deadKeys.clear()
     }
 
-    /// Edit > Paste (⌘V) sends the Mac clipboard to the iPhone: typed if it's short plain text, otherwise
-    /// put on the iPhone's clipboard.
+    /// Shortcuts from the menus (⌘V, ⌘1…) don't reach keyDown.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command) { finishAccent() }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        finishAccent()
+        return super.resignFirstResponder()
+    }
+
+    /// Something other than its letter follows an accent: it's typed by itself, before that.
+    func finishAccent() {
+        let text = deadKeys.finish()
+        if isLive, !text.isEmpty { remote?.key(.exact(text)) }
+    }
+
+    /// Edit > Paste (⌘V) pastes the Mac's text on the iPhone.
     @objc func paste(_ sender: Any?) {
+        finishAccent()
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
         remote?.paste(text)
     }
@@ -694,14 +732,14 @@ final class MirrorView: NSView {
 // MARK: - Character Viewer / Emoji & Symbols
 
 /// Minimal text-input client so the macOS Character Viewer (Edit ▸ Emoji & Symbols) can insert a chosen glyph. The
-/// inserted string is routed through the same path as typing (.text), which sends it to the iPhone — ASCII on the
-/// virtual keyboard, non-ASCII (emoji, accents) via the pasteboard + ⌘V in NativeControl. Mirrorcord does not
-/// implement RTI/marked-text, so composition is a no-op; this is the pasteboard workaround.
+/// inserted string goes to the iPhone as it is (.exact: via its pasteboard + ⌘V). Mirrorcord does not implement
+/// RTI/marked-text, so composition is a no-op; this is the pasteboard workaround.
 extension MirrorView: NSTextInputClient {
     func insertText(_ string: Any, replacementRange: NSRange) {
         let text = (string as? NSAttributedString)?.string ?? (string as? String) ?? ""
         guard isLive, let remote, !text.isEmpty else { return }
-        remote.key(.text(text))
+        finishAccent()
+        remote.key(.exact(text))
     }
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {}
     func unmarkText() {}

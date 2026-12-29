@@ -98,6 +98,9 @@ enum WiFiFinder {
 
     private static func addressKey(_ udid: String) -> String { "wifiAddress." + RemoteControl.normalize(udid) }
 
+    /// Has this Mac ever reached the device over Wi-Fi?
+    static func hasReached(udid: String) -> Bool { UserDefaults.standard.string(forKey: addressKey(udid)) != nil }
+
     /// Lockdown to the phone with this UDID over Wi-Fi.
     static func connect(udid: String, browseTime: TimeInterval = 3) throws -> Lockdown {
         let record: [String: Any]

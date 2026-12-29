@@ -88,7 +88,7 @@ func probe() -> NativeDevice {
     for (step, seconds) in device.timings { print(String(format: "  %-9@ %.2fs", step as NSString, seconds)) }
     print(String(format: "connected in %.2fs", Date().timeIntervalSince(start)))
     let version = (try? device.lockdown.value(key: "ProductVersion")) as? String ?? "?"
-    print("iOS \(version), Developer Mode \(device.lockdown.developerModeEnabled().map { $0 ? "on" : "off" } ?? "unknown")")
+    print("iOS \(version), Developer Mode \((try? device.lockdown.developerModeEnabled()).map { $0 ? "on" : "off" } ?? "unknown")")
     print("\(device.discovery.services.count) services; touch service \(device.has(IndigoHID.serviceName) ? "present" : "MISSING (developer disk image not mounted)")")
     return device
 }

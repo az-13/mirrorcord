@@ -20,7 +20,7 @@ enum Connection: String {
     var detail: String {
         switch self {
         case .cable: return "Plug the iPhone into this Mac. The sharpest picture and the quickest touch."
-        case .wifi: return "No cable. The iPhone and this Mac on the same Wi-Fi network."
+        case .wifi: return "No cable. The iPhone and this Mac on the same Wi-Fi network. Needs iOS 27 or later."
         }
     }
     var tint: NSColor { self == .cable ? .systemIndigo : .systemBlue }

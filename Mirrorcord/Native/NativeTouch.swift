@@ -32,7 +32,11 @@ final class NativeDevice {
         var steps: [(String, Double)] = [("lockdown", lockdownSeconds)]
         func mark(_ step: String) { steps.append((step, Date().timeIntervalSince(t))); t = Date() }
         self.lockdown = lockdown
-        if lockdown.developerModeEnabled() == false {
+        if let problem = (try? lockdown.system())?.controlProblem {
+            lockdown.close()
+            throw NativeError("TOOOLD \(problem)")
+        }
+        if (try? lockdown.developerModeEnabled()) == false {
             if revealDeveloperMode { try? lockdown.revealDeveloperModeSwitch() }
             lockdown.close()
             throw NativeError("DEVMODE Developer Mode is off on the iPhone")
@@ -229,6 +233,7 @@ extension Lockdown {
         let service = try connect(try startService("com.apple.amfi.lockdown"), readTimeout: 10)
         defer { service.close() }
         try Lockdown.sendPlist(["action": 0], on: service)
-        _ = try? Lockdown.receivePlist(from: service)
+        let reply = try Lockdown.receivePlist(from: service)
+        if let error = reply["Error"] as? String { throw NativeError("couldn't show the Developer Mode switch: \(error)") }
     }
 }

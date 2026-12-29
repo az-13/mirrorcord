@@ -38,6 +38,7 @@
 		A1CF2B322927890FB68B3080 /* mirrorcord_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = F07FED160B50BEABA43F9DFE /* mirrorcord_helper.py */; };
 		AD7994D630210336D0A060BC /* XPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0827B37B31435D85AFE3169 /* XPC.swift */; };
 		B49F87A96668FAE4AD51852B /* NativeControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */; };
+		B9E3D2FC9F16489F6A2383EF /* DeadKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD96B82C9EFB23E0240A6A9B /* DeadKeys.swift */; };
 		C8B88E450912253DF78C7FA8 /* UserTunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC47164494685C6619C772A /* UserTunnel.swift */; };
 		D0D37EC2CC6D7EFA68E612CE /* PadStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C50420D7FD60CB7F0DA5A8F /* PadStatusBar.swift */; };
 		E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2624E248581658D4598338E /* TLSStream.swift */; };
@@ -83,6 +84,7 @@
 		B49E96AEA11675A14B9D8615 /* WirelessSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessSession.swift; sourceTree = "<group>"; };
 		C1D2BFF466538295FFB403CF /* WiFiFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiFinder.swift; sourceTree = "<group>"; };
 		C80166F59940B0EC726A8E32 /* MirrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorView.swift; sourceTree = "<group>"; };
+		CD96B82C9EFB23E0240A6A9B /* DeadKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeadKeys.swift; sourceTree = "<group>"; };
 		CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Heartbeat.swift; sourceTree = "<group>"; };
 		D0827B37B31435D85AFE3169 /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
 		D2624E248581658D4598338E /* TLSStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSStream.swift; sourceTree = "<group>"; };
@@ -155,6 +157,7 @@
 				6995D537D45E9058A26FF0D0 /* AppDelegate.swift */,
 				1EF8D0C169298D7DBCB34FA8 /* Assets.xcassets */,
 				43F2EAC8154CE114A7B0A226 /* ConnectionChoice.swift */,
+				CD96B82C9EFB23E0240A6A9B /* DeadKeys.swift */,
 				3A797055B494BECA20C7B7AD /* DeviceInfo.swift */,
 				0BADFD8B7D420D59263FB9CE /* DeviceModels.swift */,
 				18F691001DF2EE5C00FABEEA /* DirectVideo.swift */,
@@ -270,6 +273,7 @@
 				0536176E9B2B3D7D24F29FB1 /* AirDropRadio.swift in Sources */,
 				F477B81851C0ACD7A173A9A3 /* AppDelegate.swift in Sources */,
 				0AF25C06D4F40EEAEF44FBFA /* ConnectionChoice.swift in Sources */,
+				B9E3D2FC9F16489F6A2383EF /* DeadKeys.swift in Sources */,
 				306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */,
 				F7D7AD374E960DA4D5499930 /* DeviceInfo.swift in Sources */,
 				86A30A1514A4824CB4B65D72 /* DeviceModels.swift in Sources */,

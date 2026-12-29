@@ -51,7 +51,11 @@ final class RemoteControl {
     enum TouchPhase: String { case down, move, up }
 
     enum Key: Equatable {
+        /// Typed key by key, for characters a US keyboard has.
         case text(String)
+        /// What the Mac made of several keys (é, @ on a German keyboard, an emoji): it arrives as it is, whatever
+        /// keyboard layout the iPhone uses.
+        case exact(String)
         /// A single physical key. `text` is what it produced on the Mac (used by the WDA engine, which types Unicode
         /// directly); `usage` is the USB HID usage of the physical key and `shift` whether Shift was held (used by the
         /// native engine, so the iPhone's own layout decides the character — this is what makes Shift+3 → £ on UK).
@@ -148,6 +152,8 @@ final class RemoteControl {
     /// Called once (until the helper next connects) when the iPhone's Developer Mode is off.
     var onDeveloperModeOff: (() -> Void)?
     private var toldAboutDeveloperMode = false
+    /// The iPhone's iOS is too old for control: said once, and not tried again until it's unplugged or control restarts.
+    private var tooOld: (udid: String, why: String)?
 
     /// The Wi-Fi device the picture uses, when the iPhone is mirrored over Wi-Fi (nil otherwise). Control over Wi-Fi
     /// always uses the native engine, sharing that device's tunnel.
@@ -208,6 +214,7 @@ final class RemoteControl {
         helper?.onExit = nil
         helper?.stop(); helper = nil
         helperStarting = false
+        tooOld = nil
         generation += 1
         state = .off
     }
@@ -227,6 +234,7 @@ final class RemoteControl {
                 return
             }
             if helper != nil { helper?.onExit = nil; helper?.stop(); helper = nil }
+            tooOld = nil
             state = .noPhone
             return
         }
@@ -251,6 +259,7 @@ final class RemoteControl {
             helper.onExit = nil; helper.stop(); self.helper = nil   // the connection changed under it
         }
         guard !helperStarting else { return }
+        if let tooOld, tooOld.udid == udid { return }
         if setupRunning, Engine.current == .python { return }
         helperStarting = true
         state = .connecting
@@ -286,6 +295,16 @@ final class RemoteControl {
                 helper.onExit = nil
                 helper.stop()
                 guard generation == startedIn else { return }   // stopped or switched meanwhile: not ours to report
+                if error.localizedDescription.hasPrefix("TOOOLD ") {
+                    let why = Self.friendly(error.localizedDescription)
+                    Log.error("control: \(why)")
+                    if enabled {
+                        tooOld = (udid, why)
+                        state = .failed(why)
+                        hintNotReady()
+                    }
+                    break
+                }
                 let final = error.localizedDescription.hasPrefix("DEVMODE")
                     || ((error as? TouchHelper.HelperError)?.notInstalled ?? false)
                 if !candidates.isEmpty, !final, wireless == nil, TouchHelper.locate() != nil {
@@ -324,6 +343,7 @@ final class RemoteControl {
 
     /// Turns tool errors into something a person can act on.
     static func friendly(_ raw: String) -> String {
+        if raw.hasPrefix("TOOOLD ") { return String(raw.dropFirst(7)) }
         let s = raw.lowercased()
         if s.contains("developer mode") { return "turn on Developer Mode on the iPhone (Settings > Privacy & Security)" }
         if s.contains("locked") || s.contains("passcode") { return "unlock the iPhone" }
@@ -416,7 +436,7 @@ final class RemoteControl {
     func key(_ key: Key) {
         if usesWDA {
             switch key {
-            case .text(let s): type(s)
+            case .text(let s), .exact(let s): type(s)
             case .keyStroke(let s, _, _): type(s)
             case .backspace: type("\u{8}")
             case .forwardDelete: type("\u{7F}")
@@ -428,6 +448,7 @@ final class RemoteControl {
         }
         switch key {
         case .text(let s): helperSend(["op": "type", "text": s], kind: "type")
+        case .exact(let s): helperSend(["op": "type", "text": s, "exact": true], kind: "type")
         case .keyStroke(_, let usage, let shift): helperSend(["op": "typekey", "usage": Int(usage), "shift": shift], kind: "type")
         case .backspace: helperSend(["op": "key", "name": "backspace"], kind: "type")
         case .forwardDelete: break
@@ -441,17 +462,9 @@ final class RemoteControl {
         }
     }
 
-    /// ⌘V: short plain text is typed; anything else goes onto the iPhone's clipboard for the user to paste.
-    func paste(_ text: String) {
-        if usesWDA { type(text); return }
-        let typable = text.count <= 200 && text.unicodeScalars.allSatisfy { ($0.value >= 32 && $0.value < 127) || $0 == "\n" || $0 == "\t" }
-        if typable {
-            helperSend(["op": "type", "text": text], kind: "type")
-        } else {
-            helperSend(["op": "copy", "text": text], kind: "copy")
-            onToast?("Put it on the iPhone's clipboard. On the iPhone, touch and hold a text field, then tap Paste.")
-        }
-    }
+    /// ⌘V: pasted on the iPhone too, never typed key by key. Typed keys turn into other characters when the iPhone's
+    /// keyboard layout isn't the US one, and a line break would send a chat message halfway.
+    func paste(_ text: String) { key(.exact(text)) }
 
     func press(_ button: HardwareButton) {
         if usesWDA { enqueue(.button(button)); return }

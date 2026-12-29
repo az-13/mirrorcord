@@ -101,9 +101,8 @@ final class Lockdown {
 
     /// The phone's "Show this iPhone when on Wi-Fi" switch (Finder's "Show this iPhone when on Wi-Fi"). A phone where
     /// it has never been set answers MissingValue instead of false: that is off too. nil when the phone doesn't say.
-    func wifiConnectionsEnabled() -> Bool? {
-        guard let reply = try? request(["Request": "GetValue", "Domain": "com.apple.mobile.wireless_lockdown",
-                                        "Key": "EnableWifiConnections"]) else { return nil }
+    func wifiConnectionsEnabled() throws -> Bool? {
+        let reply = try answer(domain: "com.apple.mobile.wireless_lockdown", key: "EnableWifiConnections")
         if reply["Error"] as? String == "MissingValue" { return false }
         return reply["Value"] as? Bool
     }
@@ -130,17 +129,39 @@ final class Lockdown {
     }
 
     func value(domain: String? = nil, key: String? = nil) throws -> Any? {
-        var message: [String: Any] = ["Request": "GetValue"]
-        if let domain { message["Domain"] = domain }
-        if let key { message["Key"] = key }
-        let reply = try request(message)
+        let reply = try answer(domain: domain, key: key)
         if let error = reply["Error"] as? String { throw NativeError("lockdown GetValue: \(error)") }
         return reply["Value"]
     }
 
+    /// The device's whole reply, with "Value" or "Error" in it. Throws only when it doesn't answer at all.
+    private func answer(domain: String? = nil, key: String? = nil) throws -> [String: Any] {
+        var message: [String: Any] = ["Request": "GetValue"]
+        if let domain { message["Domain"] = domain }
+        if let key { message["Key"] = key }
+        return try request(message)
+    }
+
+    /// Which iOS the device runs; nil when it doesn't say.
+    func system() throws -> PhoneSystem? {
+        guard let version = try answer(key: "ProductVersion")["Value"] as? String else { return nil }
+        return PhoneSystem(version: version, isPad: try answer(key: "DeviceClass")["Value"] as? String == "iPad")
+    }
+
+    /// What a device on the cable still needs before it can be mirrored over Wi-Fi, in the order the user meets it.
+    enum MissingForWiFi: Equatable { case newerSystem(PhoneSystem), developerMode, wifiSwitch }
+
+    /// nil when nothing is missing. What the device doesn't say isn't held against it, but one that stops answering
+    /// (it's restarting, or the cable came loose) throws: then nothing is known yet.
+    func missingForWiFi() throws -> MissingForWiFi? {
+        if let system = try system(), system.wifiProblem != nil { return .newerSystem(system) }
+        if try developerModeEnabled() == false { return .developerMode }
+        return try wifiConnectionsEnabled() == false ? .wifiSwitch : nil
+    }
+
     /// nil when this iOS doesn't report it.
-    func developerModeEnabled() -> Bool? {
-        (try? value(domain: "com.apple.security.mac.amfi", key: "DeveloperModeStatus")) as? Bool
+    func developerModeEnabled() throws -> Bool? {
+        try answer(domain: "com.apple.security.mac.amfi", key: "DeveloperModeStatus")["Value"] as? Bool
     }
 
     struct Service { let port: UInt16; let ssl: Bool }
@@ -205,5 +226,39 @@ final class Lockdown {
             throw NativeError("lockdown: reply is not a dictionary")
         }
         return dict
+    }
+}
+
+/// The iOS or iPadOS on a device, and what Mirrorcord can do with it.
+struct PhoneSystem: Equatable {
+    let version: String
+    let isPad: Bool
+
+    var device: String { isPad ? "iPad" : "iPhone" }
+    /// "iOS 26.7.5"
+    var name: String { "\(isPad ? "iPadOS" : "iOS") \(version)" }
+
+    /// Compared number by number (17.10 comes after 17.4). A version that can't be read isn't before anything.
+    func isBefore(_ major: Int, _ minor: Int = 0) -> Bool {
+        let numbers = version.split(separator: ".").prefix(2).map { Int($0) }
+        guard let first = numbers.first, let mine = first else { return false }
+        return (mine, (numbers.count > 1 ? numbers[1] : nil) ?? 0) < (major, minor)
+    }
+
+    /// Why touch control can't work, to follow "Control problem:"; nil when it can. The tunnel it goes through (the
+    /// CoreDeviceProxy service) came with iOS 17.4.
+    var controlProblem: String? {
+        isBefore(17, 4) ? "touch control needs \(isPad ? "iPadOS" : "iOS") 17.4 or later, and this \(device) has \(name)" : nil
+    }
+
+    /// Why there can't be a picture over Wi-Fi; nil when there can. Before iOS 27 the device agrees to send its screen
+    /// this way and then never sends a frame.
+    var wifiProblem: String? {
+        isBefore(27) ? "Mirroring over Wi-Fi needs \(isPad ? "iPadOS" : "iOS") 27 or later, and this \(device) has \(name). \(overCable)" : nil
+    }
+
+    /// What the cable can do for a device that's too old for Wi-Fi.
+    private var overCable: String {
+        controlProblem == nil ? "The cable works with it." : "Over the cable you can see its screen, but not control it."
     }
 }

@@ -105,7 +105,7 @@ final class DeviceInfoMonitor {
                         next.clockOffset = abs(offset) > 2 ? offset : 0
                     }
                 }
-                if !lockdown.link.isWiFi { next.wifiConnections = lockdown.wifiConnectionsEnabled() }
+                if !lockdown.link.isWiFi { next.wifiConnections = try? lockdown.wifiConnectionsEnabled() }
                 if let intl = try? lockdown.value(domain: "com.apple.international") as? [String: Any] {
                     if let id = intl["Locale"] as? String { next.locale = Locale(identifier: id) }
                     next.language = intl["Language"] as? String

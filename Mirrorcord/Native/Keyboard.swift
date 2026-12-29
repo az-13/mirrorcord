@@ -113,6 +113,30 @@ final class VirtualKeyboard {
         Thread.sleep(forTimeInterval: 0.015)
     }
 
+    /// Shift is down on the iPhone, between the capitals of a run.
+    private var holdsShift = false
+
+    /// One key press with Shift, which stays down for the next one, until `releaseShift()`. It goes down in a report of
+    /// its own first: a simultaneous Shift+key chord comes out lower-case. And it isn't tapped again for every letter of
+    /// a run: iOS takes that for Caps Lock.
+    func pressShifted(_ usage: UInt8) throws {
+        if !holdsShift {
+            try send([Self.leftShift])
+            Thread.sleep(forTimeInterval: 0.02)
+            holdsShift = true
+        }
+        try send([Self.leftShift, usage])
+        Thread.sleep(forTimeInterval: 0.03)
+        try send([Self.leftShift])
+        Thread.sleep(forTimeInterval: 0.012)
+    }
+
+    func releaseShift() throws {
+        guard holdsShift else { return }
+        holdsShift = false
+        try send([])
+    }
+
     func close() {
         lock.lock()
         let first = !closed

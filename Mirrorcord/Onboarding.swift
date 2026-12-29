@@ -145,8 +145,10 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private var engine = RemoteControl.Engine.current
     private var connection = Connection.last ?? .cable
     private var tiles: [ChoiceTile] = []
-    private var page = 0
-    private var pages: [NSView] = []
+    /// The pages, in the order they're shown.
+    private enum Page: Int, CaseIterable { case hero, choice, connect, engine }
+    private var page = Page.hero
+    private var pages: [Page: NSView] = [:]
     private let pageHost = NSView()
     private let backButton = NSButton(title: "Back", target: nil, action: nil)
     private let nextButton = NSButton(title: "Continue", target: nil, action: nil)
@@ -166,7 +168,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         build()
-        show(page: 0)
+        show(page: .hero)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -204,7 +206,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
             buttons.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
 
-        pages = [heroPage(), choicePage(), connectPage(), enginePage()]
+        pages = [.hero: heroPage(), .choice: choicePage(), .connect: connectPage(), .engine: enginePage()]
     }
 
     /// The first-run hero: a branded indigo-to-teal card with the app icon and title, then three colour-chipped rows —
@@ -326,7 +328,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private func choose(_ choice: Connection) {
         connection = choice
         tiles.forEach { $0.isSelected = $0.connection == choice }
-        pages[1] = connectPage()
+        pages[.connect] = connectPage()
     }
 
     private func connectPage() -> NSView {
@@ -334,9 +336,13 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         statusDot.symbolConfiguration = .init(pointSize: 7, weight: .regular)
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
-        statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.maximumNumberOfLines = 2
+        statusLabel.cell?.truncatesLastVisibleLine = true
+        statusLabel.preferredMaxLayoutWidth = textWidth - 16
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let status = NSStackView(views: [statusDot, statusLabel])
+        status.alignment = .firstBaseline
         status.spacing = 6
         status.widthAnchor.constraint(lessThanOrEqualToConstant: textWidth).isActive = true
 
@@ -357,12 +363,14 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         let steps = stack([
             step(1, "Plug your iPhone into this Mac with a USB cable, just this once."),
             step(2, "Unlock the iPhone. If it asks whether to trust this computer, tap Trust."),
-            step(3, "In the Mirrorcord window, click Turn On Wi-Fi if it asks. Then unplug the cable."),
+            step(3, "On the iPhone, open Settings > Privacy & Security and turn on Developer Mode, at the bottom. The "
+                 + "iPhone restarts; unlock it and tap Turn On."),
+            step(4, "Keep the cable in and click Continue. If Mirrorcord asks later, click Turn On Wi-Fi, then unplug."),
         ])
         return column([
             title("Set up Wi-Fi"),
-            body("The cable is needed once, so this Mac and the iPhone can meet. After that, the iPhone shows up "
-                 + "whenever it's on the same Wi-Fi network as this Mac."),
+            body("The iPhone needs iOS 27 or later, and the cable just once, so this Mac and the iPhone can meet. After "
+                 + "that, it shows up whenever it's on the same Wi-Fi network as this Mac."),
             steps,
             status,
         ], gaps: [8, 18, 18])
@@ -395,17 +403,17 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
                  + "Device > Control Engine."),
             native,
             python,
-            body("Either way, Developer Mode needs to be on in the iPhone's Settings, under Privacy & Security. If it "
-                 + "isn't, Mirrorcord shows you how.", secondary: true),
+            body("Either way, the iPhone needs iOS 17.4 or later and Developer Mode, a switch in its Settings under "
+                 + "Privacy & Security. If it's off, Mirrorcord shows you how.", secondary: true),
         ], gaps: [8, 16, 10, 20])
     }
 
     // MARK: Navigation
 
-    private func show(page newPage: Int) {
+    private func show(page newPage: Page) {
+        guard let view = pages[newPage] else { return }
         page = newPage
         pageHost.subviews.forEach { $0.removeFromSuperview() }
-        let view = pages[newPage]
         view.translatesAutoresizingMaskIntoConstraints = false
         pageHost.addSubview(view)
         NSLayoutConstraint.activate([
@@ -414,11 +422,11 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
             view.trailingAnchor.constraint(equalTo: pageHost.trailingAnchor),
             view.bottomAnchor.constraint(equalTo: pageHost.bottomAnchor),
         ])
-        backButton.isHidden = newPage == 0
-        nextButton.title = newPage == pages.count - 1 ? "Get Started" : "Continue"
+        backButton.isHidden = newPage == .hero
+        nextButton.title = newPage == .engine ? "Get Started" : "Continue"
         statusTimer?.invalidate()
         statusTimer = nil
-        if newPage == 1 {
+        if newPage == .connect {
             onConnectPage?(connection)
             tick()
             statusTimer = Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
@@ -426,11 +434,11 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func goNext() {
-        if page < pages.count - 1 { show(page: page + 1) } else { window?.close() }
+        if let next = Page(rawValue: page.rawValue + 1) { show(page: next) } else { window?.close() }
     }
 
     @objc private func goBack() {
-        if page > 0 { show(page: page - 1) }
+        if let previous = Page(rawValue: page.rawValue - 1) { show(page: previous) }
     }
 
     private func pickEngine(_ chosen: RemoteControl.Engine) {

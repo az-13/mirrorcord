@@ -103,7 +103,9 @@ final class WirelessSession {
 
     private func loop(udid: String, name: String, generation: Int) {
         var misses = 0
+        var tooOld: State?
         while current(generation) {
+            var pause: TimeInterval?
             do {
                 try runOnce(udid: udid, name: name, generation: generation)
                 misses = 0
@@ -116,17 +118,24 @@ final class WirelessSession {
                     state = .needsCable(name: name)
                 } else if text.hasPrefix("DEVMODE") {
                     state = .failed(name: name, message: "Developer Mode is off on the iPhone. Plug it in to turn it on.")
+                } else if text.hasPrefix("TOOOLD ") {
+                    Log.info("Wi-Fi: \(text)")
+                    let failed = State.failed(name: name, message: String(text.dropFirst(7)))
+                    state = failed
+                    tooOld = failed
+                    pause = 60
                 } else if case .live = state {
                     Log.info("Wi-Fi: \(text); reconnecting")
                     state = .connecting(name: name)
                     misses = 0
                 } else {
                     if !text.hasPrefix("NOTFOUND") { Log.error("Wi-Fi: \(text)") }
-                    if misses >= 2 { state = .notFound(name: name) }
+                    // A phone that's too old for this is still that when it's asleep the next time.
+                    if misses >= 2, state != tooOld { state = .notFound(name: name) }
                 }
             }
             // Quick retries at first, then every few seconds.
-            let wait = misses <= 1 ? 0.5 : misses <= 5 ? 3.0 : 6.0
+            let wait = pause ?? (misses <= 1 ? 0.5 : misses <= 5 ? 3.0 : 6.0)
             let until = Date().addingTimeInterval(wait)
             while Date() < until && current(generation) { Thread.sleep(forTimeInterval: 0.2) }
         }
@@ -137,6 +146,10 @@ final class WirelessSession {
         let started = CACurrentMediaTime()
         let lockdown = try WiFiFinder.connect(udid: udid)
         guard current(generation) else { lockdown.close(); return }
+        if let problem = (try? lockdown.system())?.wifiProblem {
+            lockdown.close()
+            throw NativeError("TOOOLD \(problem)")
+        }
         state = .connecting(name: name)
         let found = CACurrentMediaTime()
         // The screen's size in pixels: the video is padded to multiples of 16 and doesn't say by how much.
@@ -169,6 +182,7 @@ final class WirelessSession {
             }
         }
         let tunnelUp = CACurrentMediaTime()
+        lock.lock(); gotFrame = false; lock.unlock()   // a late frame of the last picture may have set it
         let video: WiFiVideo
         do { video = try WiFiVideo(device: device, screenSize: screenSize) } catch { device.close(); throw error }
         // Until the first picture, every frame is decoded, even with the window out of sight: frames skipped while
@@ -177,7 +191,9 @@ final class WirelessSession {
             guard let self else { return true }
             return !self.gotFrameNow() || (self.wantsFrame?() ?? true)
         }
-        video.onFrame = { [weak self] sample, image, arrived in self?.frame(sample, image, arrived: arrived, name: name) }
+        video.onFrame = { [weak self] sample, image, arrived in
+            self?.frame(sample, image, arrived: arrived, name: name, generation: generation)
+        }
         lock.lock()
         let keep = running && self.generation == generation
         if keep { self.video = video; currentDevice = device }
@@ -215,9 +231,10 @@ final class WirelessSession {
 
     // MARK: Frames (decoder threads)
 
-    private func frame(_ sample: CMSampleBuffer, _ image: CVPixelBuffer, arrived: CFTimeInterval, name: String) {
+    private func frame(_ sample: CMSampleBuffer, _ image: CVPixelBuffer, arrived: CFTimeInterval, name: String, generation: Int) {
         let newSize = CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image))
         lock.lock()
+        guard running, self.generation == generation else { lock.unlock(); return }   // still being decoded at stop()
         latest = image
         let first = !gotFrame
         gotFrame = true
