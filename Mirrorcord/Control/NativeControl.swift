@@ -69,6 +69,8 @@ final class NativeControl: ControlBackend {
     func start(udid: String?) async throws {
         let started = CACurrentMediaTime()
         try await Task.detached(priority: .userInitiated) { [self] in try self.connect(udid: udid) }.value
+        // The iPhone can go, or control can be turned off, while it's still connecting: nobody would hear of it later.
+        guard !lock.withLock({ stopped }) else { throw NativeError("the iPhone disconnected, or control was turned off") }
         Log.info(String(format: "native control ready in %.2fs (%@)", CACurrentMediaTime() - started, orientation))
         isRunning = true
         // On quit, stop the keyboard's screen stream before the process goes (a stream left running keeps the iPhone

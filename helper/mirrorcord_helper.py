@@ -120,6 +120,7 @@ class Helper:
         self.rsd = None
         self.hid = None
         self.orientation = "rot0"
+        self.display_asked = self.display_answered = 0
         self.touch_orientation = "rot0"
         self.keyboard = None
         self.keyboard_id = None
@@ -192,13 +193,17 @@ class Helper:
             raise RuntimeError("could not mount the developer disk image: " + (out.stderr or out.stdout)[-300:])
 
     async def refresh_display(self):
+        self.display_asked += 1
+        asked = self.display_asked
         with contextlib.suppress(Exception):
             async with DeviceInfoService(self.rsd) as info:
                 displays = (await info.get_display_info()).get("displays", [])
             main = next((d for d in displays if d.get("displayId") == 1), displays[0] if displays else {})
             # An iPad's touch panel is itself turned from the screen (nativeOrientation), so the two add up.
             turns = sum(int((main.get(k) or "rot0")[3:]) for k in ("currentOrientation", "nativeOrientation"))
-            self.orientation = f"rot{turns % 360}"
+            if asked > self.display_answered:  # not an older question's answer that comes late
+                self.display_answered = asked
+                self.orientation = f"rot{turns % 360}"
         return self.orientation
 
     async def ensure_keyboard(self):

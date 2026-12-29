@@ -90,6 +90,7 @@ final class StatusBarPainter {
     private var lastTextCheck: CFTimeInterval = 0
 
     private var pixelsPerPoint: CGFloat = 2
+    private var hasHomeButton = false
     private let debug = UserDefaults.standard.bool(forKey: "statusBarDebug")
     private var lastDebug: CFTimeInterval = 0
     private var lastDebugImage: CFTimeInterval = 0
@@ -126,6 +127,7 @@ final class StatusBarPainter {
         }
         let k = CGFloat(frame.width) / geometry.width   // pixels per point
         pixelsPerPoint = k
+        hasHomeButton = spec.hasHomeButton
 
         // Time
         let timeBox = frame.pixelRect(geometry.timeSearch, scale: k)
@@ -194,8 +196,9 @@ final class StatusBarPainter {
     /// from what's behind it where `find` can't: in the fade between two apps, or a faint outline on a grey wallpaper.
     private func stillThere(_ learned: inout Learned?, in frame: Frame, found: Frame.Found?) -> Int? {
         guard var l = learned, let template = l.template else { return nil }
-        let m = frame.match(template, x: max(0, l.rect.x0 - 1), y: max(3, l.rect.y0 - 1))
-        guard m.score > 0.75, m.worst > 0.5, m.contrast > 24 else { return nil }
+        let x = max(0, l.rect.x0 - 1), y = max(3, l.rect.y0 - 1), m = frame.match(template, x: x, y: y)
+        // Strict: where an app fills the screen, its own picture is there, and that must stay as it is.
+        guard m.score > 0.93, m.worst > 0.85, m.contrast > 24, frame.endsBeside(template, x: x, y: y, contrast: m.contrast) else { return nil }
         // When more of it shows than was learned (its outline, first seen on a grey wallpaper), it's learned again.
         if (found?.rect.width ?? 0) <= l.rect.width + 2 { l.misses = 0 }
         learned = l
@@ -307,8 +310,10 @@ final class StatusBarPainter {
                 formatter.locale = info.locale
             }
             let date = Date().addingTimeInterval(info.clockOffset)
-            formatter.dateFormat = (choice == .twentyFour ? nil : style.marker).map { PadStatusBar.Texts.timeFormat(.twelveWithMarker, info: info, space: $0.space) }
-                ?? (twentyFour ? (sameAs12 ? "H:mm" : "HH:mm") : "h:mm")
+            // AM or PM: where iOS's time has it, and on Home button iPhones, which always write it in 12-hour time.
+            let marked = choice != .twentyFour && (style.marker != nil || (choice == .twelve && hasHomeButton))
+            formatter.dateFormat = marked ? PadStatusBar.Texts.timeFormat(.twelveWithMarker, info: info, space: style.marker?.space)
+                : twentyFour ? (sameAs12 ? "H:mm" : "HH:mm") : "h:mm"
             text = formatter.string(from: date)
         }
         let key = "\(text) \(white)"
@@ -326,7 +331,7 @@ final class StatusBarPainter {
         let key = "\(percent) \(charging) \(white) \(numberInside)"
         if key != batteryKey || batterySprite == nil {
             batteryKey = key
-            batterySprite = Sprite.battery(from: template, percent: percent, charging: charging, white: white,
+            batterySprite = Sprite.battery(from: numberInside ? template : template.outlined ?? template, percent: percent, charging: charging, white: white,
                                            numberInside: numberInside)
         }
         return batterySprite!
@@ -634,6 +639,36 @@ struct Template {
             for x in (0...right).reversed() { most = max(most, alpha[row + x]); filled[row + x] = min(1, min(filled[row + x], most) / line) }
         }
         return Template(width: width, height: height, alpha: filled)
+    }
+}
+
+extension Template {
+    /// The other way round: iOS's demo battery is the solid shape, and the percentage is switched off. This is the outline
+    /// around the charge that iOS draws then, in the same shape. nil when it has an outline.
+    var outlined: Template? {
+        guard filledIn == nil else { return nil }
+        var heights = [Int](repeating: 0, count: width)
+        for y in 0..<height { for x in 0..<width where alpha[y * width + x] >= 0.5 { heights[x] += 1 } }
+        guard let tallest = heights.max(), tallest > 8, let start = heights.firstIndex(where: { Float($0) >= Float(tallest) * 0.7 }),
+              let end = heights.lastIndex(where: { Float($0) >= Float(tallest) * 0.7 }), end - start > tallest else { return nil }
+        let middle = height / 2 * width
+        guard alpha[(middle + start + 1)...(middle + end - 1)].allSatisfy({ $0 > 0.85 }) else { return nil }
+        let point = (Float(tallest) / 12).rounded(), reach = Int(2 * point) + 2
+        var made = alpha
+        for y in 0..<height { for x in 0..<width where alpha[y * width + x] > 0 {
+            let i = y * width + x
+            guard x <= end + 1 else { made[i] = alpha[i] * 0.5; continue }   // the tip
+            // How far inside the shape's edge.
+            var depth = Float(reach)
+            for dy in -reach...reach { for dx in -reach...reach {
+                let xx = x + dx, yy = y + dy
+                let covered = xx >= 0 && yy >= 0 && xx < width && yy < height && xx <= end + 1 ? alpha[yy * width + xx] : 0
+                if covered < 0.5 { depth = min(depth, Float(dx * dx + dy * dy).squareRoot()) }
+            } }
+            func past(_ line: Float) -> Float { min(1, max(0, depth - line)) }
+            made[i] = alpha[i] * (0.4 * (1 - past(point)) + past(2 * point))
+        } }
+        return Template(width: width, height: height, alpha: made)
     }
 }
 

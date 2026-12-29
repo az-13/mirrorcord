@@ -28,8 +28,14 @@ final class PadStatusBar {
         var template: Template
         var x: Int, y: Int
         var showing = false
-        /// How light the picture was around it when it was last clearly there, and since when it isn't.
-        var around: [Float] = [], lost: CFTimeInterval = 0
+        /// How light the picture was around it when it was last clearly there, since when it's there, and since when not.
+        var around: [Float] = [], shown: CFTimeInterval = 0, lost: CFTimeInterval = 0
+
+        mutating func show() {
+            let now = CACurrentMediaTime()
+            if !showing, now - lost > 0.25 { shown = now }   // a short gap doesn't count: a light app gave way to a dark one
+            showing = true
+        }
 
         mutating func lose() {
             if showing { lost = CACurrentMediaTime() }
@@ -347,7 +353,10 @@ final class PadStatusBar {
         // The tip counts as part of the battery, and "100%" as one item.
         let gap = max(3, Int((2.8 * k).rounded()))
         if l.battery == nil { turn(frame, k: k, &l) }
-        if var battery = l.battery, let ink = showing(&battery, in: frame) ?? fading(&battery, in: frame) {
+        // With the time in the picture, it's iOS's status bar. Without it, a photo or video that fills the screen could look
+        // like a battery for a moment.
+        let alone = l.clock?.item.showing != true
+        if var battery = l.battery, let ink = showing(&battery, in: frame, alone: alone) ?? fading(&battery, in: frame) {
             l.battery = battery
             l.batteryMisses = 0
             if var label = l.percent, let ink = showing(&label.item, in: frame) ?? fading(&label.item, in: frame) {
@@ -388,16 +397,19 @@ final class PadStatusBar {
     /// The iPad was turned: iOS's battery and percentage are the same then, as far from the right edge. They can be found
     /// over a wallpaper that they couldn't be learned on.
     private func turn(_ frame: Frame, k: CGFloat, _ l: inout Learned) {
-        func found(_ item: Item, _ other: Learned) -> Item? {
+        func found(_ item: Item, _ other: Learned, alone: Bool = false) -> Item? {
             var best: (item: Item, score: Float)?
             for dy in -2...2 { for dx in -2...2 {
                 let x = frame.width - other.width + item.x + dx, y = item.y + dy, m = frame.match(item.template, x: x, y: y)
-                if m.score > best?.score ?? 0.85, m.worst > 0.5, m.contrast > 24 { best = (Item(template: item.template, x: x, y: y), m.score) }
+                if m.score > best?.score ?? 0.85, m.worst > 0.5, m.contrast > 24,
+                   !alone || m.score > 0.92 || frame.endsBeside(item.template, x: x, y: y, contrast: m.contrast) {
+                    best = (Item(template: item.template, x: x, y: y), m.score)
+                }
             } }
             return best?.item
         }
         for other in learned.values where other.width != frame.width && abs(other.scale - k) < k * 0.01 {
-            guard let old = other.battery, let battery = found(old, other) else { continue }
+            guard let old = other.battery, let battery = found(old, other, alone: true) else { continue }
             l.battery = battery
             l.percent = other.percent.flatMap { p in found(p.item, other).map { Percent(item: $0, hundred: p.hundred, font: p.font, end: p.end) } }
             l.percentReading = nil
@@ -446,20 +458,23 @@ final class PadStatusBar {
 
     /// Which way the item is drawn in this frame (1: light, -1: dark), or nil when it isn't there. Once it has been
     /// seen, a weaker match will do, so it doesn't flicker while an app's picture moves behind it. But every part of it
-    /// has to be there: "9:41 Tue Jan 9" isn't "9:41 AM Tue Jan 9".
-    private func showing(_ item: inout Item, in frame: Frame) -> Int? {
+    /// has to be there: "9:41 Tue Jan 9" isn't "9:41 AM Tue Jan 9". `alone`: unless it's all but
+    /// exactly the item, nothing may touch it on the left or right.
+    private func showing(_ item: inout Item, in frame: Frame, alone: Bool = false) -> Int? {
         let m = frame.match(item.template, x: item.x, y: item.y)
-        guard m.score > (item.showing ? 0.55 : 0.75), m.worst > (item.showing ? 0.3 : 0.5), m.contrast > 24 else { item.lose(); return nil }
-        item.showing = true
+        guard m.score > (item.showing ? 0.55 : 0.75), m.worst > (item.showing ? 0.3 : 0.5), m.contrast > 24,
+              !alone || m.score > 0.92 || frame.endsBeside(item.template, x: item.x, y: item.y, contrast: m.contrast) else { item.lose(); return nil }
+        item.show()
         item.around = frame.around(item.template, x: item.x, y: item.y)
         return m.polarity
     }
 
     /// While a light app gives way to a dark one, iOS's item can't be made out for a few frames, but it's still there. So
     /// for a moment it's taken to be where it was: only while the picture around it changes (when that stays the same, the
-    /// text itself is new: a setting was changed), and while something stands out there.
+    /// text itself is new: a setting was changed), and while something stands out there. And only when it had been there
+    /// for a while: a full-screen photo can look like it for a frame.
     private func fading(_ item: inout Item, in frame: Frame) -> Int? {
-        guard CACurrentMediaTime() - item.lost < 0.25 else { return nil }
+        guard CACurrentMediaTime() - item.lost < 0.25, item.lost - item.shown > 0.25 else { return nil }
         let around = frame.around(item.template, x: item.x, y: item.y)
         guard zip(around, item.around).contains(where: { abs($0 - $1) > 12 }) else { return nil }
         let m = frame.match(item.template, x: item.x, y: item.y)
@@ -480,7 +495,7 @@ final class PadStatusBar {
         } }
         guard let best else { return nil }
         item.x = best.x
-        item.showing = true
+        item.show()
         return best.polarity
     }
 
@@ -580,7 +595,8 @@ extension PadStatusBar {
             }
         }
 
-        static func timeFormat(_ style: Style, info: DeviceInfo, space: String) -> String {
+        /// `space` goes between the time and AM or PM; nil: iOS's narrow one, in the languages that have one there.
+        static func timeFormat(_ style: Style, info: DeviceInfo, space: String?) -> String {
             let spaces = CharacterSet(charactersIn: " \u{202F}\u{00A0}\u{2009}")
             func format(_ template: String) -> String { DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: info.locale) ?? template }
             switch style {
@@ -589,8 +605,8 @@ extension PadStatusBar {
             case .twelveWithMarker:
                 let all = format("hmm")
                 guard let first = all.firstIndex(where: "abB".contains), let last = all.lastIndex(where: "abB".contains) else { return all }
-                return [all[..<first], all[first...last], all[all.index(after: last)...]]
-                    .map { $0.trimmingCharacters(in: spaces) }.filter { !$0.isEmpty }.joined(separator: space)
+                let parts = [all[..<first], all[first...last], all[all.index(after: last)...]].map { $0.trimmingCharacters(in: spaces) }.filter { !$0.isEmpty }
+                return parts.joined(separator: space ?? (parts.joined().count < all.count ? "\u{202F}" : ""))
             }
         }
 
@@ -951,6 +967,23 @@ extension Frame {
         let worst = parts.filter { $0.mask > all.mask / 20 }
             .map { $0.picture > 0 ? sign * $0.dot / ($0.mask * $0.picture).squareRoot() : 0 }.min() ?? 0
         return (abs(all.dot) / (all.mask * all.picture).squareRoot(), worst, Int(sign), abs(all.dot) / all.mask)
+    }
+
+    /// Whether the battery with mask `t` stops at its left and right side. `match` only looks up and down, and there a band
+    /// that runs across an app's picture is much like a battery: but it goes on beside it.
+    func endsBeside(_ t: Template, x: Int, y: Int, contrast: Float) -> Bool {
+        guard x >= 3, y >= 3, y + t.height + 3 <= height else { return false }
+        for side in [x - 3, x + t.width] where side + 3 <= width {
+            var sum: Float = 0, n: Float = 0
+            for c in side..<(side + 3) {
+                let (above, below) = ends(yBase, yStride, c, y, t.height)
+                for r in (t.height / 4)..<(t.height * 3 / 4) {
+                    sum += Float(yBase[(y + r) * yStride + c]) - (above + (below - above) * Float(r + 1) / Float(t.height + 1)); n += 1
+                }
+            }
+            if n == 0 || abs(sum / n) >= contrast / 2 { return false }
+        }
+        return true
     }
 
     /// Removes the item with mask `t`: every pixel it touches, soft edges included, is filled in from the background
