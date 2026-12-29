@@ -31,7 +31,7 @@
   "description": "Free, open-source alternative to Apple's iPhone Mirroring for Macs without a T2 chip. Mirror and control an iPhone over USB or Wi-Fi.",
   "operatingSystem": "macOS 13 or later",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "2.0.1",
+  "softwareVersion": "2.0.2",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://az-13.github.io/mirrorcord/",
   "downloadUrl": "https://github.com/az-13/mirrorcord/releases/latest",
@@ -56,9 +56,9 @@
     { "@type": "Question", "name": "Do I need to jailbreak my iPhone?",
       "acceptedAnswer": { "@type": "Answer", "text": "No. Over the cable, the picture uses the same USB feed QuickTime Player uses. Control, and the picture over Wi-Fi, use the iPhone's developer services, the ones Xcode uses, so Developer Mode has to be on." } },
     { "@type": "Question", "name": "Does it work over Wi-Fi?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes, since version 2.0, with iOS 27 or later on the iPhone. Set it up once with the cable: tap Trust, turn on Developer Mode, choose Device > Connect Over Wi-Fi and click Turn On Wi-Fi if Mirrorcord asks. After that, pick Wi-Fi when Mirrorcord opens: it works whenever both are on the same Wi-Fi network, with no cable." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes, since version 2.0, with iOS 27 or later on the iPhone. Set it up once with the cable: pick Wi-Fi, plug in the iPhone, and Mirrorcord leads you through Trust, Developer Mode and Turn On Wi-Fi. After that, pick Wi-Fi when Mirrorcord opens: it works whenever both are on the same Wi-Fi network, with no cable." } },
     { "@type": "Question", "name": "Does it work with an iPad?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes, over the cable: touch and the App Switcher are tested on an iPad Pro 11-inch. Wi-Fi (iPadOS 27 or later), and showing the iPad's real time and battery, are built in but not confirmed on a real iPad yet." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes, over the cable: touch, the App Switcher, and the iPad's real time and battery are tested on an iPad Pro 11-inch. Wi-Fi (iPadOS 27 or later) is built in but not confirmed on a real iPad yet." } },
     { "@type": "Question", "name": "Is it free?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. Mirrorcord is free and open source under the MIT license. There's no account, no ads and no tracking in the app, and your iPhone's screen never leaves your Mac." } }
   ]
@@ -106,7 +106,7 @@
   Patcher Macs, and anything on macOS 13 Ventura or later. Free and open source, no jailbreak, no account.</p>
 
   <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">Download for Mac</a>
-  <p class="muted" style="margin:0">Version 2.0.1 · macOS 13 or later · Intel and Apple silicon ·
+  <p class="muted" style="margin:0">Version 2.0.2 · macOS 13 or later · Intel and Apple silicon ·
   iOS 17.4 or later for control, iOS 27 or later for Wi-Fi ·
   <a href="https://github.com/az-13/mirrorcord">Source code on GitHub</a></p>
 
@@ -120,7 +120,7 @@
     <li><b>Live screen</b> at up to 60 frames a second, on your Mac's screen about 12 ms after it arrives.</li>
     <li><b>Cable or Wi-Fi:</b> pick one each time Mirrorcord opens. Wi-Fi needs the cable once, to set it up.</li>
     <li><b>Control:</b> click to tap, drag or swipe two fingers on the trackpad to scroll, pinch to zoom,
-      right-click for a long press, and type straight into the iPhone. ⌘V sends your Mac's clipboard.</li>
+      right-click for a long press, and type straight into the iPhone. ⌘V pastes the text on your Mac's clipboard there.</li>
     <li><b>Buttons:</b> Home and App Switcher in the window; volume, lock, Spotlight and Control Center from the menu
       bar or with shortcuts.</li>
     <li><b>Sound:</b> over the cable, the iPhone's audio plays through your Mac.</li>
@@ -144,13 +144,13 @@
     <li>Open Mirrorcord once. It isn't notarized, so macOS blocks it: close that message (don't click Move to Trash).
       Then go to System Settings &gt; Privacy &amp; Security, scroll down, click <b>Open Anyway</b> and confirm. You only
       do this once.</li>
-    <li>The first time, pick <b>Cable</b>, even if you want Wi-Fi. Plug in your iPhone, unlock it and tap
-      <b>Trust</b>. Allow Camera and Microphone access when macOS asks: that's how macOS sees a connected
+    <li>Pick <b>Cable</b> or <b>Wi-Fi</b>. Either way, plug in your iPhone this first time, unlock it and tap
+      <b>Trust</b>. With the cable, allow Camera and Microphone access when macOS asks: that's how macOS sees a connected
       iPhone's screen and sound. Click <b>Continue</b> through the welcome screens, then <b>Get Started</b>.</li>
     <li>For control, and for Wi-Fi, turn on Developer Mode on the iPhone (Settings &gt; Privacy &amp; Security).
       Mirrorcord shows you how if it's off. The iPhone restarts once.</li>
-    <li><b>For Wi-Fi</b> (iOS 27 or later): with the cable still in, choose Device &gt; Connect Over Wi-Fi in the menu bar and click
-      <b>Turn On Wi-Fi</b> if Mirrorcord asks. On macOS 15 or
+    <li><b>For Wi-Fi</b> (iOS 27 or later): keep the cable in and click <b>Turn On Wi-Fi</b> if Mirrorcord asks. If you
+      picked the cable, choose Device &gt; Connect Over Wi-Fi in the menu bar first. On macOS 15 or
       later, also click <b>Allow</b> if macOS asks about finding devices on your local network. Then unplug. From then on, just pick <b>Wi-Fi</b> when Mirrorcord
       opens.</li>
   </ol>
@@ -166,13 +166,13 @@
   <p>No. Over the cable, the picture is the same USB feed QuickTime Player uses. Control, and the picture over
   Wi-Fi, use the iPhone's developer services, the ones Xcode uses, so Developer Mode needs to be on.</p>
   <h3>Does it work over Wi-Fi?</h3>
-  <p>Yes, since version 2.0, with iOS 27 or later on the iPhone. Set it up once with the cable: tap Trust, turn on Developer Mode, choose Device &gt;
-  Connect Over Wi-Fi and click Turn On Wi-Fi if Mirrorcord asks. After that, pick Wi-Fi when Mirrorcord opens: it
+  <p>Yes, since version 2.0, with iOS 27 or later on the iPhone. Set it up once with the cable: pick Wi-Fi, plug in the iPhone, and
+  Mirrorcord leads you through Trust, Developer Mode and Turn On Wi-Fi. After that, pick Wi-Fi when Mirrorcord opens: it
   works whenever both are on the same Wi-Fi network, with no cable. The picture runs at up to 60 frames a second,
   decoded in hardware.</p>
   <h3>Does it work with an iPad?</h3>
-  <p>Yes, over the cable: touch and the App Switcher are tested on an iPad Pro 11-inch. Wi-Fi (iPadOS 27 or later), and showing the iPad's
-  real time and battery, are built in but not confirmed on a real iPad yet.</p>
+  <p>Yes, over the cable: touch, the App Switcher, and the iPad's real time and battery are tested on an iPad Pro 11-inch.
+  Wi-Fi (iPadOS 27 or later) is built in but not confirmed on a real iPad yet.</p>
   <h3>Does it work on OpenCore Legacy Patcher (OCLP) Macs?</h3>
   <p>Yes. It was built on an Early 2015 MacBook Pro running macOS 13 Ventura through OpenCore Legacy Patcher.</p>
   <h3>Is it free?</h3>

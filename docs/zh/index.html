@@ -32,7 +32,7 @@
   "description": "Apple「iPhone 镜像」的免费开源替代品，适用于没有 T2 芯片的 Mac。通过 USB 或 Wi-Fi 实时显示并控制 iPhone。",
   "operatingSystem": "macOS 13 or later",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "2.0.1",
+  "softwareVersion": "2.0.2",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://az-13.github.io/mirrorcord/zh/",
   "downloadUrl": "https://github.com/az-13/mirrorcord/releases/latest",
@@ -58,9 +58,9 @@
     { "@type": "Question", "name": "需要越狱吗？",
       "acceptedAnswer": { "@type": "Answer", "text": "不需要。用线时，画面用的是 QuickTime Player 也在用的 USB 信号。控制，以及通过 Wi-Fi 时的画面，用的是 iPhone 的开发者服务，也就是 Xcode 用的那些，所以需要打开开发者模式。" } },
     { "@type": "Question", "name": "能通过 Wi-Fi 使用吗？",
-      "acceptedAnswer": { "@type": "Answer", "text": "可以，从 2.0 版起，iPhone 需要 iOS 27 或更高版本。先用线设置一次：点“信任”，打开开发者模式，选择 Device > Connect Over Wi-Fi，如果 Mirrorcord 提示就点 Turn On Wi-Fi。之后打开 Mirrorcord 时选 Wi-Fi，只要两者在同一个 Wi-Fi 网络上就能用，不用线。" } },
+      "acceptedAnswer": { "@type": "Answer", "text": "可以，从 2.0 版起，iPhone 需要 iOS 27 或更高版本。先用线设置一次：选 Wi-Fi，插上 iPhone，Mirrorcord 会一步步带你完成信任、开发者模式和 Turn On Wi-Fi。之后打开 Mirrorcord 时选 Wi-Fi，只要两者在同一个 Wi-Fi 网络上就能用，不用线。" } },
     { "@type": "Question", "name": "iPad 能用吗？",
-      "acceptedAnswer": { "@type": "Answer", "text": "用线可以：触控和 App 切换器已在 iPad Pro 11 英寸上测试过。Wi-Fi（需要 iPadOS 27 或更高版本），以及显示 iPad 真实的时间和电量，已经内置，但还没有在真正的 iPad 上确认。" } },
+      "acceptedAnswer": { "@type": "Answer", "text": "用线可以：触控、App 切换器，以及 iPad 真实的时间和电量，已在 iPad Pro 11 英寸上测试过。Wi-Fi（需要 iPadOS 27 或更高版本）已经内置，但还没有在真正的 iPad 上确认。" } },
     { "@type": "Question", "name": "免费吗？",
       "acceptedAnswer": { "@type": "Answer", "text": "免费。Mirrorcord 是 MIT 许可证的开源软件，不需要账号，App 里没有广告和跟踪，iPhone 的画面也不会离开你的 Mac。" } }
   ]
@@ -106,7 +106,7 @@
   <p class="muted">给用不了 Apple「iPhone 镜像」的 Mac 用：没有 T2 芯片的 Intel Mac、OpenCore Legacy Patcher 老款 Mac，以及任何 macOS 13 Ventura 或更高版本的 Mac。免费开源，不用越狱，不用登录账号。</p>
 
   <a class="download" href="https://github.com/az-13/mirrorcord/releases/latest">下载 Mac 版</a>
-  <p class="muted" style="margin:0">版本 2.0.1 · macOS 13 或更高版本 · 支持 Intel 和 Apple 芯片 ·
+  <p class="muted" style="margin:0">版本 2.0.2 · macOS 13 或更高版本 · 支持 Intel 和 Apple 芯片 ·
   控制需要 iOS 17.4 或更高版本，Wi-Fi 需要 iOS 27 或更高版本 ·
   <a href="https://github.com/az-13/mirrorcord/blob/main/README.zh-CN.md">GitHub 上的源代码和中文说明</a></p>
 
@@ -119,7 +119,7 @@
   <ul>
     <li><b>实时画面</b>：最高每秒 60 帧，画面到达后约 12 毫秒就显示在 Mac 屏幕上。</li>
     <li><b>用线还是 Wi-Fi</b>：每次打开 Mirrorcord 时选一个。Wi-Fi 需要先插一次线来设置。</li>
-    <li><b>控制</b>：点击就是轻点，拖动或触控板双指滑动就是滚动，双指捏合可以缩放，右键是长按，还可以直接往 iPhone 里打字。⌘V 发送 Mac 的剪贴板。中文：先在 Mac 上拷贝，按 ⌘V 发到 iPhone 的剪贴板，再在 iPhone 上按住文本框，点“粘贴”。</li>
+    <li><b>控制</b>：点击就是轻点，拖动或触控板双指滑动就是滚动，双指捏合可以缩放，右键是长按，还可以直接往 iPhone 里打字。⌘V 把 Mac 剪贴板里的文字直接粘贴过去。中文：先在 Mac 上拷贝，再按 ⌘V。</li>
     <li><b>按键</b>：主屏幕和 App 切换器在窗口里；音量、锁屏、聚焦搜索和控制中心在菜单栏里，也可以用快捷键。</li>
     <li><b>声音</b>：用线连接时，iPhone 的声音在 Mac 上播放。</li>
     <li><b>其他</b>：截图保存到桌面、窗口置顶、跟随屏幕旋转。</li>
@@ -139,9 +139,9 @@
   <ol>
     <li><a href="https://github.com/az-13/mirrorcord/releases/latest">下载 .dmg</a>，打开它，把 Mirrorcord 拖进“应用程序”。</li>
     <li>先打开一次 Mirrorcord。这个 App 没有经过 Apple 公证，所以会被 macOS 拦住：关掉这个提示（不要选“移到废纸篓”）。然后打开“系统设置” &gt; “隐私与安全性”，往下滚动，点 <b>“仍要打开”</b> 并确认。只需要做一次。</li>
-    <li>第一次先选 <b>Cable</b>（用线），想用 Wi-Fi 也一样。用 USB 线连接 iPhone，解锁，点 <b>“信任”</b>。macOS 请求摄像头和麦克风权限时请允许（macOS 就是这样看待连接的 iPhone 的屏幕和声音的，不会录制或上传任何东西）。从 1.2.2 起，更新后不会再重复询问。在欢迎界面里一路点 <b>Continue</b>，最后点 <b>Get Started</b>。</li>
+    <li>选 <b>Cable</b>（用线）或 <b>Wi-Fi</b>。无论选哪个，第一次都要用 USB 线连接 iPhone，解锁，点 <b>“信任”</b>。用线时，macOS 请求摄像头和麦克风权限时请允许（macOS 就是这样看待连接的 iPhone 的屏幕和声音的，不会录制或上传任何东西）。从 1.2.2 起，更新后不会再重复询问。在欢迎界面里一路点 <b>Continue</b>，最后点 <b>Get Started</b>。</li>
     <li>要控制手机，以及使用 Wi-Fi，需要在 iPhone 上打开开发者模式（“设置” &gt; “隐私与安全性”）。如果没打开，Mirrorcord 会告诉你怎么做。iPhone 会重启一次。</li>
-    <li><b>用 Wi-Fi</b>（需要 iOS 27 或更高版本）：线先别拔，在菜单栏里选择 Device &gt; Connect Over Wi-Fi，如果 Mirrorcord 提示，点 <b>Turn On Wi-Fi</b>。在 macOS 15 或更高版本上，如果 macOS 问是否允许查找本地网络上的设备，点 <b>“允许”</b>。然后拔掉线。以后打开 Mirrorcord 时直接选 <b>Wi-Fi</b> 就行。</li>
+    <li><b>用 Wi-Fi</b>（需要 iOS 27 或更高版本）：线先别拔，如果 Mirrorcord 提示，点 <b>Turn On Wi-Fi</b>。如果之前选的是用线，先在菜单栏里选择 Device &gt; Connect Over Wi-Fi。在 macOS 15 或更高版本上，如果 macOS 问是否允许查找本地网络上的设备，点 <b>“允许”</b>。然后拔掉线。以后打开 Mirrorcord 时直接选 <b>Wi-Fi</b> 就行。</li>
   </ol>
 
   <h2>常见问题</h2>
@@ -154,9 +154,9 @@
   <h3>用了爱思助手之类的工具后控制不了？</h3>
   <p>这些工具可能会给 iPhone 加载一个缺少触控服务的开发者镜像。从 1.2.2 起，Mirrorcord 会自动把它卸载，再加载 Apple 当前的版本；如果 iPhone 拒绝卸载，重启 iPhone 也能解决。</p>
   <h3>能通过 Wi-Fi 使用吗？</h3>
-  <p>可以，从 2.0 版起，iPhone 需要 iOS 27 或更高版本。先用线设置一次：点“信任”，打开开发者模式，选择 Device &gt; Connect Over Wi-Fi，如果 Mirrorcord 提示就点 Turn On Wi-Fi。之后打开 Mirrorcord 时选 Wi-Fi，只要两者在同一个 Wi-Fi 网络上就能用，不用线。画面最高每秒 60 帧，硬件解码。</p>
+  <p>可以，从 2.0 版起，iPhone 需要 iOS 27 或更高版本。先用线设置一次：选 Wi-Fi，插上 iPhone，Mirrorcord 会一步步带你完成信任、开发者模式和 Turn On Wi-Fi。之后打开 Mirrorcord 时选 Wi-Fi，只要两者在同一个 Wi-Fi 网络上就能用，不用线。画面最高每秒 60 帧，硬件解码。</p>
   <h3>iPad 能用吗？</h3>
-  <p>用线可以：触控和 App 切换器已在 iPad Pro 11 英寸上测试过。Wi-Fi（需要 iPadOS 27 或更高版本），以及显示 iPad 真实的时间和电量，已经内置，但还没有在真正的 iPad 上确认。</p>
+  <p>用线可以：触控、App 切换器，以及 iPad 真实的时间和电量，已在 iPad Pro 11 英寸上测试过。Wi-Fi（需要 iPadOS 27 或更高版本）已经内置，但还没有在真正的 iPad 上确认。</p>
   <h3>OpenCore Legacy Patcher（OCLP）的 Mac 能用吗？</h3>
   <p>可以。它就是在一台通过 OpenCore Legacy Patcher 运行 macOS 13 Ventura 的 Early 2015 MacBook Pro 上开发的。</p>
   <h3>免费吗？</h3>

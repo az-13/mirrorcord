@@ -45,7 +45,7 @@ the app they hide 2 seconds after it stops.</sub></p>
   once, so the Mac and the iPhone can meet ([more](#wi-fi))
 - 🖱️ **Full control:** click to tap, drag to swipe, two-finger trackpad swipes, pinch to zoom, right-click or hold
   for long press
-- ⌨️ **Typing** straight into the iPhone, plus ⌘V to send the Mac's clipboard
+- ⌨️ **Typing** straight into the iPhone, accents and emoji included, plus ⌘V to paste the Mac's clipboard there
 - 🔘 **Buttons:** Home and App Switcher in the window; volume, lock, Spotlight and Control Center from the menu bar or
   with shortcuts
 - 🕘 **The real time and battery:** iOS shows 9:41 and a full battery in every USB capture. Mirrorcord puts the
@@ -54,8 +54,8 @@ the app they hide 2 seconds after it stops.</sub></p>
 - ⚡ **Two control engines:** the built-in Native engine (fast, nothing to install) or the Python one
   (pymobiledevice3). Pick one on the welcome screen or in Device > Control Engine
 - 📸 **Extras:** screenshot to Desktop, Keep on Top, follows the phone's rotation, built-in latency meter
-- 📲 **iPads too:** touch, the App Switcher and the window's shape are tested on an iPad Pro 11-inch over the cable.
-  Not confirmed on a real iPad yet: Wi-Fi (iPadOS 27 or later), and the real time and battery
+- 📲 **iPads too:** touch, the App Switcher, and the real time and battery are tested on an iPad Pro 11-inch over the
+  cable. Wi-Fi (iPadOS 27 or later) isn't confirmed on a real iPad yet
 - 💻 **Runs where iPhone Mirroring can't:** macOS 13 Ventura or later, Intel Macs without a T2 chip,
   OpenCore Legacy Patcher Macs, and the EU, where Apple keeps iPhone Mirroring switched off
   ([more](https://az-13.github.io/mirrorcord/iphone-mirroring-eu/))
@@ -93,7 +93,7 @@ Mirrorcord contains none of Apple's code and needs no jailbreak.
 
 Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15.2 / Swift 5.9.
 
-## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, updated 28 Dec 2026 for 2.0.1)
+## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, updated 29 Dec 2026 for 2.0.2)
 
 | Feature | Status |
 |---|---|
@@ -101,13 +101,13 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | Live iPhone screen over Wi-Fi (2.0) | **Works** (15 Dec 2026). The picture appears 2–3 s after you pick Wi-Fi, at 750×1334 and 55–60 frames a second with no dropped frames, decoded in hardware, using about 9% of the CPU with the window in front. |
 | Click / drag / trackpad / buttons -> iPhone | **Works** with either engine (see "How control works"). In the app, Native (the default) was ready 0.3 s after the picture, Python 6 s. Native needs no setup. Over Wi-Fi, control works too, always with Native. |
 | Welcome screen: cable or Wi-Fi, engine | **Works.** Shown on first launch. Cable or Wi-Fi is asked again each time Mirrorcord opens; the engine can be switched any time in Device > Control Engine. |
-| Wi-Fi first-time setup (the cable once, then Turn On Wi-Fi) | Built. Not yet tested with an iPhone that had never been plugged into the Mac, nor with the cable plugged in while on Wi-Fi. 2.0.1 shows the **Turn On Wi-Fi** step on iPhones that never had that setting (tested with a simulated iPhone). |
+| Wi-Fi first-time setup (the cable once, then Turn On Wi-Fi) | Built. Since 2.0.2 the window leads through it while the cable is in: Trust, Developer Mode, **Turn On Wi-Fi**. It also says when the iPhone's iOS is too old. Tested with simulated iPhones, not yet with one that had never been plugged into the Mac. |
 | Pinch to zoom from the trackpad | Built, Native engine. |
-| Typing | Works for plain English letters, digits and symbols with the Native engine. With the Python engine, 2.0.0 and 2.0.1 have a bug: those keys don't reach the iPhone, but ⌘V does. Emoji from Edit > Emoji & Symbols are pasted for you (Native engine). For accents, other languages or long text, copy it on the Mac, press ⌘V, then touch and hold the text field on the iPhone and tap **Paste**. |
-| Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Since 2.0.1 every step has a time limit, and Mirrorcord tries once more by itself. Tested on the phone up to Apple's signature; the final load is tested only with the Python engine and with a simulated iPhone so far. |
+| Typing | Works for plain English letters, digits and symbols. Since 2.0.2, accents typed on the Mac (⌥E then E for é), its Caps Lock, and emoji from Edit > Emoji & Symbols come out right too, and ⌘V pastes any text straight into the text field. The Python engine types again (2.0.0 and 2.0.1 had a bug there). These 2.0.2 changes are tested with simulated iPhones only so far. |
+| Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Every step has a time limit, and Mirrorcord tries once more by itself. Since 2.0.2, over the cable with the Native engine, it says when it's still loading, and what went wrong if it fails. Tested on the phone up to Apple's signature; the final load is tested only with the Python engine and with a simulated iPhone so far. |
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** work on an iPad Pro 11-inch, both ways round; not yet tested on an iPhone. |
-| iPad | Touch, the window's shape and the App Switcher **work** on an iPad Pro 11-inch (iPadOS 26.7.5) over the cable. The real time, date and battery are tested only with screenshots from Apple's iPad simulator, and Wi-Fi (iPadOS 27 or later) isn't tested on an iPad yet. |
+| iPad | Touch, the window's shape, the App Switcher, and the real time, date and battery **work** on an iPad Pro 11-inch (iPadOS 26.7.5) over the cable. 2.0.2 fixes what was still wrong there with the status bar, turning the iPad and swipes from its top edge; those fixes are tested only with simulated pictures and devices so far. Wi-Fi (iPadOS 27 or later) isn't tested on an iPad yet. |
 | Signature | Its own self-signed certificate (no personal name), not notarized. macOS keeps the Camera and Microphone permission across updates from 1.2.2 on. See "Install" for how to open it the first time. |
 
 I test on the one iPhone and one Mac above. Other people have reported it working with an iPhone 15 Pro Max (cable,
@@ -126,7 +126,7 @@ Wi-Fi and control), an iPhone 14 Pro Max (picture and control), an iPhone 15 (pi
 3. On the cable, the picture works straight away: it's the iPhone's own screen-recording feed, which needs no extra
    setup on the phone. For Wi-Fi, see [Wi-Fi](#wi-fi).
 4. The first time, a short welcome screen asks whether to connect with the cable or over Wi-Fi, and lets you pick a
-   control engine. Pick **Cable** this first time, even if you want Wi-Fi: its setup starts with the cable. Keep
+   control engine. Both start with the cable; if you pick Wi-Fi, Mirrorcord leads you through the setup. Keep
    **Native** (recommended): nothing to install, no Terminal, no Python. Control does need the iPhone's
    **Developer Mode**, because the input services it uses are part of Apple's
    developer image, and the iPhone only loads that image with Developer Mode on. If it's off, Mirrorcord
@@ -166,11 +166,13 @@ Controls:
   setting, like any Mac app.
 - **Pinch** on the trackpad = pinch on the iPhone, centred on the pointer, so photos and maps zoom. A two-finger
   double-tap sends a double tap. (Native engine.)
-- **Typing**: tap a text field on the iPhone first, then type. ⌘V types short plain text from the Mac's clipboard for
-  you. Accents, other languages and long text go to the iPhone's clipboard instead: touch and hold the text field on
-  the iPhone and tap **Paste**. While you type, the iPhone shows that its screen is being shared, and its camera and
+- **Typing**: tap a text field on the iPhone first, then type. ⌘V pastes the text on the Mac's clipboard there, in any
+  language. It goes through the iPhone's clipboard and replaces what was on it, and so do accents, emoji and symbols
+  typed with Option. While you type, the iPhone shows that its screen is being shared, and its camera and
   microphone pause (iOS needs a screen stream for the keyboard). Mirrorcord ends it 20 s after your last key, or when
   you quit.
+- **Moving the window**: drag it by its top edge. With an iPad, that edge belongs to the iPad's picture (for Notification
+  Center and Control Center), so drag it around the red, yellow and green buttons or by the bar at the bottom.
 - **Window > Show Clicks** draws a circle where you click. It is off unless you turn it on.
 - **Device > Show Latency…** shows measured times.
 
@@ -184,6 +186,7 @@ A hand button joins the bar only while control isn't working. Point at it to see
 - grey: control is off. Click the hand to turn it on
 - orange: waiting for the phone, or something went wrong and Mirrorcord is trying again
 - yellow: connecting
+- red: control can't work, for example because the iPhone's iOS is older than 17.4
 
 <br clear="right">
 
@@ -203,8 +206,9 @@ status bar: 9:41, full battery. Nothing on the Mac can switch that off, so Mirro
 phone's real clock and battery over USB (the same paired connection Finder uses; no Developer Mode needed) and redraws
 them into each frame before it is shown, copying iOS's own font weight and battery shape from the 9:41 it replaces.
 It costs about 5% of one CPU core and no delay. Signal and Wi-Fi stay at full bars: the iPhone doesn't share those
-over USB. Window > Show Real Time and Battery switches back to iOS's 9:41. On an iPad, Mirrorcord also puts the date
-back; if the time or date comes out wrong there, set it in Window > iPad Status Bar. Over Wi-Fi the iPhone sends its real
+over USB. Window > Show Real Time and Battery switches back to iOS's 9:41. Some iPhones don't tell the Mac whether they use
+24-hour time, and none say whether the battery percentage is on: set both in Window > iPhone Status Bar. On an iPad,
+Mirrorcord also puts the date back; if the time or date comes out wrong there, set it in Window > iPad Status Bar. Over Wi-Fi the iPhone sends its real
 status bar itself, signal included, so the time and battery aren't repainted. On iPhones with a Home button,
 Mirrorcord only takes out the blue-purple bar iOS shows while the screen is shared.
 
@@ -255,12 +259,11 @@ iPhone over your network, no cable.
 
 **Setting it up, once:**
 
-1. The first time, pick **Cable**, and allow Camera and Microphone access when macOS asks: the cable's picture needs
-   it. Plug the iPhone into the Mac, unlock it, and tap **Trust** if it asks. This is the same pairing Finder uses;
-   Mirrorcord needs it to recognise the iPhone over Wi-Fi later.
+1. Pick **Wi-Fi**, or choose Device > Connect Over Wi-Fi. Plug the iPhone into the Mac, unlock it, and tap **Trust** if
+   it asks. This is the same pairing Finder uses; Mirrorcord needs it to recognise the iPhone over Wi-Fi later.
 2. Turn on **Developer Mode** on the iPhone. If it's off, Mirrorcord shows you how. The iPhone restarts; unlock it and
    tap **Turn On**.
-3. With the cable still in, choose Device > Connect Over Wi-Fi. If Mirrorcord shows **Turn On Wi-Fi**, click it. That
+3. Keep the cable in. If Mirrorcord shows **Turn On Wi-Fi**, click it. That
    turns on the iPhone's "Show this iPhone when on Wi-Fi", the same switch as in Finder. Mirrorcord only changes it
    when you click.
 4. Unplug the cable. From then on, the iPhone shows up whenever it's unlocked and on the same Wi-Fi network as the
@@ -276,7 +279,8 @@ The iPhone's real status bar, which Wi-Fi shows, was covered with iOS's 9:41 one
 Wi-Fi needs **Developer Mode** on the iPhone, for the picture as well as control, because the Wi-Fi picture comes from
 the developer services Xcode uses. Mirrorcord loads Apple's developer disk image over Wi-Fi when it's missing. On
 macOS 15 or later, click Allow if macOS asks whether Mirrorcord may find devices on your local network. Nothing
-leaves your network. Once it's set up, Wi-Fi doesn't need Camera access; the cable does.
+leaves your network. Wi-Fi doesn't need Camera access, not even for the setup; the
+cable's picture does.
 
 **A smoother picture: the AirDrop radio.** A Mac's AirDrop radio (`awdl0`) borrows the Wi-Fi card for a moment about
 twice a second, which shows as a stutter (measured: 2.3 hiccups a second with it on, none with it off). The first time
@@ -327,8 +331,7 @@ server to personalize it for your phone, as Xcode does.
   `~/Library/Application Support/Mirrorcord/helper`. Delete that folder to remove it.
 
 Both use the same iPhone services and the same developer disk image, so taps, swipes and buttons feel the same once
-running. Pinch to zoom needs Native, and so does typing in 2.0.0 and 2.0.1 (a bug). Measured 8 Dec 2026 with
-version 1 on the setup above, same phone, same cable:
+running. Pinch to zoom needs Native. Measured 8 Dec 2026 with version 1 on the setup above, same phone, same cable:
 
 | | Native | Python |
 |---|---|---|
