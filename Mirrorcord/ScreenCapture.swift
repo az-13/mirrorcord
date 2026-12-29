@@ -67,6 +67,8 @@ final class ScreenCapture: NSObject {
     private var gotFirstFrame = false
     private var frameCount = 0
     private var startedAt: CFTimeInterval = 0
+    /// When a device last went away.
+    private var lostAt: CFTimeInterval = 0
     private var watchdog: DispatchWorkItem?
     // Video feed health, logged every 10 s (frame queue only).
     private var windowStart: CFTimeInterval = 0
@@ -137,7 +139,13 @@ final class ScreenCapture: NSObject {
         })
         observers.append(center.addObserver(forName: .AVCaptureSessionRuntimeError, object: session, queue: .main) { [weak self] note in
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? NSError
-            Log.error("capture runtime error: \(error?.localizedDescription ?? "unknown")")
+            Log.error("capture runtime error: \(error?.localizedDescription ?? "unknown") (\(error?.code ?? 0))")
+            // Unplugging is reported twice: the device is gone, and its recording stopped. When the next device is already
+            // starting by then, the second report isn't about that one.
+            if let self, self.currentDevice != nil, CACurrentMediaTime() - self.lostAt < 3 {
+                self.checkStillRunning()
+                return
+            }
             self?.deviceWentAway()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.rescan(reason: "after runtime error") }
         })
@@ -170,6 +178,7 @@ final class ScreenCapture: NSObject {
             return
         }
         Log.info("found iOS screen device '\(device.localizedName)' model=\(device.modelID) (\(reason))")
+        if currentDevice != nil { deviceWentAway() }   // not told yet that the last one was unplugged
         use(device)
     }
 
@@ -244,9 +253,25 @@ final class ScreenCapture: NSObject {
         Log.info("iPhone sound on the Mac: \(wanted ? "on" : "off")")
     }
 
+    /// After an error that was taken for the last device's: once this one's start is through, is it running?
+    private func checkStillRunning() {
+        guard let device = currentDevice else { return }
+        Log.info("that was the last device's; keeping '\(device.localizedName)'")
+        sessionQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            let running = self.session.isRunning
+            DispatchQueue.main.async {
+                guard self.currentDevice === device, !(running && device.isConnected) else { return }
+                self.deviceWentAway()
+                self.rescan(reason: "it stopped too")
+            }
+        }
+    }
+
     private func deviceWentAway() {
         guard currentDevice != nil else { return }
         Log.info("iPhone screen went away")
+        lostAt = CACurrentMediaTime()
         currentDevice = nil
         deviceName = nil
         deviceUniqueID = nil
@@ -351,6 +376,9 @@ final class ScreenCapture: NSObject {
     // MARK: Screenshot
 
     /// Full-resolution image of the latest frame, or nil if nothing has arrived yet.
+    /// Whether the device on the cable has sent a frame yet.
+    var hasPicture: Bool { bufferLock.lock(); defer { bufferLock.unlock() }; return latestBuffer != nil }
+
     func snapshot() -> CGImage? {
         bufferLock.lock(); let buffer = latestBuffer; bufferLock.unlock()
         guard let buffer else { return nil }

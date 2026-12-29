@@ -37,6 +37,9 @@ final class NativeControl: ControlBackend {
     private var hid: IndigoHID?
     private var pasteboard: Pasteboard?
     private var orientation = "rot0"
+    /// The one the finger that's down started with: a turn mustn't make it jump. Only used on `queue`.
+    private var touchRotation = "rot0"
+    private let orientationQueue = DispatchQueue(label: "io.github.az-13.mirrorcord.native.orientation", qos: .userInitiated)
     private var touchEdge: UInt64 = 0
     private var pendingMove: [String: Any]?
     private var stopped = false
@@ -94,26 +97,34 @@ final class NativeControl: ControlBackend {
         var device = try NativeDevice(udid: udid, revealDeveloperMode: true)
         var ready = false
         defer { if !ready { device.close() } }
+        var loads = false
+        defer { if loads { DeveloperImage.loading.unlock() } }
         if !device.has(IndigoHID.serviceName) {
             // The developer disk image isn't loaded: the first time, after an iOS update, or (iOS 17–26) after a restart.
-            Log.info("native control: the developer disk image isn't loaded; loading it")
             let started = CACurrentMediaTime()
-            try DeveloperImage.mount(device, reconnect: { try NativeDevice(udid: udid, revealDeveloperMode: true) }) { [weak self] text in
+            let say: (String) -> Void = { [weak self] text in
                 Log.info("native control: \(text)")
                 DispatchQueue.main.async { self?.onStatus?(text) }
             }
-            Log.info(String(format: "native control: developer disk image loaded in %.1fs", CACurrentMediaTime() - started))
-            device.close()
-            // Its services are listed only to a new discovery handshake, and can take a moment to start.
-            for attempt in 1...5 {
-                device = try NativeDevice(udid: udid, revealDeveloperMode: true)
-                if device.has(IndigoHID.serviceName) { break }
-                device.close()
-                guard attempt < 5 else {
-                    throw NativeError("the developer tools loaded, but the iPhone doesn't offer touch input yet. Unplug it and plug it back in")
-                }
-                Thread.sleep(forTimeInterval: 1)
+            // A busy iPhone can take minutes, and a message fades after a few seconds.
+            let ticker = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+            ticker.schedule(deadline: .now() + 20, repeating: 20)
+            ticker.setEventHandler {
+                say("Still loading Apple's developer tools (\(Int(CACurrentMediaTime() - started)) s). Keep the iPhone unlocked.")
             }
+            ticker.resume()
+            defer { ticker.cancel() }
+            loads = DeveloperImage.loading.try()
+            if !loads {
+                say("Still loading Apple's developer tools. Keep the iPhone unlocked.")   // an earlier start is at it
+                DeveloperImage.loading.lock()
+                loads = true
+                lock.lock(); let cancelled = stopped; lock.unlock()
+                guard !cancelled else { throw NativeError("control was turned off") }
+                device.close()
+                device = try NativeDevice(udid: udid, revealDeveloperMode: true)   // its list of services is from before
+            }
+            if !device.has(IndigoHID.serviceName) { try loadDeveloperImage(&device, udid: udid, say: say) }
         }
         VirtualKeyboard.stopLeftoverStream(device)
         let hid = try IndigoHID(device: device)
@@ -126,6 +137,23 @@ final class NativeControl: ControlBackend {
         ready = true
         device.tunnel.onClose { [weak self] reason in self?.lost("the iPhone disconnected (\(reason))") }
         prepareKeyboard(device)
+    }
+
+    /// Loads the developer disk image and leaves `device` as a new connection that offers touch input.
+    private func loadDeveloperImage(_ device: inout NativeDevice, udid: String?, say: @escaping (String) -> Void) throws {
+        Log.info("native control: the developer disk image isn't loaded; loading it")
+        let started = CACurrentMediaTime()
+        try DeveloperImage.mount(device, reconnect: { try NativeDevice(udid: udid, revealDeveloperMode: true) }, status: say)
+        Log.info(String(format: "native control: developer disk image loaded in %.1fs", CACurrentMediaTime() - started))
+        device.close()
+        // Its services are listed only to a new discovery handshake, and can take a moment to start.
+        for attempt in 1...5 {
+            device = try NativeDevice(udid: udid, revealDeveloperMode: true)
+            if device.has(IndigoHID.serviceName) { return }
+            device.close()
+            if attempt < 5 { Thread.sleep(forTimeInterval: 1) }
+        }
+        throw NativeError("the developer tools loaded, but the iPhone doesn't offer touch input yet. Unplug it and plug it back in")
     }
 
     /// Opens the keyboard's two connections in the background, so the first key waits only for the iPhone.
@@ -202,7 +230,28 @@ final class NativeControl: ControlBackend {
             }
             return
         }
+        if op == "display" {   // not on `queue`: a slow answer mustn't hold up touches
+            orientationQueue.async { [self] in readOrientation(kind: kind, sent: sent) }
+            return
+        }
         queue.async { [self] in perform(message, kind: kind, sent: sent) }
+    }
+
+    private func readOrientation(kind: String?, sent: CFTimeInterval) {
+        var reply: [String: Any]
+        do {
+            lock.lock(); let device = self.device; lock.unlock()
+            guard let device else { throw NativeError("control is not connected") }
+            let now = try CoreDevice.orientation(device)
+            lock.lock(); let old = orientation; orientation = now; lock.unlock()
+            if now != old { Log.info("native control: the screen turned from \(old) to \(now)") }
+            reply = ["ok": true, "orientation": now]
+        } catch {
+            reply = ["ok": false, "error": "\(error)"]
+        }
+        guard let kind else { return }
+        let ms = (CACurrentMediaTime() - sent) * 1000
+        DispatchQueue.main.async { self.onReply?(kind, ms, reply) }
     }
 
     private func perform(_ message: [String: Any], kind: String?, sent: CFTimeInterval) {
@@ -328,10 +377,6 @@ final class NativeControl: ControlBackend {
         case "key":
             guard let usage = VirtualKeyboard.namedKeys[message["name"] as? String ?? ""] else { throw NativeError("unknown key") }
             try openKeyboard(device).press([usage])
-        case "display":
-            let now = try CoreDevice.orientation(device)
-            lock.lock(); orientation = now; lock.unlock()
-            return ["orientation": now]
         case "ping":
             break
         default:
@@ -344,7 +389,8 @@ final class NativeControl: ControlBackend {
     private func touch(_ hid: IndigoHID, _ op: String, _ x: Any?, _ y: Any?, second: (Any?, Any?) = (nil, nil)) throws {
         func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as? NSNumber)?.doubleValue }
         guard let u = number(x), let v = number(y) else { throw NativeError("touch without a position") }
-        lock.lock(); let rotation = orientation; lock.unlock()
+        if op == "down" { lock.lock(); touchRotation = orientation; lock.unlock() }
+        let rotation = touchRotation
         let (px, py) = Self.toPanel(u, v, rotation)
         var other: (x: Double, y: Double)?
         if let u2 = number(second.0), let v2 = number(second.1) {

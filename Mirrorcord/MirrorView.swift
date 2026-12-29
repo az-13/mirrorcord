@@ -27,8 +27,10 @@ final class MirrorView: NSView {
             updateVideoLayers()
             needsLayout = true
             if isLive { reveal() } else { conceal() }
+            onLiveChange?()
         }
     }
+    var onLiveChange: (() -> Void)?
 
     /// How round the phone's corners are, in this view's points (set by the window as it resizes).
     var cornerRadius: CGFloat = 12 {
@@ -185,7 +187,7 @@ final class MirrorView: NSView {
     }
 
     func showEmptyState(symbol: String, title: String, detail: String, button: (String, () -> Void)? = nil, busy: Bool = false) {
-        overlay.show(.message(symbol: symbol, title: title, detail: detail, button: button, busy: busy))
+        overlay.show(.message(symbol: symbol, title: title.forDevice, detail: detail.forDevice, button: button, busy: busy))
     }
 
     /// "Connecting to <name>", large, on the glass: what shows while the picture is on its way.
@@ -275,6 +277,7 @@ final class MirrorView: NSView {
         freezeLayer.filters = nil
         freezeLayer.opacity = 1
         CATransaction.commit()
+        direct.layer.flushAndRemoveImage()   // or it would come back with the next device, before that one's first frame
         layerUsesCoreImageFilters = false
         overlay.isHidden = false
         overlay.refreshTint()
@@ -339,7 +342,7 @@ final class MirrorView: NSView {
         CATransaction.commit()
     }
 
-    func toast(_ text: String) { toastView.show(text) }
+    func toast(_ text: String) { toastView.show(text.forDevice) }
 
     func flash() {
         let white = CALayer()
@@ -1112,5 +1115,12 @@ final class ToastView: NSVisualEffectView {
         }
         hideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + max(2.5, Double(text.count) / 18), execute: work)
+    }
+}
+
+extension MirrorView: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(paste(_:)) { item.title = "Paste to iPhone".forDevice }
+        return true
     }
 }

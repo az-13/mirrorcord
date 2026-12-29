@@ -72,6 +72,13 @@ final class DeviceInfoMonitor {
         udid = nil
     }
 
+    /// Whether iOS shows the battery as charging. On a slow port the level may not rise: then BatteryIsCharging is false,
+    /// though iOS still shows the bolt.
+    static func charging(_ battery: [String: Any]) -> Bool {
+        battery["BatteryIsCharging"] as? Bool == true
+            || battery["ExternalConnected"] as? Bool == true && battery["ExternalChargeCapable"] as? Bool == true
+    }
+
     private func poll() {
         guard let udid else { return }
         ticks += 1
@@ -116,12 +123,16 @@ final class DeviceInfoMonitor {
             }
             if let battery = try? lockdown.value(domain: "com.apple.mobile.battery") as? [String: Any] {
                 next.batteryPercent = battery["BatteryCurrentCapacity"] as? Int
-                next.charging = battery["BatteryIsCharging"] as? Bool ?? false
+                next.charging = Self.charging(battery)
                 next.fullyCharged = battery["FullyCharged"] as? Bool ?? false
+                if ticks == 1 || next.charging != info.charging {
+                    Log.info("battery: " + ["BatteryIsCharging", "ExternalConnected", "ExternalChargeCapable", "FullyCharged"]
+                        .map { "\($0) \(battery[$0] ?? "-")" }.joined(separator: ", "))
+                }
             }
             if next != info || ticks == 1 {
                 if next.productType != info.productType {
-                    Log.info("device: \(next.productType ?? "?") (\(next.deviceClass ?? "?")), battery \(next.batteryPercent.map { "\($0)%" } ?? "?")")
+                    Log.info("device: \(next.productType ?? "?") (\(next.deviceClass ?? "?")), battery \(next.batteryPercent.map { "\($0)%" } ?? "?"), \(next.locale.identifier), 24-hour \(next.uses24HourClock)")
                 }
                 info = next
                 DispatchQueue.main.async { [weak self] in self?.onUpdate?(next) }

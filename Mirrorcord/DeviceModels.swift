@@ -152,3 +152,13 @@ extension DeviceSpec {
         return t
     }()
 }
+
+extension String {
+    /// The same text for an iPad, when that's what is connected (or was last): "iPhone" becomes "iPad". With an iPhone, or
+    /// before any device was seen, it stays as it is. Model names ("iPhone 12 mini"), "iPhone or iPad" and
+    /// "this iPhone has iOS 16", which says it about a device that was just asked, are left alone.
+    var forDevice: String {
+        guard UserDefaults.standard.string(forKey: "lastProductType")?.hasPrefix("iPad") == true else { return self }
+        return replacingOccurrences(of: #"\biPhone\b(?! (?:or iPad|has iOS|Mirroring|Air|SE|X|\d))"#, with: "iPad", options: .regularExpression)
+    }
+}

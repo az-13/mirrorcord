@@ -28,6 +28,13 @@ final class PadStatusBar {
         var template: Template
         var x: Int, y: Int
         var showing = false
+        /// How light the picture was around it when it was last clearly there, and since when it isn't.
+        var around: [Float] = [], lost: CFTimeInterval = 0
+
+        mutating func lose() {
+            if showing { lost = CACurrentMediaTime() }
+            showing = false
+        }
     }
 
     private struct Clock {
@@ -91,6 +98,8 @@ final class PadStatusBar {
     /// doesn't start over.
     private struct Learned {
         var clock: Clock?
+        /// The ways iOS wrote it before: with AM or PM, in 24-hour time, without the date. One of them may come back.
+        var otherClocks: [Clock] = []
         var battery: Item?
         var percent: Percent?
         var clockSteady: Steady?, batterySteady: Steady?, percentSteady: Steady?
@@ -98,10 +107,13 @@ final class PadStatusBar {
         var clockReading: Reading<Clock>?, percentReading: Reading<Percent>?
         /// A steady thing that turned out not to be the time or percentage: not looked at again for a while.
         var notClock: (PixelRect, CFTimeInterval)?, notPercent: (PixelRect, CFTimeInterval)?
+        var readsInVain = 0
         /// The time with what's beside it, where that was read already. When it's an app's text (not AM, PM or a date),
         /// it mustn't be read over and over.
         var readBeside: [PixelRect] = [], readInVain: CFTimeInterval = 0
         var batteryMisses = 0
+        /// The picture's width and its pixels per point.
+        var width = 0, scale: CGFloat = 0
         /// Frames spent looking for the time and for the battery.
         var clockLooks = 0, batteryLooks = 0
     }
@@ -130,6 +142,7 @@ final class PadStatusBar {
     func paint(_ frame: Frame, geometry: StatusBarPainter.Geometry, info: DeviceInfo, percent: Int, scale k: CGFloat) {
         let key = "\(frame.width)x\(frame.height) \(geometry.width)"
         var now = learned[key] ?? Learned()
+        now.width = frame.width; now.scale = k
         paintClock(frame, box: frame.pixelRect(geometry.timeSearch, scale: k), digitHeight: geometry.digitHeight * k,
                    info: info, k: k, &now)
         paintBattery(frame, box: frame.pixelRect(geometry.batterySearch, scale: k), info: info, percent: percent, k: k, &now)
@@ -139,9 +152,10 @@ final class PadStatusBar {
     // MARK: Time and date
 
     private func paintClock(_ frame: Frame, box: PixelRect, digitHeight: CGFloat, info: DeviceInfo, k: CGFloat, _ l: inout Learned) {
-        if var clock = l.clock, let ink = showing(&clock.item, in: frame) ?? find(&clock.item, in: frame, box: box, k: k) {
+        switchBack(frame, k: k, &l)
+        if var clock = l.clock, let ink = showing(&clock.item, in: frame) ?? find(&clock.item, in: frame, box: box, k: k) ?? fading(&clock.item, in: frame) {
             // iOS's demo time never changes. A game's or a video's own timer that just passed 9:41 does, within a second.
-            if CACurrentMediaTime() - clock.learned < 2 {
+            if CACurrentMediaTime() - clock.learned < 2, clock.item.showing {
                 clock.doubts = frame.match(clock.item.template, x: clock.item.x, y: clock.item.y).worst < 0.8 ? clock.doubts + 1 : 0
                 if clock.doubts >= 6 { l.clock = nil; return }
             }
@@ -157,7 +171,7 @@ final class PadStatusBar {
                     l.readInVain = CACurrentMediaTime()
                 }
             } else {
-                l.clockSteady = nil; l.clockReading = nil; l.readBeside = []
+                l.clockSteady = nil; l.clockReading = nil; l.readBeside = []; l.readsInVain = 0
             }
             frame.erase(clock.item.template, x: clock.item.x, y: clock.item.y)
             let text = texts.now(info: info, kind: clock.kind, space: clock.space, date: clock.dateGap != nil ? clock.dateStyle : nil)
@@ -168,9 +182,27 @@ final class PadStatusBar {
             }
             return
         }
-        l.clock?.item.showing = false
+        l.clock?.item.lose()
         // Not there, or it looks different now (the 24-hour setting changed): learn it, keeping what's known until then.
         learnClock(frame, box: box, digitHeight: digitHeight, info: info, k: k, &l)
+    }
+
+    /// When iOS's time isn't as it was, but as it was before that (24-hour time, AM/PM or the date was switched back), there's
+    /// no need to read it again.
+    private func switchBack(_ frame: Frame, k: CGFloat, _ l: inout Learned) {
+        func shows(_ clock: Clock) -> Bool {
+            var item = clock.item
+            return showing(&item, in: frame) != nil && (clock.dateGap != nil || !hasMore(after: item, in: frame, k: k))
+        }
+        guard !l.otherClocks.isEmpty, !(l.clock.map(shows) ?? false) else { return }
+        for i in l.otherClocks.indices.reversed() {
+            l.otherClocks[i].item.showing = false
+            guard shows(l.otherClocks[i]) else { continue }
+            let back = l.otherClocks.remove(at: i)
+            if let now = l.clock { l.otherClocks.append(now) }
+            l.clock = back
+            return
+        }
     }
 
     /// True when the time was just read: `l.clock` is new then.
@@ -180,7 +212,14 @@ final class PadStatusBar {
             guard let result = reading.result else { return false }
             l.clockReading = nil
             l.readBeside = l.readBeside.suffix(7) + [reading.rect]
-            guard let clock = result else { l.notClock = (reading.rect, CACurrentMediaTime() + 3); return false }
+            guard let clock = result else {
+                // Read while it was changing, perhaps: soon again, then less and less often.
+                l.readsInVain += 1
+                l.notClock = (reading.rect, CACurrentMediaTime() + min(3, 0.2 * pow(2, Double(l.readsInVain - 1))))
+                return false
+            }
+            l.readsInVain = 0
+            if let old = l.clock { l.otherClocks = l.otherClocks.suffix(4) + [old] }
             l.clock = clock
             return true
         }
@@ -307,17 +346,18 @@ final class PadStatusBar {
     private func paintBattery(_ frame: Frame, box: PixelRect, info: DeviceInfo, percent: Int, k: CGFloat, _ l: inout Learned) {
         // The tip counts as part of the battery, and "100%" as one item.
         let gap = max(3, Int((2.8 * k).rounded()))
-        if var battery = l.battery, let ink = showing(&battery, in: frame) {
+        if l.battery == nil { turn(frame, k: k, &l) }
+        if var battery = l.battery, let ink = showing(&battery, in: frame) ?? fading(&battery, in: frame) {
             l.battery = battery
             l.batteryMisses = 0
-            if var label = l.percent, let ink = showing(&label.item, in: frame) {
+            if var label = l.percent, let ink = showing(&label.item, in: frame) ?? fading(&label.item, in: frame) {
                 l.percent = label
                 frame.erase(label.item.template, x: label.item.x, y: label.item.y)
                 let text = Texts.percentage(percent, like: label.hundred)
                 let pen = label.end.moved(CGFloat(label.item.x) - Sprite.advance(text, font: label.font), CGFloat(label.item.y))
                 draw(text, label.font, white: ink > 0, at: pen, in: frame)
             } else {
-                l.percent?.item.showing = false
+                l.percent?.item.lose()
                 learnPercent(frame, box: box, left: battery.x, gap: gap, info: info, k: k, &l)
             }
             frame.erase(battery.template, x: battery.x, y: battery.y)
@@ -326,7 +366,7 @@ final class PadStatusBar {
             frame.draw(s, x: battery.x, inkBottom: battery.y + s.inkBottom)
             return
         }
-        l.battery?.showing = false
+        l.battery?.lose()
         l.batteryMisses += 1
         l.batteryLooks += 1
         // Learned again only where iOS's bar is showing (the time is there): not from what a full-screen app has there.
@@ -343,6 +383,27 @@ final class PadStatusBar {
         l.percent = nil
         l.percentReading = nil
         batterySprite = nil
+    }
+
+    /// The iPad was turned: iOS's battery and percentage are the same then, as far from the right edge. They can be found
+    /// over a wallpaper that they couldn't be learned on.
+    private func turn(_ frame: Frame, k: CGFloat, _ l: inout Learned) {
+        func found(_ item: Item, _ other: Learned) -> Item? {
+            var best: (item: Item, score: Float)?
+            for dy in -2...2 { for dx in -2...2 {
+                let x = frame.width - other.width + item.x + dx, y = item.y + dy, m = frame.match(item.template, x: x, y: y)
+                if m.score > best?.score ?? 0.85, m.worst > 0.5, m.contrast > 24 { best = (Item(template: item.template, x: x, y: y), m.score) }
+            } }
+            return best?.item
+        }
+        for other in learned.values where other.width != frame.width && abs(other.scale - k) < k * 0.01 {
+            guard let old = other.battery, let battery = found(old, other) else { continue }
+            l.battery = battery
+            l.percent = other.percent.flatMap { p in found(p.item, other).map { Percent(item: $0, hundred: p.hundred, font: p.font, end: p.end) } }
+            l.percentReading = nil
+            batterySprite = nil
+            return
+        }
     }
 
     private func learnPercent(_ frame: Frame, box: PixelRect, left: Int, gap: Int, info: DeviceInfo, k: CGFloat, _ l: inout Learned) {
@@ -388,8 +449,22 @@ final class PadStatusBar {
     /// has to be there: "9:41 Tue Jan 9" isn't "9:41 AM Tue Jan 9".
     private func showing(_ item: inout Item, in frame: Frame) -> Int? {
         let m = frame.match(item.template, x: item.x, y: item.y)
-        item.showing = m.score > (item.showing ? 0.55 : 0.75) && m.worst > (item.showing ? 0.3 : 0.5) && m.contrast > 24
-        return item.showing ? m.polarity : nil
+        guard m.score > (item.showing ? 0.55 : 0.75), m.worst > (item.showing ? 0.3 : 0.5), m.contrast > 24 else { item.lose(); return nil }
+        item.showing = true
+        item.around = frame.around(item.template, x: item.x, y: item.y)
+        return m.polarity
+    }
+
+    /// While a light app gives way to a dark one, iOS's item can't be made out for a few frames, but it's still there. So
+    /// for a moment it's taken to be where it was: only while the picture around it changes (when that stays the same, the
+    /// text itself is new: a setting was changed), and while something stands out there.
+    private func fading(_ item: inout Item, in frame: Frame) -> Int? {
+        guard CACurrentMediaTime() - item.lost < 0.25 else { return nil }
+        let around = frame.around(item.template, x: item.x, y: item.y)
+        guard zip(around, item.around).contains(where: { abs($0 - $1) > 12 }) else { return nil }
+        let m = frame.match(item.template, x: item.x, y: item.y)
+        guard m.contrast > 16 else { return nil }
+        return m.polarity
     }
 
     /// The time isn't where it was: "◀ Safari" (one app opened another) comes before it and pushes it to the right.
@@ -497,10 +572,10 @@ extension PadStatusBar {
                 switch kind {
                 case .marker: return .twelveWithMarker
                 case .leadingZero: return .twentyFour
-                // Where 24-hour time has a leading zero, that would show. Elsewhere (Japanese, Spanish, Czech) "9:41" can be
-                // either: iPadOS may still report 12-hour time after switching to 24 (26.7.5 does), but when it reports
-                // 24-hour time, that's right.
-                case .plain: return info.uses24HourClock && !timeFormat(.twentyFour, info: info, space: "").contains("HH") ? .twentyFour : .twelve
+                // Where 24-hour time has a leading zero, that would show. Elsewhere (Japanese, Spanish, Czech) "9:41" is 24-hour
+                // time, or 12-hour time with AM and PM switched off, which few people do there. What iPadOS reports doesn't
+                // settle it: 26.7.5 still says 12-hour after switching to 24.
+                case .plain: return timeFormat(.twentyFour, info: info, space: "").contains("HH") ? .twelve : .twentyFour
                 }
             }
         }
@@ -822,10 +897,13 @@ extension Frame {
         for r in (core.y0 + 1)..<core.y1 { for c in (core.x0 + 1)..<core.x1 where t.alpha[r * t.width + c] > 0.8 { solid += 1 } }
         let whole = CGFloat(solid) > CGFloat((core.width - 2) * (core.height - 2)) * 0.95
         let middleX = (cx + cw * 0.3)...(cx + cw * 0.7), middleY = (cy + ch * 0.35)...(cy + ch * 0.65)
-        // The outline, a point and a half out; and the tip, a gap after that.
-        let sides = [mean((cx - 1.5 * point - 0.5)...(cx - 1.5 * point - 0.5), middleY), mean(middleX, (cy - 1.5 * point - 0.5)...(cy - 1.5 * point - 0.5)),
-                     mean(middleX, (cy + ch - 0.5 + 1.5 * point)...(cy + ch - 0.5 + 1.5 * point))]
-        let tip = mean((cx + cw - 0.5 + 3.6 * point)...(cx + cw - 0.5 + 3.6 * point), middleY)
+        // The outline and, beyond it, the tip: wherever they are strongest, because how far out they are depends on the iPadOS
+        // version and on how the picture is scaled. The first pixel out is the block's own soft edge.
+        func strongest(_ out: ClosedRange<Int>, _ at: (CGFloat) -> Float) -> Float { out.map { at(CGFloat($0)) }.max() ?? 0 }
+        let near = 2...(away(2) + 1), far = (away(2) + 2)...(away(4.5) + 1)
+        let sides = [strongest(near) { mean((cx - $0)...(cx - $0), middleY) }, strongest(near) { mean(middleX, max(0, cy - $0)...max(0, cy - $0)) },
+                     strongest(near) { mean(middleX, (cy + ch - 1 + $0)...(cy + ch - 1 + $0)) }]
+        let tip = strongest(far) { mean((cx + cw - 1 + $0)...(cx + cw - 1 + $0), middleY) }
         let ok = whole && (sides.allSatisfy { (0.12...0.75).contains($0) } || (0.12...0.75).contains(tip) && sides.allSatisfy { $0 < 0.75 })
         Log.info("status bar: \(ok ? "iPad battery" : "not a battery"): \(core.width)x\(core.height), solid \(whole), outline "
                  + sides.map { String(format: "%.2f", $0) }.joined(separator: " ") + String(format: ", tip %.2f", tip))
@@ -837,6 +915,17 @@ extension Frame {
         func median3(_ a: UInt8, _ b: UInt8, _ c: UInt8) -> Float { Float(max(min(a, b), min(max(a, b), c))) }
         return (median3(base[(y - 1) * stride + x], base[(y - 2) * stride + x], base[(y - 3) * stride + x]),
                 median3(base[(y + h) * stride + x], base[(y + h + 1) * stride + x], base[(y + h + 2) * stride + x]))
+    }
+
+    /// How light the picture is just above and just below an item, in four parts of its width.
+    func around(_ t: Template, x: Int, y: Int) -> [Float] {
+        guard x >= 0, y >= 3, x + t.width <= width, y + t.height + 3 <= height else { return [] }
+        var sums = [Float](repeating: 0, count: 8), n = sums
+        for c in 0..<t.width {
+            let (above, below) = ends(yBase, yStride, x + c, y, t.height), part = c * 4 / t.width
+            sums[part] += above; sums[part + 4] += below; n[part] += 1; n[part + 4] += 1
+        }
+        return zip(sums, n).map { $1 > 0 ? $0 / $1 : 0 }
     }
 
     /// Whether the item with mask `t` is at `x`, `y`: how closely the picture there follows the mask (0...1), overall and

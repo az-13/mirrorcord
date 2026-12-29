@@ -162,11 +162,20 @@ final class WirelessSession {
         if !device.has(VirtualKeyboard.displayServiceName) {
             // The developer disk image isn't loaded (the phone restarted): load it over Wi-Fi.
             Log.info("Wi-Fi: the developer disk image isn't loaded; loading it")
+            let say: (String) -> Void = { [weak self] text in
+                Log.info("Wi-Fi: \(text)")
+                DispatchQueue.main.async { self?.onStatus?(text) }
+            }
+            let waits = !DeveloperImage.loading.try()
+            if waits {
+                say("Still loading Apple's developer tools. Keep the iPhone unlocked.")   // control was at it, over the cable
+                DeveloperImage.loading.lock()
+            }
+            defer { DeveloperImage.loading.unlock() }
+            guard current(generation) else { device.close(); return }
             do {
-                try DeveloperImage.mount(device) { [weak self] text in
-                    Log.info("Wi-Fi: \(text)")
-                    DispatchQueue.main.async { self?.onStatus?(text) }
-                }
+                if waits { try device.rediscover() }
+                if !device.has(VirtualKeyboard.displayServiceName) { try DeveloperImage.mount(device, status: say) }
                 for _ in 1...5 {
                     try device.rediscover()
                     if device.has(VirtualKeyboard.displayServiceName) { break }

@@ -162,6 +162,7 @@ final class StatusBarPainter {
             lastDebug = CACurrentMediaTime()
             Log.info("status bar: frame \(frame.width)x\(frame.height) k=\(k) time \(String(describing: learnedTime?.rect)) style \(String(describing: timeStyle)) battery \(String(describing: batteryFound?.rect)) learned \(String(describing: learnedBattery?.rect)) template \(learnedBattery?.template != nil)")
         }
+        var batteryInk: Int?
         if let found = batteryFound {
             let h = Double(found.rect.height), w = Double(found.rect.width)
             let plausible = h > Double(5 * k) && h < Double(16 * k) && w / h > 1.6 && w / h < 2.8
@@ -171,18 +172,34 @@ final class StatusBarPainter {
                     batterySprite = nil
                 }
                 frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
-                if let learned = learnedBattery, let template = learned.template {
-                    let sprite = batterySprite(template, percent: percent,
-                                               charging: info.charging || (info.fullyCharged && percent >= 99),
-                                               white: found.polarity > 0, numberInside: true)
-                    frame.draw(sprite, x: learned.rect.x0 - 1, inkBottom: learned.rect.y0 - 1 + sprite.inkBottom)
-                }
+                batteryInk = found.polarity
                 if debug, let path = UserDefaults.standard.string(forKey: "statusBarDebugImage"), now() - lastDebugImage > 3 {
                     lastDebugImage = now()
                     saveTo = (URL(fileURLWithPath: path), Int(48 * k))
                 }
             }
         }
+        if batteryInk == nil, let polarity = stillThere(&learnedBattery, in: frame, found: batteryFound), let l = learnedBattery, let template = l.template {
+            frame.erase(template, x: max(0, l.rect.x0 - 1), y: max(3, l.rect.y0 - 1))
+            batteryInk = polarity
+        }
+        if let ink = batteryInk, let learned = learnedBattery, let template = learned.template {
+            let sprite = batterySprite(template, percent: percent, charging: info.charging || (info.fullyCharged && percent >= 99),
+                                       white: ink > 0, numberInside: PhoneClock.showsPercentage)
+            frame.draw(sprite, x: learned.rect.x0 - 1, inkBottom: learned.rect.y0 - 1 + sprite.inkBottom)
+        }
+    }
+
+    /// Which way the learned item is drawn in this frame (1: light, -1: dark), found by its exact shape. That still tells it
+    /// from what's behind it where `find` can't: in the fade between two apps, or a faint outline on a grey wallpaper.
+    private func stillThere(_ learned: inout Learned?, in frame: Frame, found: Frame.Found?) -> Int? {
+        guard var l = learned, let template = l.template else { return nil }
+        let m = frame.match(template, x: max(0, l.rect.x0 - 1), y: max(3, l.rect.y0 - 1))
+        guard m.score > 0.75, m.worst > 0.5, m.contrast > 24 else { return nil }
+        // When more of it shows than was learned (its outline, first seen on a grey wallpaper), it's learned again.
+        if (found?.rect.width ?? 0) <= l.rect.width + 2 { l.misses = 0 }
+        learned = l
+        return m.polarity
     }
 
     /// True once this detection matches what was learned (iOS's demo items never change). Until then it learns.
@@ -279,7 +296,9 @@ final class StatusBarPainter {
             // iPhone's setting tells it from 12-hour time.
             let hours24 = DateFormatter.dateFormat(fromTemplate: "Hmm", options: 0, locale: info.locale) ?? "HH:mm"
             let sameAs12 = !hours24.contains("HH") && style.twentyFour == false
-            let twentyFour = sameAs12 ? info.uses24HourClock : style.twentyFour ?? info.uses24HourClock
+            let choice = PhoneClock.clock
+            let twentyFour = choice == .automatic ? (sameAs12 ? info.uses24HourClock : style.twentyFour ?? info.uses24HourClock)
+                : choice == .twentyFour
             let fk = "\(info.timeZone.identifier) \(info.locale.identifier)"
             if fk != formatterKey {
                 formatterKey = fk
@@ -288,7 +307,7 @@ final class StatusBarPainter {
                 formatter.locale = info.locale
             }
             let date = Date().addingTimeInterval(info.clockOffset)
-            formatter.dateFormat = style.marker.map { PadStatusBar.Texts.timeFormat(.twelveWithMarker, info: info, space: $0.space) }
+            formatter.dateFormat = (choice == .twentyFour ? nil : style.marker).map { PadStatusBar.Texts.timeFormat(.twelveWithMarker, info: info, space: $0.space) }
                 ?? (twentyFour ? (sameAs12 ? "H:mm" : "HH:mm") : "h:mm")
             text = formatter.string(from: date)
         }
@@ -451,9 +470,15 @@ struct Sprite {
                       inkX: inkX, inkWidth: inkWidth ?? width, inkBottom: inkBottom ?? height - 1)
     }
 
+    private static let boltCorners = [(13.2, 0), (14.1, 0.2), (12.55, 4.65), (15.6, 4.65), (16, 5.2), (10.6, 12), (9.9, 11.7),
+                                      (11.45, 7.15), (8.3, 7.15), (7.9, 6.5)].map { CGPoint(x: $0.0, y: $0.1) }
+
     /// The battery made from iOS's own (full) demo battery: the same shape pixel for pixel, with the part past the
     /// charge dimmed as iOS does, green while charging, red when low, and the percentage cut out of it.
-    static func battery(from t: Template, percent: Int, charging: Bool, white: Bool, numberInside: Bool) -> Sprite {
+    static func battery(from demo: Template, percent: Int, charging: Bool, white: Bool, numberInside: Bool) -> Sprite {
+        let filledIn = numberInside ? demo.filledIn : nil, t = filledIn ?? demo
+        // iOS writes the number and a bolt over the green, in the text's colour.
+        let written = filledIn != nil && charging
         let w = t.width, h = t.height
         // Body: the columns at (nearly) full height. The tip is the short part after it.
         var heights = [Int](repeating: 0, count: w)
@@ -485,27 +510,36 @@ struct Sprite {
         if numberInside, inkBottom > inkTop {
             let bodyHeight = CGFloat(inkBottom - inkTop + 1), bodyWidth = CGFloat(bodyEnd - bodyStart + 1)
             let number = "\(percent)"
+            func bolt(_ digits: CGFloat) -> CGFloat { written ? digits * 1.05 / 12 : 0 }   // pixels per unit of boltCorners
             var digitHeight = (bodyHeight * 0.6).rounded()
             var font = NSFont.systemFont(ofSize: 10, weight: .bold)
             var line: CTLine!
             var ink = CGRect.zero
-            for _ in 0..<3 {
+            for _ in 0..<(written ? 8 : 3) {
                 let probe = CTLineGetImageBounds(CTLineCreateWithAttributedString(NSAttributedString(
                     string: "0123456789", attributes: [.font: NSFont.systemFont(ofSize: 100, weight: .bold)])), nil).height
                 font = NSFont.systemFont(ofSize: digitHeight / probe * 100, weight: .bold)
                 line = CTLineCreateWithAttributedString(NSAttributedString(string: number, attributes: [.font: font]))
                 ink = CTLineGetImageBounds(line, nil)
-                if ink.width <= bodyWidth - bodyHeight * 0.5 { break }
+                if ink.width + bolt(digitHeight) * 8.6 <= bodyWidth - bodyHeight * (written ? 0.25 : 0.5) { break }
                 digitHeight -= 1   // "100" has to fit inside the rounded ends
             }
             let centreX = CGFloat(bodyStart) + bodyWidth / 2, centreY = CGFloat(inkTop) + bodyHeight / 2
             let mask = render(width: w, height: h) { ctx in
                 ctx.saveGState()
-                ctx.translateBy(x: (centreX - ink.width / 2 - ink.minX).rounded(), y: (centreY + ink.height / 2 + ink.minY).rounded())
+                let unit = bolt(digitHeight), start = centreX - (ink.width + 8.6 * unit) / 2
+                ctx.translateBy(x: (start - ink.minX).rounded(), y: (centreY + ink.height / 2 + ink.minY).rounded())
                 ctx.scaleBy(x: 1, y: -1)
                 ctx.textPosition = .zero
                 CTLineDraw(line, ctx)
                 ctx.restoreGState()
+                guard written else { return }
+                ctx.translateBy(x: start + ink.width + 0.5 * unit - 7.9 * unit, y: centreY - 6 * unit)
+                ctx.scaleBy(x: unit, y: unit)
+                ctx.addLines(between: boltCorners)
+                ctx.closePath()
+                ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+                ctx.fillPath()
             }
             cut = mask.alpha
         }
@@ -518,9 +552,7 @@ struct Sprite {
                 render(width: w, height: h) { ctx in
                     ctx.translateBy(x: CGFloat(core.x0) - 2 * point, y: CGFloat(core.y0) - 2 * point)
                     ctx.scaleBy(x: point, y: point)
-                    let corners: [(CGFloat, CGFloat)] = [(13.2, 0), (14.1, 0.2), (12.55, 4.65), (15.6, 4.65), (16, 5.2), (10.6, 12), (9.9, 11.7),
-                                                         (11.45, 7.15), (8.3, 7.15), (7.9, 6.5)]
-                    ctx.addLines(between: corners.map { CGPoint(x: $0.0, y: $0.1) })
+                    ctx.addLines(between: boltCorners)
                     ctx.closePath()
                     ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.setStrokeColor(CGColor(gray: 1, alpha: 1))
                     ctx.setLineWidth(2 * space); ctx.setLineJoin(.round)
@@ -545,6 +577,13 @@ struct Sprite {
                 continue
             }
             guard a > 0 else { continue }
+            if written, x <= bodyEnd {
+                let charged = min(1, max(0, boundary - Float(x)))
+                let rest = a * (charged + (1 - charged) * dim) * (1 - cut[i])
+                alpha[i] = min(1, rest + cut[i])
+                weights[i] = alpha[i] > 0 ? a * charged * (1 - cut[i]) / (rest + cut[i]) : 0
+                continue
+            }
             let charged: Float
             if outlined {
                 let inside = x >= core.x0 - 1 && x <= core.x1 + 1 && y >= core.y0 - 1 && y <= core.y1 + 1
@@ -572,6 +611,38 @@ struct Sprite {
 struct Template {
     let width: Int, height: Int
     let alpha: [Float]
+
+    /// iOS draws the battery with the percentage in it as one solid shape, and without it as an outline around the charge.
+    /// Its demo battery can be the outline although the percentage is on (iOS 18.7): this is that one filled in, to write the
+    /// number on. nil when it has no outline.
+    var filledIn: Template? {
+        var x0 = width, x1 = -1
+        for y in 0..<height { for x in 0..<width where alpha[y * width + x] > 0.85 { x0 = min(x0, x); x1 = max(x1, x) } }
+        let middle = height / 2 * width
+        guard x1 - x0 + 1 > height, x0 >= 3, x0 < width / 4, let line = alpha[middle..<(middle + x0 - 1)].max(),
+              (0.2...0.75).contains(line), let left = (0..<x0).first(where: { alpha[middle + $0] >= line / 2 }) else { return nil }
+        let right = min(width - 1, x1 + x0 - left)   // as far from the charge as on the left
+        let tip = right + 2 < width ? (0..<height).flatMap { y in ((right + 2)..<width).map { alpha[y * width + $0] } }.max() ?? 0 : 0
+        var filled = alpha
+        for y in 0..<height {
+            let row = y * width
+            for x in (right + 1)..<max(width, right + 1) { filled[row + x] = min(1, alpha[row + x] / max(tip, 0.3)) }
+            // Everything between the outline's left and right side is as covered as they are.
+            var most: Float = 0
+            for x in 0...right { most = max(most, alpha[row + x]); filled[row + x] = most }
+            most = 0
+            for x in (0...right).reversed() { most = max(most, alpha[row + x]); filled[row + x] = min(1, min(filled[row + x], most) / line) }
+        }
+        return Template(width: width, height: height, alpha: filled)
+    }
+}
+
+/// What an iPhone doesn't tell over USB, or gets wrong: set by hand in Window > iPhone Status Bar.
+enum PhoneClock {
+    static let clockKey = "phoneClock", hidesPercentageKey = "phoneHidesPercentage"
+    /// `automatic`, `twentyFour` or `twelve`.
+    static var clock: PadClock { UserDefaults.standard.string(forKey: clockKey).flatMap(PadClock.init) ?? .automatic }
+    static var showsPercentage: Bool { !UserDefaults.standard.bool(forKey: hidesPercentageKey) }
 }
 
 /// A capture frame (420v or 420f), locked for writing.

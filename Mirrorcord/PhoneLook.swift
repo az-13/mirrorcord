@@ -367,6 +367,14 @@ final class PhoneBar: NSView {
     }
 }
 
+/// Lies over the top of the picture, where the window's invisible title bar is. AppKit moves the window for a drag there
+/// unless a control is in the way: this is that control. It draws nothing and lets every click through.
+final class TopTouchStrip: NSControl {
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+}
+
 extension NSView {
     /// Frosts whatever is behind this view (the picture, or the glass): the backdrop for the cards that go on the
     /// phone, instead of a dark dimming layer.

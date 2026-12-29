@@ -75,8 +75,8 @@ TOUCH_OPS = {"down": DIGITIZER_EVENT_START, "move": DIGITIZER_EVENT_POSITION, "u
 def to_panel(u: float, v: float, orientation: str) -> tuple[float, float]:
     """Map a point on the picture as shown (u right, v down) to the panel's native portrait coordinates.
 
-    The video rotates with the interface; the touch panel does not. ``orientation`` is the display's
-    ``currentOrientation`` (rot0 / rot90 / rot180 / rot270).
+    The video rotates with the interface; the touch panel does not. ``orientation`` is how far
+    the picture is turned from the panel (rot0 / rot90 / rot180 / rot270).
     """
     u = min(max(u, 0.0), 1.0)
     v = min(max(v, 0.0), 1.0)
@@ -120,6 +120,7 @@ class Helper:
         self.rsd = None
         self.hid = None
         self.orientation = "rot0"
+        self.touch_orientation = "rot0"
         self.keyboard = None
         self.keyboard_id = None
         self.keyboard_stack = None
@@ -195,7 +196,9 @@ class Helper:
             async with DeviceInfoService(self.rsd) as info:
                 displays = (await info.get_display_info()).get("displays", [])
             main = next((d for d in displays if d.get("displayId") == 1), displays[0] if displays else {})
-            self.orientation = main.get("currentOrientation", "rot0")
+            # An iPad's touch panel is itself turned from the screen (nativeOrientation), so the two add up.
+            turns = sum(int((main.get(k) or "rot0")[3:]) for k in ("currentOrientation", "nativeOrientation"))
+            self.orientation = f"rot{turns % 360}"
         return self.orientation
 
     async def ensure_keyboard(self):
@@ -245,7 +248,9 @@ class Helper:
         await self.hid.send_button(page, code, HID_BUTTON_STATE_UP)
 
     async def touch(self, op, u, v):
-        x, y = to_panel(u, v, self.orientation)
+        if op == "down":  # the finger keeps the orientation it started with: a turn mustn't make it jump
+            self.touch_orientation = self.orientation
+        x, y = to_panel(u, v, self.touch_orientation)
         await self.hid.send_digitizer(x, y, TOUCH_OPS[op])
 
     async def handle(self, msg):
@@ -303,8 +308,6 @@ class Helper:
         elif op == "copy":
             async with PasteboardService(self.rsd) as pb:
                 await pb.set([text_item(msg["text"])], GENERAL_PASTEBOARD)
-        elif op == "display":
-            return {"orientation": await self.refresh_display()}
         elif op == "ping":
             pass
         else:
@@ -321,6 +324,21 @@ class Helper:
                     queue.put_nowait(json.loads(line))
             queue.put_nowait(None)
 
+        async def answer(msg, work):
+            t0 = time.monotonic()
+            try:
+                extra = await work or {}
+                reply = {"id": msg.get("id"), "ok": True, "ms": round((time.monotonic() - t0) * 1000, 2), **extra}
+            except Exception as e:  # report and keep serving
+                log.warning("op %s failed: %s", msg.get("op"), e)
+                reply = {"id": msg.get("id"), "ok": False, "error": str(e) or type(e).__name__}
+            if msg.get("id") is not None:
+                writer.write((json.dumps(reply) + "\n").encode())
+
+        async def display():
+            return {"orientation": await asyncio.wait_for(self.refresh_display(), 10)}
+
+        asking = set()
         reading = asyncio.create_task(read_lines())
         try:
             while True:
@@ -336,18 +354,17 @@ class Helper:
                     nxt = queue._queue[0]  # peek: drop this move if another move is already waiting
                     if nxt and nxt.get("op") == "move":
                         continue
-                t0 = time.monotonic()
-                try:
-                    extra = await self.handle(msg) or {}
-                    reply = {"id": msg.get("id"), "ok": True, "ms": round((time.monotonic() - t0) * 1000, 2), **extra}
-                except Exception as e:  # report and keep serving
-                    log.warning("op %s failed: %s", msg.get("op"), e)
-                    reply = {"id": msg.get("id"), "ok": False, "error": str(e) or type(e).__name__}
-                if msg.get("id") is not None:
-                    writer.write((json.dumps(reply) + "\n").encode())
-                    await writer.drain()
+                if msg.get("op") == "display":  # asked every few seconds: touches and keys don't wait for the answer
+                    task = asyncio.create_task(answer(msg, display()))
+                    asking.add(task)
+                    task.add_done_callback(asking.discard)
+                    continue
+                await answer(msg, self.handle(msg))
+                await writer.drain()
         finally:
             reading.cancel()
+            for task in asking:
+                task.cancel()
             with contextlib.suppress(Exception):
                 await self.release_shift()
             writer.close()

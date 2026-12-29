@@ -184,7 +184,7 @@ enum CoreDevice {
         let connection = try device.open("com.apple.coredevice.deviceinfo")
         defer { connection.close() }
         let output = try invoke(connection, feature: "com.apple.coredevice.feature.getdisplayinfo")
-        guard case .array(let displays)? = output["displays"] else { return "rot0" }
+        guard case .array(let displays)? = output["displays"] else { throw NativeError("the iPhone listed no displays") }
         let main = displays.first(where: { $0["displayId"]?.uint == 1 }) ?? displays.first
         let current = main?["currentOrientation"]?.string ?? "rot0"
         let native = main?["nativeOrientation"]?.string ?? "rot0"

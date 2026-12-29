@@ -98,6 +98,10 @@ final class RemoteControl {
     // Native / touch helper backend
     private var helper: ControlBackend?
     private var helperStarting = false
+    /// Told when it isn't wanted any more: it may be waiting its turn to load the developer tools.
+    private var startingControl: NativeControl?
+    /// The control that's starting has said something about loading the developer tools.
+    private var loadingTools = false
     /// Bumped by `stop()`, so a start that was still under way when control stopped or switched engine is dropped.
     private var generation = 0
     private var touchIsDown = false
@@ -187,9 +191,40 @@ final class RemoteControl {
     }
 
     /// Call when the mirrored video changes size (the phone rotated), so touches map to the new orientation.
-    func screenGeometryChanged() {
+    func screenGeometryChanged(landscape: Bool) {
         needsSizeRefresh = true
+        pictureIsLandscape = landscape
+        orientationTries = 6
+        askOrientation()
+    }
+
+    private var pictureIsLandscape = false
+    /// The picture can turn without changing shape: from one landscape to the other, and an iPad any way up.
+    var turnsUnnoticed = false
+    private var orientationTries = 0
+    private var orientationRetry: Task<Void, Never>?
+
+    private func askOrientation() {
+        orientationRetry?.cancel()
         helper?.send(["op": "display"], kind: "display")
+    }
+
+    /// Right after it turns, the iPhone can still give the old answer. One that doesn't fit the picture's shape is asked
+    /// for again, for about 3 seconds.
+    private func orientationReplied(_ reply: [String: Any]) {
+        let turn = reply["orientation"] as? String
+        if let turn, ["rot90", "rot270"].contains(turn) == pictureIsLandscape { orientationTries = 0; return }
+        guard orientationTries > 0 else { return }
+        orientationTries -= 1
+        if orientationTries == 0 {
+            Log.error("control: the iPhone says \(turn ?? reply["error"] as? String ?? "nothing") while its picture is \(pictureIsLandscape ? "landscape" : "portrait")")
+            return
+        }
+        orientationRetry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.helper?.send(["op": "display"], kind: "display")
+        }
     }
 
     private func start() {
@@ -199,6 +234,7 @@ final class RemoteControl {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.checkConnection()
+                if self.state.isReady, self.turnsUnnoticed, !self.touchIsDown, !self.pinchIsDown { self.askOrientation() }
                 let wait: UInt64 = self.state.isReady ? 5 : (self.failures > 3 ? 20 : 3)
                 try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
             }
@@ -213,6 +249,7 @@ final class RemoteControl {
         client = nil
         helper?.onExit = nil
         helper?.stop(); helper = nil
+        startingControl?.stop(); startingControl = nil
         helperStarting = false
         tooOld = nil
         generation += 1
@@ -269,7 +306,13 @@ final class RemoteControl {
         while !candidates.isEmpty {
             let helper = candidates.removeFirst()
             helper.onReply = { [weak self] kind, ms, reply in self?.helperReplied(kind: kind, ms: ms, reply: reply) }
-            (helper as? NativeControl)?.onStatus = { [weak self] text in self?.onToast?(text) }
+            loadingTools = false
+            startingControl = helper as? NativeControl
+            (helper as? NativeControl)?.onStatus = { [weak self] text in
+                guard let self, self.generation == startedIn else { return }   // control was turned off meanwhile
+                self.loadingTools = true
+                self.onToast?(text)
+            }
             helper.onExit = { [weak self] reason in
                 guard let self, self.helper === helper else { return }
                 self.helper = nil
@@ -281,6 +324,7 @@ final class RemoteControl {
             do {
                 try await helper.start(udid: udid)
                 guard generation == startedIn else { helper.stop(); return }   // stopped or switched meanwhile
+                startingControl = nil
                 guard enabled else { helper.stop(); helperStarting = false; return }
                 self.helper = helper
                 failures = 0
@@ -295,6 +339,7 @@ final class RemoteControl {
                 helper.onExit = nil
                 helper.stop()
                 guard generation == startedIn else { return }   // stopped or switched meanwhile: not ours to report
+                startingControl = nil
                 if error.localizedDescription.hasPrefix("TOOOLD ") {
                     let why = Self.friendly(error.localizedDescription)
                     Log.error("control: \(why)")
@@ -315,6 +360,8 @@ final class RemoteControl {
                 Log.error("touch control failed: \(error.localizedDescription)")
                 let missing = (error as? TouchHelper.HelperError)?.notInstalled ?? false
                 if enabled { state = .helperNotRunning(Self.friendly(error.localizedDescription)) }
+                // "Loading Apple's developer tools" was the last thing said: say how that ended, or it looks stuck.
+                if loadingTools, enabled, !error.localizedDescription.hasPrefix("DEVMODE") { hintNotReady() }
                 if missing, !helperMissing { helperMissing = true; onHelperMissing?() }
                 if !missing { helperMissing = false }
                 if error.localizedDescription.hasPrefix("DEVMODE"), enabled, !toldAboutDeveloperMode {
@@ -328,6 +375,7 @@ final class RemoteControl {
     }
 
     private func helperReplied(kind: String, ms: Double, reply: [String: Any]) {
+        if kind == "display" { orientationReplied(reply); return }
         if reply["ok"] as? Bool == false {
             let message = reply["error"] as? String ?? "unknown error"
             Log.error("helper \(kind) failed: \(message)")
@@ -337,7 +385,6 @@ final class RemoteControl {
         if let skipped = reply["skipped"] as? String, !skipped.isEmpty {
             onToast?("Couldn't type \"\(skipped)\" directly. Use ⌘V to send it through the iPhone's clipboard.")
         }
-        if kind == "display" { return }
         stats.record(kind, ms: ms)
     }
 

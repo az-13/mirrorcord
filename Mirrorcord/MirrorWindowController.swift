@@ -32,9 +32,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// A twin frosted squircle tucked into the top-left behind the window buttons, so the controls read as a matching
     /// pair of islands (this and the bottom bar) rather than bare dots on the picture. Fades with the bar.
     private let topChrome = NSVisualEffectView()
+    /// Makes the top of an iPad's picture touch the iPad instead of moving the window (see updateTopTouches).
+    private let topTouches = TopTouchStrip()
     private let bar = PhoneBar()
     /// Only there when control needs attention (off, connecting, failed): nothing shows when all is well.
     private var controlButton: BarButton!
+    private var sizeButton: BarButton!
     private var phoneButtons: [BarButton] = []
     private var barShown = true
     private var pointerInside = false
@@ -220,6 +223,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         chrome.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(chrome)
 
+        topTouches.isHidden = true
+        mirror.onLiveChange = { [weak self] in self?.updateTopTouches() }
+        topTouches.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(topTouches)
+
         // The matching top-left island, behind the traffic lights: same frosted glass and squircle corners, its own
         // top-left corner following the window's rounded corner (the content view clips it), the others squircle.
         topChrome.blendingMode = .withinWindow
@@ -246,6 +254,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // One centred row inside the floating island: Home, App Switcher, iPhone Size. The control button is the last
         // item but stays collapsed out of the stack while control just works (like Apple showing nothing), so the
         // everyday island reads as just the three — and the glass hugs whatever is showing.
+        sizeButton = fit
         let controls = NSStackView(views: [home, switcher, fit, controlButton])
         controls.orientation = .horizontal
         controls.spacing = 9   // iPhone Mirroring's toolbar item spacing
@@ -279,6 +288,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             topChrome.topAnchor.constraint(equalTo: content.topAnchor, constant: 3),
             topChrome.widthAnchor.constraint(equalToConstant: 74),
             topChrome.heightAnchor.constraint(equalToConstant: Self.barHeight),
+            // Right of the traffic lights' island, which still moves the window. Taller than any title bar: that does no harm.
+            topTouches.leadingAnchor.constraint(equalTo: topChrome.trailingAnchor),
+            topTouches.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            topTouches.topAnchor.constraint(equalTo: content.topAnchor),
+            topTouches.heightAnchor.constraint(equalToConstant: 60),
         ])
         refreshControlUI()
         layoutTrafficLights()
@@ -499,6 +513,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             self?.mirror.deviceInfo = info
             self?.updateTitle()
             self?.updateCorners()   // the model decides how round the corners are
+            self?.refreshControlUI()   // and whether it's called an iPad
         }
         let probe = remote.probe
         capture.onFrame = { time, buffer in probe.frame(at: time, buffer: buffer) }
@@ -562,8 +577,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         } else {
             sizeWindow(keepLongSide: oldLong)
         }
+        remote.turnsUnnoticed = size.width > size.height || mirror.spec.kind == .pad
         if rotated {
-            remote.screenGeometryChanged()
+            remote.screenGeometryChanged(landscape: size.width > size.height)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.mirror.unfreeze() }
         }
     }
@@ -637,6 +653,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             window?.makeFirstResponder(mirror)
             remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
             noteLiveSession()
+            if !capture.hasPicture { mirror.toast("No picture yet. Wake the iPhone or iPad and unlock it.") }
         case .failed(let message):
             mirror.isLive = false
             mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to iPhone",
@@ -1121,6 +1138,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         AirDropRadio.shared.resumeBeforeQuit()
     }
 
+    /// An iPad's status bar is so thin that all of it lies under the window's title bar, so a pull from the top moved the
+    /// window. An iPhone's reaches further down, and there the top of the window stays a place to drag it by.
+    private func updateTopTouches() {
+        topTouches.isHidden = !(mirror.isLive && mirror.spec.kind == .pad)
+    }
+
     private func refreshControlUI() {
         guard controlButton != nil else { return }
         let state = remote.state
@@ -1137,6 +1160,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         }
         if installer.isRunning { (color, tip) = (.systemYellow, "Setting up the Python engine: \(installer.currentStep ?? "starting…")") }
         else if remote.helperMissing { tip = "The Python engine isn't set up yet. Click to set it up." }
+        tip = tip.forDevice
+        sizeButton.toolTip = "iPhone Size (⌘9)".forDevice
+        updateTopTouches()
         controlButton.tint = color
         controlButton.image = NSImage(systemSymbolName: state == .off ? "hand.tap" : "hand.tap.fill", accessibilityDescription: tip)
         controlButton.toolTip = tip
@@ -1181,6 +1207,15 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     @objc func choosePadClock(_ sender: NSMenuItem) {
         guard let choice = (sender.representedObject as? String).flatMap(PadClock.init) else { return }
         UserDefaults.standard.set(choice.rawValue, forKey: PadClock.key)
+    }
+
+    @objc func choosePhoneClock(_ sender: NSMenuItem) {
+        guard let choice = (sender.representedObject as? String).flatMap(PadClock.init) else { return }
+        UserDefaults.standard.set(choice.rawValue, forKey: PhoneClock.clockKey)
+    }
+
+    @objc func togglePhonePercentage() {
+        UserDefaults.standard.set(PhoneClock.showsPercentage, forKey: PhoneClock.hidesPercentageKey)
     }
 
     @objc func togglePadDate() {
@@ -1364,7 +1399,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func explainDeveloperMode() {
         guard let window, window.attachedSheet == nil else { return }
         let alert = NSAlert()
-        alert.messageText = "Turn on Developer Mode on your iPhone"
+        alert.messageText = "Turn on Developer Mode on your iPhone".forDevice
         alert.informativeText = """
         Touch control uses the iPhone's developer features, which are off until you switch them on:
 
@@ -1373,7 +1408,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         3. Tap Restart. After the restart, unlock the iPhone and tap Turn On.
 
         Mirrorcord connects by itself once that's done. The picture keeps working in the meantime.
-        """
+        """.forDevice
         alert.addButton(withTitle: "OK")
         alert.beginSheetModal(for: window)
     }
@@ -1392,7 +1427,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             do. The Python engine is on right now.
 
             Switch to the Native engine to pinch and zoom with the trackpad.
-            """
+            """.forDevice
             alert.addButton(withTitle: "Use Native Engine")
             alert.addButton(withTitle: "Not Now").keyEquivalent = "\u{1b}"
             alert.beginSheetModal(for: window) { [weak self] response in
@@ -1405,7 +1440,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             them.
 
             Mirrorcord's built-in Native engine can: turn off the wdaURL setting to use it.
-            """
+            """.forDevice
             alert.addButton(withTitle: "OK")
             alert.beginSheetModal(for: window)
         }
@@ -1426,7 +1461,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
-        let url = desktop.appendingPathComponent("iPhone Screenshot \(formatter.string(from: Date())).png")
+        let url = desktop.appendingPathComponent("iPhone Screenshot \(formatter.string(from: Date())).png".forDevice)
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(dest, image, nil)
         if CGImageDestinationFinalize(dest) {
@@ -1441,9 +1476,9 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     @objc func showLatency() {
         let alert = NSAlert()
         alert.messageText = "How fast is control?"
-        alert.informativeText = remote.stats.report()
+        alert.informativeText = (remote.stats.report()
             + "\n\nTimes are measured on this Mac. \"Tap -> screen changes\" is the full trip: your click goes to the iPhone, "
-            + "the iPhone redraws, and the new picture arrives here."
+            + "the iPhone redraws, and the new picture arrives here.").forDevice
         alert.addButton(withTitle: "OK")
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
@@ -1482,8 +1517,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     func validate(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(toggleKeepOnTop): item.state = keepOnTop ? .on : .off
-        case #selector(toggleControl): item.state = controlEnabled ? .on : .off
-        case #selector(toggleSound): item.state = soundMuted ? .on : .off
+        case #selector(toggleControl): item.title = "Control iPhone".forDevice; item.state = controlEnabled ? .on : .off
+        case #selector(toggleSound): item.title = "Mute iPhone Sound on Mac".forDevice; item.state = soundMuted ? .on : .off
         case #selector(toggleShowClicks): item.state = mirror.showsClicks ? .on : .off
         case #selector(toggleRealStatusBar): item.state = mirror.showsRealStatusBar ? .on : .off
         // Only an iPad on the cable has its bar painted this way.
@@ -1493,6 +1528,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case #selector(togglePadDate):
             item.state = UserDefaults.standard.bool(forKey: PadClock.hidesDateKey) ? .off : .on
             return source == .cable && mirror.showsRealStatusBar && mirror.spec.kind == .pad
+        case #selector(choosePhoneClock(_:)):
+            item.state = item.representedObject as? String == PhoneClock.clock.rawValue ? .on : .off
+            return source == .cable && mirror.showsRealStatusBar && mirror.spec.kind == .phone
+        case #selector(togglePhonePercentage):
+            item.state = PhoneClock.showsPercentage ? .on : .off
+            return source == .cable && mirror.showsRealStatusBar && mirror.spec.kind == .phone
         case #selector(useNativeEngine): item.state = RemoteControl.Engine.current == .native ? .on : .off
         case #selector(usePythonEngine): item.state = RemoteControl.Engine.current == .python ? .on : .off
         case #selector(pressHome), #selector(openAppSwitcher), #selector(volumeUp), #selector(volumeDown), #selector(lockPhone),

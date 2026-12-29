@@ -12,6 +12,11 @@ import Foundation
 enum DeveloperImage {
     typealias Status = (String) -> Void
 
+    /// Held while the image is being loaded, over the cable or Wi-Fi. Turning control off and on, or switching between the
+    /// two, starts anew while the last load still runs, and the new one would take the image the last one just loaded for
+    /// another app's, and unload it.
+    static let loading = NSLock()
+
     static let mirror = "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/"
 
     /// Loads the image onto the iPhone. `status` gets short progress lines for the person waiting. `dryRun` (for
@@ -41,6 +46,7 @@ enum DeveloperImage {
                 }
                 let features = device.discovery.features(of: Cryptexd.serviceName)
                 let useCryptex = major >= 27 && device.has(Cryptexd.serviceName) && (features.isEmpty || features.contains("CryptexInstall"))
+                Log.info("developer image: iOS \(version), through \(useCryptex ? "cryptexd" : "the image mounter"), attempt \(attempt)")
                 if useCryptex { try mountCryptex(device, dryRun: dryRun, sent: &sentCryptex, status: status) }
                 else { try mountPersonalizedImage(device, dryRun: dryRun, status: status) }
                 return
@@ -237,9 +243,12 @@ enum DeveloperImage {
         status("Loading Apple's developer tools onto the iPhone…")
         let ack = try mounter.request(["Command": "ReceiveBytes", "ImageType": "Personalized", "ImageSize": image.count, "ImageSignature": ticket])
         guard ack["Status"] as? String == "ReceiveBytesAck" else { throw NativeError("the iPhone refused the developer tools: \(ack)") }
+        Log.info("developer image: sending \(image.count) bytes")
         try mounter.send(image)
+        Log.info("developer image: sent, waiting for the iPhone to confirm")
         let received = try mounter.receive()
         guard received["Status"] as? String == "Complete" else { throw NativeError("the iPhone didn't take the developer tools: \(received)") }
+        Log.info("developer image: the iPhone has it; mounting")
         let mounted = try mounter.request(["Command": "MountImage", "ImageType": "Personalized", "ImageSignature": ticket, "ImageTrustCache": trustCache])
         guard mounted["Status"] as? String == "Complete" else {
             let detail = mounted["DetailedError"] as? String ?? "\(mounted)"
@@ -478,6 +487,7 @@ final class Cryptexd {
         defer { connection.close() }
         try connection.send(.dict([("routine", .string("install")), ("argv", .dict(argv))]), wantingReply: true)
         for (i, (_, bytes)) in files.enumerated() { try connection.sendFile(transferID: UInt64(i + 1), bytes) }
+        Log.info("developer image: sent, waiting for cryptexd to confirm")
         let reply: XPC
         do { reply = try connection.receive(timeout: 90) } catch {
             throw NativeError("the iPhone didn't confirm loading the developer tools (\(error))",
@@ -578,7 +588,7 @@ enum HTTP {
     static func send(_ request: URLRequest) throws -> Data {
         let done = DispatchSemaphore(value: 0)
         var result: Result<Data, Error> = .failure(NativeError("no answer"))
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
             if let error {
                 result = .failure(error)
             } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {
@@ -587,8 +597,14 @@ enum HTTP {
                 result = .success(data ?? Data())
             }
             done.signal()
-        }.resume()
-        done.wait()
+        }
+        task.resume()
+        // The request's own limit starts again with every byte, so a trickle would go on for days.
+        if done.wait(timeout: .now() + 900) == .timedOut {
+            task.cancel()
+            done.wait()
+            throw NativeError("\(request.url?.host ?? "the server") is too slow")
+        }
         return try result.get()
     }
 }

@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let onboarding { onboarding.window?.makeKeyAndOrderFront(nil); return }
         let main = windowController!
         let controller = OnboardingWindowController()
-        controller.phoneStatus = { main.connectionSummary }
+        controller.phoneStatus = { let (text, color) = main.connectionSummary; return (text.forDevice, color) }
         controller.onConnectPage = { connection in main.use(connection) }
         controller.onFinish = { [weak self] engine, connection in
             main.use(connection)
@@ -158,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         submenu("Window", [
             item("Keep on Top", #selector(MirrorWindowController.toggleKeepOnTop), "t", [.command, .option]),
             item("Show Real Time and Battery", #selector(MirrorWindowController.toggleRealStatusBar)),
+            phoneBarMenu(),
             padClockMenu(),
             item("Show Clicks", #selector(MirrorWindowController.toggleShowClicks)),
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
@@ -186,6 +187,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Show Date", action: #selector(MirrorWindowController.togglePadDate), keyEquivalent: ""))
+        holder.submenu = menu
+        return holder
+    }
+
+    /// The same for an iPhone, whose settings don't show in the picture (see PhoneClock).
+    private func phoneBarMenu() -> NSMenuItem {
+        let holder = NSMenuItem(title: "iPhone Status Bar", action: nil, keyEquivalent: "")
+        let menu = NSMenu(title: "iPhone Status Bar")
+        for (title, clock) in [("Match the iPhone", PadClock.automatic), ("24-Hour Time", .twentyFour), ("12-Hour Time", .twelve)] {
+            let item = NSMenuItem(title: title, action: #selector(MirrorWindowController.choosePhoneClock(_:)), keyEquivalent: "")
+            item.representedObject = clock.rawValue
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Show Battery Percentage", action: #selector(MirrorWindowController.togglePhonePercentage), keyEquivalent: ""))
         holder.submenu = menu
         return holder
     }
