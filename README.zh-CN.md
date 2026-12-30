@@ -104,7 +104,7 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 | 把 Apple 的开发者工具加载到 iPhone（第一次，或 iOS 更新后） | 已内置在 App 里。每一步都有时间限制，失败时 Mirrorcord 会自动再试一次。从 2.0.2 起，用线并使用 Native 引擎时，它会告诉你还在加载，失败时也会说明原因。在手机上测试到了 Apple 签名这一步；最后的加载目前只用 Python 引擎和模拟的 iPhone 测试过。 |
 | iPhone 的声音在 Mac 上播放、静音 | 可用 |
 | 旋转、窗口置顶、截图到桌面 | 已实现。**横屏**下的触控在 iPad Pro 11 英寸上可用（两个方向都测试过），还没有在 iPhone 上测试过。 |
-| iPad | 触控、窗口形状、App 切换器，以及真实的时间、日期和电量，在 iPad Pro 11 英寸（iPadOS 26.7.5）上用线时**可用**。2.0.2 修复了在那台 iPad 上发现的状态栏、旋转和从顶部边缘滑动的问题；这些修复目前只用模拟的画面和设备测试过。Wi-Fi（需要 iPadOS 27 或更高版本）还没有在 iPad 上测试过。 |
+| iPad | 触控、窗口形状、App 切换器，以及真实的时间、日期和电量，在 iPad Pro 11 英寸（iPadOS 26.7.5）上用线时**可用**。从 2.0.2 起，旋转 iPad 和从顶部边缘滑动也**可用**。Wi-Fi（需要 iPadOS 27 或更高版本）还没有在 iPad 上测试过。 |
 | 签名 | 使用自己的自签名证书（不含任何个人姓名），没有经过 Apple 公证。从 1.2.2 起，更新后 macOS 会保留摄像头和麦克风权限。第一次怎么打开见“安装”。 |
 
 我自己只用上面那部 iPhone 和那台 Mac 测试。其他人反馈能用的有：iPhone 15 Pro Max（用线、Wi-Fi 和控制）、
@@ -194,7 +194,8 @@ iPhone Size ⌘9 · 音量 ⌘↑ / ⌘↓ · 锁屏 ⌘L · 截图 ⌘S · 粘�
 9:41、满格电量。Mac 上没有办法关掉它，所以 Mirrorcord 把它盖掉：通过 USB 读取手机真实的时钟和电量
 （和访达用的是同一个配对连接，不需要开发者模式），在每一帧显示之前重新画上去，字重和电池形状都照着
 它替换掉的那个 9:41 来。大约占用一个 CPU 核心的 5%，不增加延迟。信号和 Wi-Fi 仍然是满格：iPhone 不会通过
-USB 提供这些信息。Window > Show Real Time and Battery 可以切换回 iOS 的 9:41。有些 iPhone 不会告诉 Mac
+USB 提供这些信息。锁定屏幕和通知中心的大时钟通过 USB 时仍然显示 iOS 的 9:41 和 1 月 9 日：它直接叠在墙纸上，
+字体和颜色由你选择，所以没办法干净地重画。Window > Show Real Time and Battery 可以把状态栏切换回 iOS 的 9:41。有些 iPhone 不会告诉 Mac
 自己用的是不是 24 小时制；电池百分比有没有打开，则所有 iPhone 都不会告诉 Mac。这两项可以在
 Window > iPhone Status Bar 里设置。
 在 iPad 上，Mirrorcord 还会把日期画回去；如果时间或日期不对，可以在 Window > iPad Status Bar 里设置。通过 Wi-Fi 时，iPhone 自己

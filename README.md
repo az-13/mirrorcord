@@ -107,7 +107,7 @@ Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15
 | Loading Apple's developer tools onto the iPhone (first time, or after an iOS update) | Built into the app. Every step has a time limit, and Mirrorcord tries once more by itself. Since 2.0.2, over the cable with the Native engine, it says when it's still loading, and what went wrong if it fails. Tested on the phone up to Apple's signature; the final load is tested only with the Python engine and with a simulated iPhone so far. |
 | iPhone sound on the Mac, mute | Works |
 | Rotation, keep-on-top, screenshot to Desktop | Built. Touches in **landscape** work on an iPad Pro 11-inch, both ways round; not yet tested on an iPhone. |
-| iPad | Touch, the window's shape, the App Switcher, and the real time, date and battery **work** on an iPad Pro 11-inch (iPadOS 26.7.5) over the cable. 2.0.2 fixes what was still wrong there with the status bar, turning the iPad and swipes from its top edge; those fixes are tested only with simulated pictures and devices so far. Wi-Fi (iPadOS 27 or later) isn't tested on an iPad yet. |
+| iPad | Touch, the window's shape, the App Switcher, and the real time, date and battery **work** on an iPad Pro 11-inch (iPadOS 26.7.5) over the cable. So do turning it and swipes from its top edge, since 2.0.2. Wi-Fi (iPadOS 27 or later) isn't tested on an iPad yet. |
 | Signature | Its own self-signed certificate (no personal name), not notarized. macOS keeps the Camera and Microphone permission across updates from 1.2.2 on. See "Install" for how to open it the first time. |
 
 I test on the one iPhone and one Mac above. Other people have reported it working with an iPhone 15 Pro Max (cable,
@@ -206,7 +206,9 @@ status bar: 9:41, full battery. Nothing on the Mac can switch that off, so Mirro
 phone's real clock and battery over USB (the same paired connection Finder uses; no Developer Mode needed) and redraws
 them into each frame before it is shown, copying iOS's own font weight and battery shape from the 9:41 it replaces.
 It costs about 5% of one CPU core and no delay. Signal and Wi-Fi stay at full bars: the iPhone doesn't share those
-over USB. Window > Show Real Time and Battery switches back to iOS's 9:41. Some iPhones don't tell the Mac whether they use
+over USB. The big clock on the Lock Screen and in Notification Center keeps iOS's 9:41 and 9 January over USB: it stands
+right on the wallpaper, in a font and colour of your choice, so it can't be repainted cleanly.
+Window > Show Real Time and Battery switches back to iOS's 9:41 in the status bar. Some iPhones don't tell the Mac whether they use
 24-hour time, and none say whether the battery percentage is on: set both in Window > iPhone Status Bar. On an iPad,
 Mirrorcord also puts the date back; if the time or date comes out wrong there, set it in Window > iPad Status Bar. Over Wi-Fi the iPhone sends its real
 status bar itself, signal included, so the time and battery aren't repainted. On iPhones with a Home button,

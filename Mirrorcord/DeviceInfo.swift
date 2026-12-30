@@ -32,9 +32,9 @@ final class DeviceInfoMonitor {
     private let queue = DispatchQueue(label: "io.github.az-13.mirrorcord.deviceinfo", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var udid: String?
-    private var captured = false
-    /// The UDID of the device on screen once it's found: from then on it's that one, whatever else is plugged in.
-    private var resolved: String?
+    private var screen: ScreenDevice?
+    /// The device on screen once it's found: from then on it's that one, whatever else is plugged in.
+    private var resolved: USBMux.Device?
     private var info = DeviceInfo()
     private var haveBasics = false
     private var ticks = 0
@@ -42,15 +42,25 @@ final class DeviceInfoMonitor {
     /// Reads the model and settings again at the next poll (after "Show this iPhone when on Wi-Fi" was turned on).
     func refreshBasics() { queue.async { [self] in haveBasics = false } }
 
-    /// Starts watching the device with this UDID. `captured`: it's the capture device's unique ID, which on an iPad may
-    /// not be the UDID (see USBMux.captured). Safe to call again.
-    func start(udid: String, captured: Bool = false) {
+    /// Starts watching the device whose screen is captured, once it's clear which one that is. Safe to call again.
+    func start(screen: ScreenDevice) { start(udid: screen.uniqueID, screen: screen) }
+
+    /// Starts watching the device with this UDID. Safe to call again.
+    func start(udid: String) { start(udid: udid, screen: nil) }
+
+    private func start(udid: String, screen: ScreenDevice?) {
         let wanted = RemoteControl.normalize(udid)
         queue.async { [self] in
-            guard self.udid != wanted || timer == nil else { return }
+            if self.udid == wanted, timer != nil, let screen, self.screen != nil, resolved.map(screen.canBe) ?? true {
+                // The same one, and now there's a picture as well, which can tell which of several devices it is.
+                self.screen = screen
+                if resolved == nil { poll() }
+                return
+            }
+            guard self.udid != wanted || self.screen != screen || timer == nil else { return }
             stopOnQueue()
             self.udid = wanted
-            self.captured = captured
+            self.screen = screen
             resolved = nil
             info = DeviceInfo()
             DispatchQueue.main.async { [weak self] in self?.onUpdate?(nil) }   // the last device's no longer holds
@@ -85,11 +95,12 @@ final class DeviceInfoMonitor {
         do {
             let devices = (try? USBMux.listDevices()) ?? []
             let lockdown: Lockdown
-            if captured, resolved == nil {
-                resolved = USBMux.captured(uniqueID: udid, among: devices)?.udid
+            if let screen, resolved == nil {
+                resolved = screen.find(among: devices)
                 if resolved == nil, ticks == 1 { Log.info("device info: \(devices.count) devices, and none is surely the one on screen") }
             }
-            let wanted = RemoteControl.normalize(resolved ?? udid)
+            // The screen's own ID is no use here when it isn't a UDID: then it's better to know nothing than another device's.
+            let wanted = RemoteControl.normalize(resolved?.udid ?? udid)
             if let device = devices.first(where: { RemoteControl.normalize($0.udid) == wanted && $0.connectionType == "USB" }) {
                 lockdown = try Lockdown(device: device)
             } else if let wireless = wirelessLockdown?() {

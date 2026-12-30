@@ -32,6 +32,11 @@ final class ScreenCapture: NSObject {
     private(set) var videoSize: CGSize = .zero
     private(set) var deviceName: String?
     private(set) var deviceUniqueID: String?
+    /// Which device the picture is of, with its shape from the last frame.
+    var screenDevice: ScreenDevice? {
+        bufferLock.lock(); let size = lastFrameSize; bufferLock.unlock()
+        return deviceUniqueID.map { ScreenDevice(uniqueID: $0, name: deviceName, isLong: ScreenDevice.isLong(size)) }
+    }
 
     /// On hold while Wi-Fi is the chosen connection: the cable's screen device is let go and not picked up again.
     var onHold = false {

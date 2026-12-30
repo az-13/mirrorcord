@@ -19,7 +19,8 @@ final class NativeDevice {
     convenience init(udid: String? = nil, revealDeveloperMode: Bool = false) throws {
         let started = Date()
         let usb = try USBMux.listDevices().filter { $0.connectionType == "USB" }
-        guard let device = udid.map({ USBMux.captured(uniqueID: $0, among: usb) }) ?? usb.first else {
+        let wanted = udid.map(RemoteControl.normalize)
+        guard let device = usb.first(where: { wanted == nil || RemoteControl.normalize($0.udid) == wanted }) else {
             throw NativeError("no iPhone on USB: plug it in and unlock it")
         }
         try self.init(lockdown: try Lockdown(device: device), revealDeveloperMode: revealDeveloperMode,

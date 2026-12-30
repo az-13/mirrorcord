@@ -16,7 +16,9 @@
 		162935E59832FEAE6C294EB8 /* WiFiFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2BFF466538295FFB403CF /* WiFiFinder.swift */; };
 		166E8C0371A37BB519D86E7A /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA0D8980F86DBB334648DAB /* Log.swift */; };
 		306EDDEC71F51EA89EB78325 /* DeveloperImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCF4FAEA67157A5CEEDCBE0 /* DeveloperImage.swift */; };
+		3626C0C7A078422CBA4D0A63 /* MovingStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24255AA8C99782F358EEA31 /* MovingStatusBar.swift */; };
 		38F9D29237236303FBBB0FBA /* Heartbeat.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */; };
+		3B72C0A199CCD3E01911F7FA /* ScreenDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED3DC0FCC4E9CF2E05F9827 /* ScreenDevice.swift */; };
 		457275ACC0CBC805AAFADA22 /* Lockdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7586D70D0661E96740FA1EF /* Lockdown.swift */; };
 		47B1360EDF504A2B6AB67394 /* TouchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */; };
 		4CB69A5DDE0C36D9BBDF91D2 /* WirelessSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49E96AEA11675A14B9D8615 /* WirelessSession.swift */; };
@@ -75,6 +77,7 @@
 		973A0B4661F50E36FF9097BE /* SharingBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingBar.swift; sourceTree = "<group>"; };
 		9CE52099EA03F2D1587A0670 /* Mirrorcord.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mirrorcord.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDAClient.swift; sourceTree = "<group>"; };
+		9ED3DC0FCC4E9CF2E05F9827 /* ScreenDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenDevice.swift; sourceTree = "<group>"; };
 		A504F85F4E369D64D64C4A47 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
 		A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortForwarder.swift; sourceTree = "<group>"; };
 		A741A8E56EE8FAC2B9D1854F /* RemoteXPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteXPC.swift; sourceTree = "<group>"; };
@@ -87,6 +90,7 @@
 		CD96B82C9EFB23E0240A6A9B /* DeadKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeadKeys.swift; sourceTree = "<group>"; };
 		CEA7CDAD2D4A9D4719155B87 /* Heartbeat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Heartbeat.swift; sourceTree = "<group>"; };
 		D0827B37B31435D85AFE3169 /* XPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPC.swift; sourceTree = "<group>"; };
+		D24255AA8C99782F358EEA31 /* MovingStatusBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovingStatusBar.swift; sourceTree = "<group>"; };
 		D2624E248581658D4598338E /* TLSStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSStream.swift; sourceTree = "<group>"; };
 		D5EA0C0A4B7626DC89497A3E /* AirDropRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirDropRadio.swift; sourceTree = "<group>"; };
 		E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindowController.swift; sourceTree = "<group>"; };
@@ -144,6 +148,7 @@
 				2A7FC95F2D4F1997FB235E12 /* NativeControl.swift */,
 				A55EF7832C8F59BA23CE8BA0 /* PortForwarder.swift */,
 				FB3BD1265A15AD7A69A3CA4D /* RemoteControl.swift */,
+				9ED3DC0FCC4E9CF2E05F9827 /* ScreenDevice.swift */,
 				AC3DDA105DDB83187FE8B495 /* TouchHelper.swift */,
 				1F8B81409029A6E85705AD59 /* USBMux.swift */,
 				9E9FCDBD4C0F69021715ADB9 /* WDAClient.swift */,
@@ -164,6 +169,7 @@
 				6AA0D8980F86DBB334648DAB /* Log.swift */,
 				C80166F59940B0EC726A8E32 /* MirrorView.swift */,
 				E60A6FB0DC72A686BD58346A /* MirrorWindowController.swift */,
+				D24255AA8C99782F358EEA31 /* MovingStatusBar.swift */,
 				04D1C0747650803D6236CD7D /* Onboarding.swift */,
 				0C50420D7FD60CB7F0DA5A8F /* PadStatusBar.swift */,
 				8694FE11ADDF210085C949B1 /* PhoneLook.swift */,
@@ -285,6 +291,7 @@
 				166E8C0371A37BB519D86E7A /* Log.swift in Sources */,
 				898EFB2A828D43D27FDF9B75 /* MirrorView.swift in Sources */,
 				03906269128C7B5EACCEDAA0 /* MirrorWindowController.swift in Sources */,
+				3626C0C7A078422CBA4D0A63 /* MovingStatusBar.swift in Sources */,
 				B49F87A96668FAE4AD51852B /* NativeControl.swift in Sources */,
 				591E4B35AAF5B96B77EE5C93 /* NativeTouch.swift in Sources */,
 				6C5E6D8E53381114E3EF9771 /* OfferSheet.swift in Sources */,
@@ -295,6 +302,7 @@
 				6E7C0142EC533C2C4226B916 /* RemoteControl.swift in Sources */,
 				0326F26E2B2F8B550808BD94 /* RemoteXPC.swift in Sources */,
 				EA04D2D1F6B1BBC1429CCEC4 /* ScreenCapture.swift in Sources */,
+				3B72C0A199CCD3E01911F7FA /* ScreenDevice.swift in Sources */,
 				76565495469D5DB674574F8B /* SharingBar.swift in Sources */,
 				04184B393D125BBD4DB66C1C /* StatusBarPainter.swift in Sources */,
 				E819F77EFE153E7F27188348 /* TLSStream.swift in Sources */,

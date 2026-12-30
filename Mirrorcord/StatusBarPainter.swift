@@ -97,6 +97,10 @@ final class StatusBarPainter {
     private func now() -> CFTimeInterval { CACurrentMediaTime() }
     private var timeSprite: Sprite?
     private var batterySprite: Sprite?
+    /// For the moment in which an app opens or closes, and when the time and the battery were last where they belong.
+    private var moving: MovingStatusBar?
+    private var framesWithout = 0   // the bar in its place
+    private var timeInPlace: CFTimeInterval = 0, batteryInPlace: CFTimeInterval = 0
 
     /// Called on the capture's frame queue for every frame, before it is shown.
     func paint(_ sampleBuffer: CMSampleBuffer) {
@@ -123,7 +127,7 @@ final class StatusBarPainter {
         let key = "\(frame.width)x\(frame.height) \(geometry.width)"
         if key != learnedFor {
             learnedFor = key; learnedTime = nil; learnedBattery = nil; timeStyle = nil; timeReading = nil
-            timeSprite = nil; batterySprite = nil
+            timeSprite = nil; batterySprite = nil; moving = nil
         }
         let k = CGFloat(frame.width) / geometry.width   // pixels per point
         pixelsPerPoint = k
@@ -131,7 +135,9 @@ final class StatusBarPainter {
 
         // Time
         let timeBox = frame.pixelRect(geometry.timeSearch, scale: k)
-        if let found = frame.find(in: timeBox, gap: Int(2.5 * k), pick: geometry.timeIsLeftmostItem ? .leftmost : .all) {
+        var timeInk: Int?
+        let timeFound = frame.find(in: timeBox, gap: Int(2.5 * k), pick: geometry.timeIsLeftmostItem ? .leftmost : .all)
+        if let found = timeFound {
             let expected = geometry.digitHeight * k
             let plausible = Double(found.rect.height) > Double(expected) * 0.6 && Double(found.rect.height) < Double(expected) * 1.45
                 && found.rect.width >= found.rect.height * 2   // "9:41" is wide; the Lock Screen's padlock isn't
@@ -145,16 +151,21 @@ final class StatusBarPainter {
                     timeReading = !style.isLong ? nil : PadStatusBar.Reading(found.rect, on: reader) {
                         Self.measureMarker(template, at: found.rect, info: info, k: k, otherwise: style)
                     }
-                    timeSprite = nil
+                    timeSprite = nil; moving = nil
                 }
                 if let result = timeReading?.result { timeStyle = result; timeReading = nil }
                 frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
-                if let style = timeStyle {
-                    // Centred where iOS's time was, its digits on the same line.
-                    let sprite = timeSprite(info: info, style: style, white: found.polarity > 0)
-                    frame.draw(sprite, x: style.inkMidX - sprite.inkX - sprite.inkWidth / 2, inkBottom: style.inkBottom)
-                }
+                timeInk = found.polarity
             }
+        }
+        if timeInk == nil, timeStyle != nil, let polarity = stillThere(&learnedTime, in: frame, found: timeFound), let l = learnedTime, let template = l.template {
+            frame.erase(template, x: max(0, l.rect.x0 - 1), y: max(3, l.rect.y0 - 1))
+            timeInk = polarity
+        }
+        if let ink = timeInk, let style = timeStyle {
+            // Centred where iOS's time was, its digits on the same line.
+            let sprite = timeSprite(info: info, style: style, white: ink > 0)
+            frame.draw(sprite, x: style.inkMidX - sprite.inkX - sprite.inkWidth / 2, inkBottom: style.inkBottom)
         }
 
         // Battery
@@ -171,7 +182,7 @@ final class StatusBarPainter {
             if plausible, confirm(&learnedBattery, found) {
                 if learnedBattery?.template == nil {
                     learnedBattery?.template = frame.template(of: found.rect, polarity: found.polarity)
-                    batterySprite = nil
+                    batterySprite = nil; moving = nil
                 }
                 frame.erase(found.rect.insetBy(-2), polarity: found.polarity)
                 batteryInk = found.polarity
@@ -189,6 +200,39 @@ final class StatusBarPainter {
             let sprite = batterySprite(template, percent: percent, charging: info.charging || (info.fullyCharged && percent >= 99),
                                        white: ink > 0, numberInside: PhoneClock.showsPercentage)
             frame.draw(sprite, x: learned.rect.x0 - 1, inkBottom: learned.rect.y0 - 1 + sprite.inkBottom)
+        }
+        if timeInk != nil { timeInPlace = now() }
+        if batteryInk != nil { batteryInPlace = now() }
+        paintMoving(frame, k: k, info: info, percent: percent, time: timeInk == nil, battery: batteryInk == nil)
+    }
+
+    /// What isn't where it belongs, and was a moment ago: an app is opening or closing, and takes it along. `time`, `battery`:
+    /// that one isn't.
+    private func paintMoving(_ frame: Frame, k: CGFloat, info: DeviceInfo, percent: Int, time timeGone: Bool, battery batteryGone: Bool) {
+        guard timeGone || batteryGone else { framesWithout = 0; return }
+        framesWithout += 1
+        let since = now() - (!batteryGone ? timeInPlace : !timeGone ? batteryInPlace : max(timeInPlace, batteryInPlace))
+        // After a second it's rarely an app closing any more, but it can be one that comes back from the App Switcher:
+        // then it's enough to look at every third frame.
+        guard since < 1 || (since < 5 && (moving?.isFollowing == true || (timeGone && batteryGone && framesWithout % 3 == 0))), let style = timeStyle,
+              let time = learnedTime, let battery = learnedBattery, let timeMask = time.template, let batteryMask = battery.template else { return }
+        var bar = moving ?? MovingStatusBar(time: .init(timeMask, x: max(0, time.rect.x0 - 1), y: max(3, time.rect.y0 - 1)),
+                                            battery: .init(batteryMask, x: max(0, battery.rect.x0 - 1), y: max(3, battery.rect.y0 - 1)), pixelsPerPoint: k)
+        let found = bar.find(in: frame, settling: !batteryGone ? .time : !timeGone ? .battery : nil)
+        defer { moving = bar }
+        guard let found, bar.isMoving || (since < 1 && (bar.isNew || !timeGone)) else { return }
+        if timeGone, let place = found.time {
+            frame.erase(bar.time.at(place.scale), x: place.x, y: place.y)
+            let text = timeSprite(info: info, style: style, white: place.polarity > 0)
+            let at = found.place.point(style.inkMidX - text.inkX - text.inkWidth / 2, style.inkBottom)
+            frame.draw(text.scaled(CGFloat(place.scale) / 100), x: at.x, inkBottom: at.y)
+        }
+        if batteryGone, let place = found.battery {
+            frame.erase(bar.battery.at(place.scale), x: place.x, y: place.y)
+            let sprite = batterySprite(batteryMask, percent: percent, charging: info.charging || (info.fullyCharged && percent >= 99),
+                                       white: place.polarity > 0, numberInside: PhoneClock.showsPercentage)
+                .scaled(CGFloat(place.scale) / 100)
+            frame.draw(sprite, x: place.x, inkBottom: place.y + sprite.inkBottom)
         }
     }
 

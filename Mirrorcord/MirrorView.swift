@@ -900,7 +900,8 @@ final class EmptyStateView: NSView {
             ctx.duration = 0.12
             self.content.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
-            self?.apply(new)
+            // Two changes in a row can end in either order.
+            if self?.shown == key { self?.apply(new) }
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.25
                 self?.content.animator().alphaValue = 1

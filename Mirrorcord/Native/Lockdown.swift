@@ -60,6 +60,23 @@ final class Lockdown {
         try startSession(on: socket, checkUDID: checkUDID)
     }
 
+    /// What a device on USB is called. lockdown says that without a session too, so also when it's locked since a restart or
+    /// doesn't trust this Mac.
+    static func name(of device: USBMux.Device) -> String? {
+        guard let lockdown = try? Lockdown(withoutSession: device) else { return nil }
+        defer { lockdown.close() }
+        return (try? lockdown.value(key: "DeviceName")) as? String
+    }
+
+    private init(withoutSession device: USBMux.Device) throws {
+        link = .usb(device)
+        udid = device.udid
+        pairRecord = [:]
+        let socket = SocketStream(fd: try link.connect(port: Self.port))
+        socket.setReadTimeout(5)
+        currentStream = socket
+    }
+
     private func startSession(on socket: SocketStream, checkUDID: Bool) throws {
         // A phone that went away, or is too busy to answer, must not hang a read forever.
         socket.setReadTimeout(link.isWiFi ? 8 : Self.readTimeout)

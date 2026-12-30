@@ -395,7 +395,15 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// The phone's model, the way iPhone Mirroring names it while it connects ("iPhone 16 Plus"), rather than the
     /// name it was given: from the phone now, or the last one seen (before it has said which it is), else "iPhone".
     static let lastProductTypeKey = "lastProductType"
+    /// The last device on the cable, as macOS calls its screen, and its model.
+    private static let lastScreenKey = "lastScreen", lastScreenTypeKey = "lastScreenType"
     private var modelName: String {
+        if mirror.deviceInfo?.productType == nil, connection == .cable, let screen = capture.screenDevice,
+           let last = UserDefaults.standard.string(forKey: Self.lastScreenKey) {
+            // Another one than last time, and it hasn't said yet which it is.
+            guard last == screen.uniqueID else { return screen.isLong ? "iPhone" : "iPhone or iPad" }
+            if let name = DeviceSpec.modelName(productType: UserDefaults.standard.string(forKey: Self.lastScreenTypeKey)) { return name }
+        }
         let type = mirror.deviceInfo?.productType ?? UserDefaults.standard.string(forKey: Self.lastProductTypeKey)
         return DeviceSpec.modelName(productType: type) ?? "iPhone"
     }
@@ -508,7 +516,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         capture.onStateChange = { [weak self] state in self?.captureStateChanged(state) }
         capture.onVideoSizeChange = { [weak self] size in self?.videoSizeChanged(size) }
         deviceInfo.onUpdate = { [weak self] info in
-            if let type = info?.productType { UserDefaults.standard.set(type, forKey: Self.lastProductTypeKey) }
+            if let type = info?.productType {
+                UserDefaults.standard.set(type, forKey: Self.lastProductTypeKey)
+                if let self, self.source == .cable, let screen = self.capture.deviceUniqueID {
+                    UserDefaults.standard.set(screen, forKey: Self.lastScreenKey)
+                    UserDefaults.standard.set(type, forKey: Self.lastScreenTypeKey)
+                }
+            }
             if let version = info?.productVersion { UserDefaults.standard.set(version, forKey: PhoneWallpaper.versionKey) }
             self?.mirror.deviceInfo = info
             self?.updateTitle()
@@ -572,6 +586,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // clear the still once the new orientation has settled, so the picture never smears or flashes as it turns.
         if rotated { mirror.freeze(using: source == .wifi ? wireless.snapshot() : capture.snapshot()) }
         mirror.videoSize = size
+        if source == .cable, case .live(let name) = capture.state, capture.screenDevice != followed {
+            rememberPhone(name: name)   // the picture has come, and tells more about which device it is
+            followScreen()
+        }
         if rotated, window.isVisible, mirror.isLive {
             animateRotationTurn(keepLongSide: oldLong)
         } else {
@@ -649,9 +667,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             liveName = name
             updateTitle()
             rememberPhone(name: name)
-            if let udid = capture.deviceUniqueID { deviceInfo.start(udid: udid, captured: true) }
+            followScreen()
             window?.makeFirstResponder(mirror)
-            remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
             noteLiveSession()
             if !capture.hasPicture { mirror.toast("No picture yet. Wake the iPhone or iPad and unlock it.") }
         case .failed(let message):
@@ -664,12 +681,21 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Wi-Fi
 
+    /// The clock, the battery and control go to the device that's in the picture.
+    private func followScreen() {
+        guard let screen = capture.screenDevice else { return }
+        followed = screen
+        deviceInfo.start(screen: screen)
+        remote.setEnabled(controlEnabled, screen: screen)
+    }
+    private var followed: ScreenDevice?
+
     /// Remembers the phone on the cable (as usbmuxd spells its UDID): it's the one to look for on Wi-Fi later.
     private func rememberPhone(name: String) {
-        guard let unique = capture.deviceUniqueID else { return }
+        guard let screen = capture.screenDevice else { return }
         Task.detached {
             let devices = (try? USBMux.listDevices()) ?? []
-            guard let device = USBMux.captured(uniqueID: unique, among: devices) else { return }
+            guard let device = screen.find(among: devices) else { return }
             await MainActor.run { [weak self] in self?.knownPhone = (device.udid, name) }
         }
     }
@@ -686,6 +712,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if choice == .cable {
             stopCableWatch()
             stopWireless()
+            deviceInfo.stop()   // it can be another device that's on the cable
+            mirror.deviceInfo = nil
             capture.onHold = false
             startCapture()
         } else {
@@ -1250,7 +1278,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if controlEnabled, remote.helperMissing { offerHelperSetup(); return }
         controlEnabled.toggle()
         if case .live = capture.state {
-            remote.setEnabled(controlEnabled, phoneUDID: capture.deviceUniqueID)
+            remote.setEnabled(controlEnabled, screen: capture.screenDevice)
         } else if source == .wifi {
             remote.setEnabled(controlEnabled, phoneUDID: knownPhone?.udid)
         }

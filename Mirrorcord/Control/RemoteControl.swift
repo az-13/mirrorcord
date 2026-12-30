@@ -89,9 +89,11 @@ final class RemoteControl {
     let probe = FrameChangeProbe()
 
     private var enabled = false
-    private var preferredUDID: String? { didSet { if preferredUDID != oldValue { controlledUDID = nil } } }
+    private var preferred: ScreenDevice?
     /// The one on USB that turned out to be it.
-    private var controlledUDID: String?
+    private var controlled: USBMux.Device?
+    /// The one that control works on, or is being started for.
+    private var controlUDID: String?
     private var watchTask: Task<Void, Never>?
     private var failures = 0
 
@@ -184,8 +186,23 @@ final class RemoteControl {
     }
 
     func setEnabled(_ on: Bool, phoneUDID: String?) {
-        preferredUDID = phoneUDID
-        guard on != enabled else { return }
+        setEnabled(on, screen: phoneUDID.map { ScreenDevice(uniqueID: $0) })
+    }
+
+    /// `screen`: the device in the picture, over the cable.
+    func setEnabled(_ on: Bool, screen: ScreenDevice?) {
+        let old = preferred
+        preferred = screen
+        let same = old?.uniqueID == screen?.uniqueID
+        // The picture has come: it can tell now which device it is, or that control went to another one before.
+        let again = same && old != screen && controlled.map { screen?.canBe($0) == false } ?? true
+        if !same || again { controlled = nil }
+        guard on != enabled else {
+            if on, again { stop(); start() }
+            // Another device's picture: control may still be on the last one. This finds out right away.
+            if on, !same { Task { await checkConnection() } }
+            return
+        }
         enabled = on
         if on { start() } else { stop() }
     }
@@ -258,15 +275,20 @@ final class RemoteControl {
 
     /// Finds the phone on USB, then makes sure the chosen control path is up.
     private func checkConnection() async {
-        let devices = await Task.detached { (try? USBMux.listDevices()) ?? [] }.value
-        let usb = wirelessOnly ? [] : devices.filter { $0.connectionType == "USB" }
+        let known = controlled?.udid, screen = preferred, onlyWiFi = wirelessOnly
         // The device that's on screen, and no other one that's plugged in too: clicks on the picture mustn't land there.
         // Once it's known it stays that one, whatever else gets plugged in.
-        var found = usb.first { $0.udid == controlledUDID }
-        if found == nil { found = preferredUDID == nil ? usb.first : USBMux.captured(uniqueID: preferredUDID!, among: usb) }
-        if preferredUDID != nil, let found { controlledUDID = found.udid }
+        let found = await Task.detached { () -> USBMux.Device? in
+            guard !onlyWiFi else { return nil }
+            let usb = ((try? USBMux.listDevices()) ?? []).filter { $0.connectionType == "USB" }
+            if let same = usb.first(where: { $0.udid == known }) { return same }
+            return screen == nil ? usb.first : screen?.find(among: usb)
+        }.value
+        guard screen == preferred, !Task.isCancelled, enabled else { return }   // meanwhile it's known better, or off
+        if screen != nil, let found { controlled = found }
         guard let device = found else {
             if let wireless = wirelessDevice?(), !wireless.tunnel.isClosed, !usesWDA {
+                if restarts(for: wireless.lockdown.udid) { return }
                 await checkHelper(udid: wireless.lockdown.udid, wireless: wireless)
                 return
             }
@@ -275,12 +297,24 @@ final class RemoteControl {
             state = .noPhone
             return
         }
+        if restarts(for: device.udid) { return }
         if let native = helper as? NativeControl, native.wirelessDevice != nil {
             // The cable is back: control moves to it.
             helper?.onExit = nil; helper?.stop(); helper = nil
         }
         deviceID.value = device.deviceID
         if usesWDA { await checkWDA() } else { await checkHelper(udid: device.udid) }
+    }
+
+    /// True when control was on another device than the one on screen now: its clicks must not go there, so control starts
+    /// anew.
+    private func restarts(for udid: String) -> Bool {
+        let last = controlUDID
+        controlUDID = Self.normalize(udid)
+        guard last != nil, last != controlUDID, helper != nil || helperStarting || client != nil else { return false }
+        stop()
+        start()
+        return true
     }
 
     nonisolated static func normalize(_ udid: String) -> String {

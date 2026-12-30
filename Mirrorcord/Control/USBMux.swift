@@ -44,18 +44,6 @@ enum USBMux {
         }
     }
 
-    /// The device on USB that a capture device's unique ID belongs to. On an iPhone that ID is the UDID; an iPad's can be
-    /// something else, so when nothing matches, it's the only device that's plugged in, not counting iPhones.
-    static func captured(uniqueID: String, among devices: [Device]) -> Device? {
-        let usb = devices.filter { $0.connectionType == "USB" }
-        let wanted = RemoteControl.normalize(uniqueID)
-        if let match = usb.first(where: { RemoteControl.normalize($0.udid) == wanted }) { return match }
-        let others = usb.count > 1 ? usb.filter { $0.productID != iPhoneProductID } : usb
-        return others.count == 1 ? others[0] : nil
-    }
-
-    private static let iPhoneProductID = 0x12A8
-
     /// The pair record this Mac saved when the iPhone was trusted (certificates and the host key that lockdown's TLS
     /// needs). usbmuxd keeps it in a root-only folder and hands it to any local client that asks by UDID.
     static func readPairRecord(udid: String) throws -> [String: Any] {
