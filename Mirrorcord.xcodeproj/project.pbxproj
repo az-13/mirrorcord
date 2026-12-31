@@ -343,7 +343,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -351,15 +351,15 @@
 				INFOPLIST_FILE = Mirrorcord/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Mirrorcord;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows the screen of your iPhone or iPad. macOS treats a screen connected over USB as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Open source (MIT).";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mirrorcord plays your iPhone's sound through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mirrorcord plays the sound of your iPhone or iPad through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.2;
+				MARKETING_VERSION = 2.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
 				PRODUCT_NAME = Mirrorcord;
 			};
@@ -390,7 +390,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -398,15 +398,15 @@
 				INFOPLIST_FILE = Mirrorcord/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Mirrorcord;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows your iPhone's screen. macOS treats a USB-connected iPhone screen as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mirrorcord shows the screen of your iPhone or iPad. macOS treats a screen connected over USB as a camera, so it needs Camera access. Nothing is recorded or sent anywhere.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Open source (MIT).";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mirrorcord plays your iPhone's sound through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Mirrorcord plays the sound of your iPhone or iPad through your Mac while it is mirrored. macOS treats that sound as a microphone. Nothing is recorded or sent anywhere.";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.2;
+				MARKETING_VERSION = 2.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.az-13.Mirrorcord";
 				PRODUCT_NAME = Mirrorcord;
 			};

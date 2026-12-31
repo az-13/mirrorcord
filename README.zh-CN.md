@@ -90,7 +90,7 @@ Apple Inc. 的商标。Mirrorcord 不包含任何 Apple 的代码，也不需要
 
 目标平台：Intel 或 Apple 芯片上的 macOS 13 Ventura 或更高版本，使用 Xcode 15.2 / Swift 5.9 构建。
 
-## 状态（Early 2015 MacBook Pro，Intel i5，通过 OpenCore Legacy Patcher 运行 macOS 13.7.8，Xcode 15.2，iPhone SE 第二代，iOS 27.0，2026 年 12 月 29 日按 2.0.2 更新）
+## 状态（Early 2015 MacBook Pro，Intel i5，通过 OpenCore Legacy Patcher 运行 macOS 13.7.8，Xcode 15.2，iPhone SE 第二代，iOS 27.0，2026 年 12 月 31 日按 2.0.3 更新）
 
 | 功能 | 状态 |
 |---|---|

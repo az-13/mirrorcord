@@ -93,7 +93,7 @@ Mirrorcord contains none of Apple's code and needs no jailbreak.
 
 Target: macOS 13 Ventura or later on Intel or Apple silicon, built with Xcode 15.2 / Swift 5.9.
 
-## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, updated 29 Dec 2026 for 2.0.2)
+## Status (Early 2015 MacBook Pro, Intel i5, macOS 13.7.8 via OpenCore Legacy Patcher, Xcode 15.2, iPhone SE 2nd gen on iOS 27.0, updated 31 Dec 2026 for 2.0.3)
 
 | Feature | Status |
 |---|---|
