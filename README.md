@@ -35,8 +35,8 @@ They show iOS's 9:41 demo status bar instead of the real time and battery.</sub>
   <img src="docs/demo.gif" alt="Mirrorcord in action: clicking the buttons of the iPhone's Calculator from the Mac to work out 355 ÷ 113" width="375">
 </p>
 
-<p align="center"><sub>Clicking the iPhone's Calculator from the Mac. The buttons at the bottom show while the pointer moves; in
-the app they hide 2 seconds after it stops.</sub></p>
+<p align="center"><sub>Clicking the iPhone's Calculator from the Mac, recorded with an earlier version. The buttons are in a bar above
+the phone now.</sub></p>
 
 ## Features
 
@@ -155,7 +155,7 @@ Device > Control iPhone (⌘K) turns it off and on. The very first time, after a
 every restart of the iPhone, getting ready takes a few seconds longer while Mirrorcord loads Apple's developer tools
 onto the phone (a 17 MB download, normally only the first time).
 
-<img src="docs/window.png" alt="The Mirrorcord window with the iPhone Calculator and the bar at the bottom: Home, App Switcher and iPhone Size" width="300" align="right">
+<img src="docs/window.png" alt="The Mirrorcord window with the iPhone Calculator, and above it the bar with the window's buttons, Home, App Switcher and iPhone Size" width="300" align="right">
 
 Controls:
 
@@ -171,15 +171,15 @@ Controls:
   typed with Option. While you type, the iPhone shows that its screen is being shared, and its camera and
   microphone pause (iOS needs a screen stream for the keyboard). Mirrorcord ends it 20 s after your last key, or when
   you quit.
-- **Moving the window**: drag it by its top edge. With an iPad, that edge belongs to the iPad's picture (for Notification
-  Center and Control Center), so drag it around the red, yellow and green buttons or by the bar at the bottom.
+- **Moving the window**: drag it by the bar above the phone. The whole picture belongs to the phone, so a pull from its
+  top edge works as it does on the phone itself: it opens Notification Center, for example.
 - **Window > Show Clicks** draws a circle where you click. It is off unless you turn it on.
 - **Device > Show Latency…** shows measured times.
 
-Move the pointer over the picture to show the bar at the bottom: Home, App Switcher and iPhone Size (makes the picture
-as big as the phone in your hand). It hides 2 seconds after the pointer stops; View > Always Show Toolbar keeps it
-there. Everything else is in the menu bar: volume, lock, sound, and cable or Wi-Fi in **Device**, screenshots in
-**File**, Keep on Top in **Window**.
+Move the pointer to the top of the phone to show the bar above it, with the window's red, yellow and green buttons,
+Home, App Switcher and iPhone Size (makes the picture as big as the phone in your hand). It hides a second after the
+pointer leaves; View > Always Show Toolbar keeps it there. Everything else is in the menu bar: volume, lock, sound,
+and cable or Wi-Fi in **Device**, screenshots in **File**, Keep on Top in **Window**.
 
 A hand button joins the bar only while control isn't working. Point at it to see why:
 

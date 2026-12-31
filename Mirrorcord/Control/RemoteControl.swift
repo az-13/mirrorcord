@@ -588,7 +588,7 @@ final class RemoteControl {
 
     private func hintNotReady() {
         switch state {
-        case .off: onToast?("Control is off. Turn it on with the hand button or Device > Control iPhone.")
+        case .off: onToast?("Control is off. Turn it on with the hand button above the picture, or Device > Control iPhone.")
         case .noPhone: onToast?("Plug the iPhone in, or wait for it on Wi-Fi, to control it.")
         case .helperNotRunning(let why): onToast?("Control isn't running: \(why)")
         case .connecting: onToast?("Still connecting to the iPhone…")

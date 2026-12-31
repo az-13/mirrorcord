@@ -322,6 +322,8 @@ final class BarButton: NSButton {
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                        owner: self))
+        // A button that a resize takes out from under the pointer (iPhone Size does) never hears that the pointer left.
+        if hovering, let window, !bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) { hovering = false }
     }
 
     override func mouseEntered(with event: NSEvent) { hovering = true }
@@ -358,17 +360,23 @@ final class PhoneWindowRoot: NSView {
     override func mouseMoved(with event: NSEvent) { onMove?() }
 }
 
-/// The bar above the phone. Dragging it moves the window, like a title bar.
+/// The bar above the phone. It works like a title bar: dragging it moves the window, and a double click does what System
+/// Settings > Desktop & Dock says.
 final class PhoneBar: NSView {
     override var mouseDownCanMoveWindow: Bool { true }
-    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
-    override func mouseUp(with event: NSEvent) {
-        if event.clickCount == 2 { window?.performZoom(nil) }
+    override func mouseDown(with event: NSEvent) {
+        guard event.clickCount == 2 else { window?.performDrag(with: event); return }
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "None": break
+        case "Minimize": window?.performMiniaturize(nil)
+        default: window?.performZoom(nil)
+        }
     }
 }
 
-/// Lies over the top of the picture, where the window's invisible title bar is. AppKit moves the window for a drag there
-/// unless a control is in the way: this is that control. It draws nothing and lets every click through.
+/// Lies over the top of the picture, in case the window's invisible title bar reaches further down than the strip above
+/// the phone (it's 28 points high on macOS 13, the strip 38). AppKit moves the window for a drag there unless a control
+/// is in the way: this is that control. It draws nothing and lets every click through.
 final class TopTouchStrip: NSControl {
     override var mouseDownCanMoveWindow: Bool { false }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

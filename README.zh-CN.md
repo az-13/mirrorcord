@@ -37,7 +37,7 @@
   <img src="docs/demo.gif" alt="Mirrorcord 演示：在 Mac 上点击 iPhone 计算器的按键，算出 355 ÷ 113" width="375">
 </p>
 
-<p align="center"><sub>在 Mac 上点击 iPhone 的计算器。鼠标指针移动时，底部的按钮会出现；在 App 里，指针停下 2 秒后它们会隐藏。</sub></p>
+<p align="center"><sub>在 Mac 上点击 iPhone 的计算器（用较早的版本录制，现在按钮在手机上方的按钮条里）。</sub></p>
 
 ## 功能
 
@@ -147,7 +147,7 @@ iPhone 14 Pro Max（画面和控制）、iPhone 15（画面和声音）以及 iP
 Device > Control iPhone（⌘K）可以关闭或重新打开控制。第一次使用时、iOS 更新后，以及在 iOS 17–26 上
 每次重启 iPhone 后，Mirrorcord 需要把 Apple 的开发者工具加载到手机上，会多等几秒（下载 17 MB，通常只有第一次需要）。
 
-<img src="docs/window.png" alt="Mirrorcord 窗口：iPhone 计算器和底部的按钮条，有主屏幕、App 切换器和 iPhone Size" width="300" align="right">
+<img src="docs/window.png" alt="Mirrorcord 窗口：iPhone 计算器，上方的按钮条里有窗口按钮、主屏幕、App 切换器和 iPhone Size" width="300" align="right">
 
 操作方式：
 
@@ -161,13 +161,12 @@ Device > Control iPhone（⌘K）可以关闭或重新打开控制。第一次�
   中文请先在 Mac 上拷贝，再按 ⌘V。文字会经过 iPhone 的剪贴板，替换里面原来的内容；带重音的字母、表情和用
   Option 键打的符号也一样。打字时，iPhone 会显示屏幕正在被共享，
   它的摄像头和麦克风会暂停（iOS 的键盘需要一个屏幕流）。最后一次按键 20 秒后，或者退出时，Mirrorcord 会结束它。
-- **移动窗口**：拖动窗口的顶部边缘。用 iPad 时，顶部边缘属于 iPad 的画面（用来拉出通知中心和控制中心），
-  所以请拖动红黄绿按钮周围，或者底部的按钮条。
+- **移动窗口**：拖动手机上方的按钮条。整个画面都属于手机，所以从画面顶部边缘往下拉，效果和在手机上一样，比如会打开通知中心。
 - **Window > Show Clicks** 会在你点击的位置画一个圆圈。默认关闭。
 - **Device > Show Latency…** 显示测量到的延迟。
 
-把鼠标指针移到画面上，底部会出现按钮条：主屏幕、App 切换器和 iPhone Size（让画面和你手里的手机一样大）。
-指针停下 2 秒后它会隐藏；View > Always Show Toolbar 可以让它一直显示。其他功能都在菜单栏里：音量、锁屏、声音、
+把鼠标指针移到手机顶部，上方会出现按钮条：窗口的红黄绿按钮、主屏幕、App 切换器和 iPhone Size（让画面和你手里的
+手机一样大）。指针离开 1 秒后它会隐藏；View > Always Show Toolbar 可以让它一直显示。其他功能都在菜单栏里：音量、锁屏、声音、
 用线还是 Wi-Fi 在 **Device** 菜单，截图在 **File** 菜单，窗口置顶在 **Window** 菜单。
 
 只有控制还不能用的时候，按钮条里才会多出一个手形按钮。把指针停在上面可以看到原因：

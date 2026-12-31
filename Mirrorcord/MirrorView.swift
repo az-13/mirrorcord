@@ -27,10 +27,8 @@ final class MirrorView: NSView {
             updateVideoLayers()
             needsLayout = true
             if isLive { reveal() } else { conceal() }
-            onLiveChange?()
         }
     }
-    var onLiveChange: (() -> Void)?
 
     /// How round the phone's corners are, in this view's points (set by the window as it resizes).
     var cornerRadius: CGFloat = 12 {
@@ -124,8 +122,8 @@ final class MirrorView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor   // black once the picture is live
-        // The window's content view clips the phone to the rounded shape, so the picture layer itself no longer masks:
-        // one clip instead of two (cheaper on a weak GPU) and no square corner where the toolbar strip overlays it.
+        // Clips the picture, and everything laid over it, to the phone's rounded corners.
+        layer?.masksToBounds = true
         layer?.cornerCurve = .continuous
         previewLayer.videoGravity = .resizeAspect
         previewLayer.backgroundColor = NSColor.black.cgColor
@@ -144,8 +142,7 @@ final class MirrorView: NSView {
         touchDot.isHidden = true
         layer?.addSublayer(touchDot)
 
-        // The frozen snapshot sits above the picture (and the touch dot) and below the glass overlay subview; the
-        // window's content view clips it to the phone's rounded corners, exactly like the live picture.
+        // The frozen snapshot sits above the picture (and the touch dot) and below the glass overlay subview.
         freezeLayer.isHidden = true
         freezeLayer.backgroundColor = NSColor.black.cgColor   // matches the letterbox bars under the picture
         freezeLayer.contentsGravity = .resizeAspect           // letterbox the still exactly as the live layers do

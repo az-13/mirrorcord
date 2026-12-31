@@ -179,7 +179,7 @@ final class ConnectionChooser: NSView {
     static func show(on window: NSWindow, suggested: Connection, cancellable: Bool,
                      completion: @escaping (Connection?) -> Void) {
         guard let content = window.phoneHost, !isShowing(on: window) else { return }
-        let chooser = ConnectionChooser(suggested: suggested, cancellable: cancellable)
+        let chooser = ConnectionChooser(suggested: suggested, cancellable: cancellable, tileWidth: min(272, content.bounds.width - 24))
         chooser.completion = completion
         chooser.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(chooser)
@@ -194,7 +194,7 @@ final class ConnectionChooser: NSView {
         NSAnimationContext.runAnimationGroup { $0.duration = 0.2; chooser.animator().alphaValue = 1 }
     }
 
-    private init(suggested: Connection, cancellable: Bool) {
+    private init(suggested: Connection, cancellable: Bool, tileWidth: CGFloat) {
         highlighted = suggested
         self.cancellable = cancellable
         super.init(frame: .zero)
@@ -215,7 +215,7 @@ final class ConnectionChooser: NSView {
         sub.alignment = .center
 
         tiles = [Connection.cable, .wifi].map { choice in
-            let tile = ChoiceTile(choice, dark: true, width: 272)
+            let tile = ChoiceTile(choice, dark: true, width: tileWidth)
             tile.onClick = { [weak self] in self?.finish(choice, answer: true) }
             return tile
         }
