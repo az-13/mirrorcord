@@ -8,6 +8,6 @@
 		<string>_apple-mobdev2._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Mirrorcord finds your iPhone on your Wi-Fi network so it can show and control it without the cable. Nothing leaves your network.</string>
+	<string>Mirrorcord finds your iPhone or iPad on your Wi-Fi network so it can show and control it without the cable. Nothing leaves your network.</string>
 </dict>
 </plist>

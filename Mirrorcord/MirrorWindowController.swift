@@ -151,13 +151,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if connection == .wifi {
             if source == .wifi, liveName != nil { return ("\(modelName) is connected over Wi-Fi", .systemGreen) }
             switch cableNews {
-            case .untrusted: return ("Unlock your iPhone and tap Trust if it asks", .systemYellow)
+            case .untrusted: return ("Unlock your iPhone or iPad and tap Trust if it asks", .systemYellow)
             case .tooOld(let system, _): return ("This \(system.device) has \(system.name), and Wi-Fi needs 27 or later. Go back and pick Cable, or plug in another one", .systemRed)
             case .needsDeveloperMode: return ("Found your \(modelName). Now turn on its Developer Mode", .systemYellow)
             case .needsWiFiSwitch: return ("Found your \(modelName). You'll turn on its Wi-Fi in a moment", .systemGreen)
             case .nothing, .ready: break
             }
-            guard knownPhone != nil else { return ("Waiting for your iPhone on the cable…", .systemOrange) }
+            guard knownPhone != nil else { return ("Waiting for your \(DeviceSpec.wanted) on the cable…", .systemOrange) }
             switch wifiState {
             case .notFound: return ("Can't find your \(modelName) on Wi-Fi yet. Still looking…", .systemOrange)
             case .needsCable: return ("Plug your \(modelName) in with the cable once", .systemOrange)
@@ -170,10 +170,10 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         switch capture.state {
         case .askingPermission: return ("Click OK when macOS asks for Camera and Microphone access", .systemYellow)
         case .permissionDenied: return ("Camera access is off: turn it on in System Settings > Privacy & Security > Camera", .systemRed)
-        case .waitingForDevice: return ("Waiting for your iPhone…", .systemOrange)
+        case .waitingForDevice: return ("Waiting for your \(DeviceSpec.wanted)…", .systemOrange)
         case .waitingForFrames: return ("Connecting to \(modelName)…", .systemYellow)
         case .live: return ("\(modelName) is connected", .systemGreen)
-        case .failed(let message): return ("Couldn't show the iPhone: \(message)", .systemRed)
+        case .failed(let message): return ("Couldn't show the \(DeviceSpec.wanted): \(message)", .systemRed)
         }
     }
 
@@ -373,19 +373,18 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The phone's model, the way iPhone Mirroring names it while it connects ("iPhone 16 Plus"), rather than the
-    /// name it was given: from the phone now, or the last one seen (before it has said which it is), else "iPhone".
+    /// name it was given: from the phone now, or the last one seen (before it has said which it is), else just "iPhone" or "iPad", or both when that isn't known.
     static let lastProductTypeKey = "lastProductType"
     /// The last device on the cable, as macOS calls its screen, and its model.
     private static let lastScreenKey = "lastScreen", lastScreenTypeKey = "lastScreenType"
     private var modelName: String {
-        if mirror.deviceInfo?.productType == nil, connection == .cable, let screen = capture.screenDevice,
-           let last = UserDefaults.standard.string(forKey: Self.lastScreenKey) {
-            // Another one than last time, and it hasn't said yet which it is.
-            guard last == screen.uniqueID else { return screen.isLong ? "iPhone" : "iPhone or iPad" }
+        if mirror.deviceInfo?.productType == nil, connection == .cable, let screen = capture.screenDevice {
+            // Another one than last time (or the first), and it hasn't said yet which it is.
+            guard UserDefaults.standard.string(forKey: Self.lastScreenKey) == screen.uniqueID else { return screen.isLong ? "iPhone" : "iPhone or iPad" }
             if let name = DeviceSpec.modelName(productType: UserDefaults.standard.string(forKey: Self.lastScreenTypeKey)) { return name }
         }
         let type = mirror.deviceInfo?.productType ?? UserDefaults.standard.string(forKey: Self.lastProductTypeKey)
-        return DeviceSpec.modelName(productType: type) ?? "iPhone"
+        return DeviceSpec.modelName(productType: type) ?? DeviceSpec.wanted
     }
 
     /// The phone's rounded corners, matched to the model and the window's size.
@@ -634,7 +633,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         case .askingPermission:
             mirror.isLive = false
             mirror.showEmptyState(symbol: "hand.raised", title: "Allow Camera Access",
-                                  detail: "macOS shows a USB iPhone's screen as a camera. Click OK when macOS asks.", busy: true)
+                                  detail: "macOS shows the screen you connect as a camera. Click OK when it asks.", busy: true)
         case .permissionDenied:
             mirror.isLive = false
             mirror.showEmptyState(symbol: "video.slash", title: "Camera Access Is Off",
@@ -646,7 +645,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             mirror.isLive = false
             source = .none
             if connection == .cable {
-                mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your iPhone",
+                mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your \(DeviceSpec.wanted)",
                                       detail: "Connect it with a USB cable, unlock it, and tap Trust if it asks.",
                                       button: ("Use Wi-Fi Instead", { [weak self] in self?.use(.wifi) }), busy: true)
             } else {
@@ -673,7 +672,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             if !capture.hasPicture { mirror.toast("No picture yet. Wake the iPhone or iPad and unlock it.") }
         case .failed(let message):
             mirror.isLive = false
-            mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to iPhone",
+            mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to \(DeviceSpec.wanted)",
                                   detail: message, button: ("Try Again", { [weak self] in self?.capture.reconnect() }))
         }
         refreshControlUI()
@@ -826,7 +825,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         let useCable: (String, () -> Void) = ("Use the Cable Instead", { [weak self] in self?.use(.cable) })
         switch cableNews {
         case .untrusted:
-            mirror.showEmptyState(symbol: "iphone", title: "Unlock Your iPhone",
+            mirror.showEmptyState(symbol: "iphone", title: "Unlock Your iPhone or iPad",   // it hasn't said which it is
                                   detail: "If it asks whether to trust this Mac, tap Trust. Mirrorcord carries on by itself.",
                                   busy: true)
             return
@@ -851,8 +850,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             break
         }
         guard knownPhone != nil else {
-            mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your iPhone Once",
-                                  detail: "To set up Wi-Fi, connect the iPhone to this Mac with a USB cable, just this once. Unlock it, and tap Trust if it asks.",
+            mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your \(DeviceSpec.wanted) Once",
+                                  detail: "To set up Wi-Fi, connect it to this Mac with a USB cable, just this once. Unlock it, and tap Trust if it asks.",
                                   button: useCable, busy: true)
             return
         }
@@ -870,12 +869,12 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
                                   button: useCable, busy: true)
         case .needsCable:
             mirror.showEmptyState(symbol: "cable.connector", title: "Plug In Your \(modelName) Once",
-                                  detail: "To use Wi-Fi, this Mac needs to meet the iPhone over the cable first. Plug it in, unlock it, and tap Trust if it asks.",
+                                  detail: "To use Wi-Fi, this Mac needs to meet your \(DeviceSpec.wanted) over the cable first. Plug it in, unlock it, and tap Trust if it asks.",
                                   button: useCable, busy: true)
         case .connecting:
             mirror.showConnecting(to: modelName)
         case .failed(_, let message):
-            mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to iPhone",
+            mirror.showEmptyState(symbol: "iphone.slash", title: "Unable to Connect to \(DeviceSpec.wanted)",
                                   detail: message, button: useCable)
         }
     }
@@ -1221,7 +1220,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         mirror.showsRealStatusBar.toggle()
         updateTitle()
         mirror.toast(mirror.showsRealStatusBar ? "Showing the iPhone's real time and battery"
-                                               : "Showing iOS's own 9:41 status bar")
+                                               : "Showing the iPhone's own 9:41 status bar")
     }
 
     /// Window > iPad Status Bar: how the iPad's clock is written.

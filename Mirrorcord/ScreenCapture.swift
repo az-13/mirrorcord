@@ -209,7 +209,7 @@ final class ScreenCapture: NSObject {
             do {
                 let input = try AVCaptureDeviceInput(device: device)
                 guard session.canAddInput(input) else { throw NSError(domain: "Mirrorcord", code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "macOS would not let Mirrorcord open the iPhone screen."]) }
+                    userInfo: [NSLocalizedDescriptionKey: "macOS would not let Mirrorcord open its screen."]) }
                 session.addInput(input)
                 self.videoOutput.alwaysDiscardsLateVideoFrames = true
                 self.videoOutput.setSampleBufferDelegate(self, queue: self.frameQueue)

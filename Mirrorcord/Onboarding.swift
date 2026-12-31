@@ -127,7 +127,7 @@ final class OptionTile: NSView {
     }
 }
 
-/// The welcome window: cable or Wi-Fi, connecting the iPhone that way, then the control engine. Shown on first
+/// The welcome window: cable or Wi-Fi, connecting the iPhone or iPad that way, then the control engine. Shown on first
 /// launch, and again from Help > Welcome to Mirrorcord…
 @MainActor
 final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
@@ -228,7 +228,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         heading.textColor = .white
         heading.alignment = .center
 
-        let sub = NSTextField(wrappingLabelWithString: "See your iPhone and use it right here — no Continuity, no T2 chip needed.")
+        let sub = NSTextField(wrappingLabelWithString: "See your iPhone or iPad and use it right here — no Continuity, no T2 chip needed.")
         sub.font = .systemFont(ofSize: 13)
         sub.textColor = NSColor.white.withAlphaComponent(0.92)
         sub.alignment = .center
@@ -251,7 +251,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         ])
 
         let bullets = NSStackView(views: [
-            bulletRow("iphone", .systemBlue, "See its screen", "Your iPhone, live in a window on your Mac."),
+            bulletRow("iphone", .systemBlue, "See its screen", "Your iPhone or iPad, live in a window on your Mac."),
             bulletRow("hand.point.up.left", .systemPink, "Click, swipe, type", "Control it with your mouse, trackpad, and keyboard."),
             bulletRow("wifi", .systemTeal, "Cable or Wi-Fi", "Connect over USB, or wirelessly on the same network."),
         ])
@@ -316,8 +316,8 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         ask.font = .boldSystemFont(ofSize: 13)
         return column([
             title("Welcome to Mirrorcord"),
-            body("See and control your iPhone from this Mac. Click to tap, drag or swipe with two fingers to scroll, "
-                 + "and type to type."),
+            body("Use your iPhone or iPad from this Mac. Click to tap, drag or swipe with two fingers to scroll, and "
+                 + "type to type."),
             ask,
             tiles[0],
             tiles[1],
@@ -348,28 +348,28 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
         if connection == .cable {
             let steps = stack([
-                step(1, "Connect your iPhone to this Mac with a USB cable."),
-                step(2, "Unlock the iPhone. If it asks whether to trust this computer, tap Trust."),
-                step(3, "When macOS asks to use the camera and microphone, click OK. A connected iPhone's screen counts "
-                     + "as a camera and its sound as a microphone. Nothing is recorded."),
+                step(1, "Connect your iPhone or iPad to this Mac with a USB cable."),
+                step(2, "Unlock it. If it asks whether to trust this computer, tap Trust."),
+                step(3, "When macOS asks to use the camera and microphone, click OK. The screen you connect "
+                     + "counts as a camera, and its sound as a microphone. Nothing is recorded."),
             ])
             return column([
                 title("Connect with the cable"),
-                body("Mirrorcord shows the iPhone as soon as it's plugged in."),
+                body("Your iPhone or iPad shows up as soon as it's plugged in."),
                 steps,
                 status,
             ], gaps: [8, 18, 18])
         }
         let steps = stack([
-            step(1, "Plug your iPhone into this Mac with a USB cable, just this once."),
-            step(2, "Unlock the iPhone. If it asks whether to trust this computer, tap Trust."),
-            step(3, "On the iPhone, open Settings > Privacy & Security and turn on Developer Mode, at the bottom. The "
-                 + "iPhone restarts; unlock it and tap Turn On."),
+            step(1, "Plug your iPhone or iPad into this Mac with a USB cable, just this once."),
+            step(2, "Unlock it. If it asks whether to trust this computer, tap Trust."),
+            step(3, "In its Settings, open Privacy & Security and turn on Developer Mode, at the bottom. It restarts; "
+                 + "unlock it and tap Turn On."),
             step(4, "Keep the cable in and click Continue. If Mirrorcord asks later, click Turn On Wi-Fi, then unplug."),
         ])
         return column([
             title("Set up Wi-Fi"),
-            body("The iPhone needs iOS 27 or later, and the cable just once, so this Mac and the iPhone can meet. After "
+            body("Your iPhone or iPad needs iOS or iPadOS 27 or later, and the cable just once, to meet this Mac. After "
                  + "that, it shows up whenever it's on the same Wi-Fi network as this Mac."),
             steps,
             status,
@@ -398,13 +398,13 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         engineTiles = [native, python]
 
         return column([
-            title("Choose how to control the iPhone"),
-            body("Mirrorcord can send your clicks and typing to the iPhone in two ways. You can change this later in "
-                 + "Device > Control Engine."),
+            title("Choose a control engine"),
+            body("Mirrorcord can send your clicks and typing to the iPhone or iPad in two ways. You can change this later "
+                 + "in Device > Control Engine."),
             native,
             python,
-            body("Either way, the iPhone needs iOS 17.4 or later and Developer Mode, a switch in its Settings under "
-                 + "Privacy & Security. If it's off, Mirrorcord shows you how.", secondary: true),
+            body("Either way, your iPhone or iPad needs iOS or iPadOS 17.4 or later and Developer Mode, a switch in its "
+                 + "Settings under Privacy & Security. If it's off, Mirrorcord shows you how.", secondary: true),
         ], gaps: [8, 16, 10, 20])
     }
 
@@ -448,7 +448,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func tick() {
-        let (text, color) = phoneStatus?() ?? ("Waiting for your iPhone…", .systemOrange)
+        let (text, color) = phoneStatus?() ?? ("Waiting for your iPhone or iPad…", .systemOrange)
         statusLabel.stringValue = text
         statusDot.contentTintColor = color
     }

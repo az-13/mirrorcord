@@ -153,6 +153,14 @@ extension DeviceSpec {
     }()
 }
 
+extension DeviceSpec {
+    /// What to ask for when nothing is connected: the kind that was connected last, or "iPhone or iPad" before the first.
+    static var wanted: String {
+        guard let type = UserDefaults.standard.string(forKey: "lastProductType") else { return "iPhone or iPad" }
+        return type.hasPrefix("iPad") ? "iPad" : "iPhone"
+    }
+}
+
 extension String {
     /// The same text for an iPad, when that's what is connected (or was last): "iPhone" becomes "iPad". With an iPhone, or
     /// before any device was seen, it stays as it is. Model names ("iPhone 12 mini"), "iPhone or iPad" and

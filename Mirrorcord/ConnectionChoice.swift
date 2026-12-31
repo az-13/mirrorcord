@@ -19,8 +19,8 @@ enum Connection: String {
     var title: String { self == .cable ? "Cable" : "Wi-Fi" }
     var detail: String {
         switch self {
-        case .cable: return "Plug the iPhone into this Mac. The sharpest picture and the quickest touch."
-        case .wifi: return "No cable. The iPhone and this Mac on the same Wi-Fi network. Needs iOS 27 or later."
+        case .cable: return "Plug in your iPhone or iPad. The sharpest picture and the quickest touch."
+        case .wifi: return "No cable once it's set up, just the same network as this Mac. Needs iOS or iPadOS 27 or later."
         }
     }
     var tint: NSColor { self == .cable ? .systemIndigo : .systemBlue }
@@ -39,7 +39,8 @@ final class ChoiceTile: NSView {
     private var pressed = false { didSet { updateLook() } }
 
     /// `dark`: drawn for Mirrorcord's dark window; otherwise in the system's own light or dark look.
-    init(_ connection: Connection, dark: Bool, width: CGFloat) {
+    /// `small`: only the icon and the name, for a small window.
+    init(_ connection: Connection, dark: Bool, small: Bool = false, width: CGFloat) {
         self.connection = connection
         self.dark = dark
         super.init(frame: .zero)
@@ -81,9 +82,10 @@ final class ChoiceTile: NSView {
         check.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
         check.symbolConfiguration = .init(pointSize: 15, weight: .semibold)
         check.contentTintColor = .controlAccentColor
+        check.isHidden = small && width < 130   // it would cover the name; the ring stays
 
         // Plain constraints rather than stacks: the tile grows with the text, whatever its length.
-        for view in [name, line, check] as [NSView] {
+        for view in (small ? [name, check] : [name, line, check]) as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -93,15 +95,17 @@ final class ChoiceTile: NSView {
             badge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             badge.centerYAnchor.constraint(equalTo: centerYAnchor),
             name.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 10),
+            check.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            check.centerYAnchor.constraint(equalTo: centerYAnchor),
+            check.widthAnchor.constraint(equalToConstant: 18),
+        ])
+        NSLayoutConstraint.activate(small ? [name.centerYAnchor.constraint(equalTo: centerYAnchor), heightAnchor.constraint(equalToConstant: 48)] : [
+            heightAnchor.constraint(greaterThanOrEqualTo: badge.heightAnchor, constant: 22),
             name.topAnchor.constraint(equalTo: topAnchor, constant: 11),
             line.leadingAnchor.constraint(equalTo: name.leadingAnchor),
             line.topAnchor.constraint(equalTo: name.bottomAnchor, constant: 2),
             line.widthAnchor.constraint(equalToConstant: textWidth),
             line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -11),
-            check.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            check.centerYAnchor.constraint(equalTo: centerYAnchor),
-            check.widthAnchor.constraint(equalToConstant: 18),
-            heightAnchor.constraint(greaterThanOrEqualTo: badge.heightAnchor, constant: 22),
         ])
 
         setAccessibilityElement(true)
@@ -179,7 +183,7 @@ final class ConnectionChooser: NSView {
     static func show(on window: NSWindow, suggested: Connection, cancellable: Bool,
                      completion: @escaping (Connection?) -> Void) {
         guard let content = window.phoneHost, !isShowing(on: window) else { return }
-        let chooser = ConnectionChooser(suggested: suggested, cancellable: cancellable, tileWidth: min(272, content.bounds.width - 24))
+        let chooser = ConnectionChooser(suggested: suggested, cancellable: cancellable, room: content.bounds.size)
         chooser.completion = completion
         chooser.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(chooser)
@@ -194,7 +198,9 @@ final class ConnectionChooser: NSView {
         NSAnimationContext.runAnimationGroup { $0.duration = 0.2; chooser.animator().alphaValue = 1 }
     }
 
-    private init(suggested: Connection, cancellable: Bool, tileWidth: CGFloat) {
+    private init(suggested: Connection, cancellable: Bool, room: NSSize) {
+        let tileWidth = min(272, room.width - 24)
+        let small = tileWidth < 200 || room.height < 350   // then only the question and the two choices
         highlighted = suggested
         self.cancellable = cancellable
         super.init(frame: .zero)
@@ -208,14 +214,21 @@ final class ConnectionChooser: NSView {
         heading.textColor = .white
         heading.alignment = .center
 
-        let sub = NSTextField(labelWithString: cancellable ? "Pick one. You can switch back the same way."
+        let sub = NSTextField(labelWithString: cancellable ? "You can switch back the same way."
                                                            : "Mirrorcord asks each time it opens.")
         sub.font = .systemFont(ofSize: 12)
         sub.textColor = NSColor(calibratedWhite: 0.7, alpha: 1)
         sub.alignment = .center
+        for label in [heading, sub] {   // more lines in a small window
+            label.lineBreakMode = .byWordWrapping
+            label.maximumNumberOfLines = 3
+            label.preferredMaxLayoutWidth = tileWidth + 12
+        }
+        sub.isHidden = small
+        hint.isHidden = small
 
         tiles = [Connection.cable, .wifi].map { choice in
-            let tile = ChoiceTile(choice, dark: true, width: tileWidth)
+            let tile = ChoiceTile(choice, dark: true, small: small, width: tileWidth)
             tile.onClick = { [weak self] in self?.finish(choice, answer: true) }
             return tile
         }
@@ -235,11 +248,11 @@ final class ConnectionChooser: NSView {
         let stack = NSStackView(views: views)
         stack.orientation = .vertical
         stack.alignment = .centerX
-        stack.spacing = 10
-        stack.setCustomSpacing(4, after: heading)
+        stack.spacing = small ? 6 : 10
+        stack.setCustomSpacing(small ? 10 : 4, after: heading)
         stack.setCustomSpacing(16, after: sub)
-        stack.setCustomSpacing(12, after: tiles[1])
-        stack.edgeInsets = NSEdgeInsets(top: 22, left: 16, bottom: 18, right: 16)
+        stack.setCustomSpacing(small ? 8 : 12, after: tiles[1])
+        stack.edgeInsets = small ? NSEdgeInsets(top: 8, left: 0, bottom: 8, right: 0) : NSEdgeInsets(top: 22, left: 16, bottom: 18, right: 16)
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
         card.translatesAutoresizingMaskIntoConstraints = false
