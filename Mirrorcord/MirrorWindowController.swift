@@ -10,7 +10,9 @@ import UniformTypeIdentifiers
 @MainActor
 final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// The bar above the phone, where the window's close, minimize and zoom buttons sit.
-    static let barHeight: CGFloat = 28
+    static let barHeight: CGFloat = 32
+    /// Room above the phone for the bar (its height and a small gap). Clear while the bar is hidden.
+    static let stripHeight: CGFloat = 38
     /// The floating control island: lifted this far off the window's bottom edge, its glass inset this much around the
     /// buttons, with continuously-rounded (squircle) corners of this radius — so it covers a sliver of the picture
     /// instead of the whole width, and the phone's bottom row stays clear and tappable.
@@ -20,7 +22,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// iPhone Mirroring's chrome timing: one symmetric 0.28 s fade, and the bar lingers 2 s after you stop before it
     /// hides (0 would mean never hide — the Always Show Toolbar path).
     static let chromeFade: CFTimeInterval = 0.28
-    static let chromeRevealDuration: TimeInterval = 2.0
+    static let chromeRevealDuration: TimeInterval = 1.0
 
     let capture = ScreenCapture()
     let remote = RemoteControl()
@@ -191,8 +193,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // The whole window is one continuously-rounded shape, and the content view clips the phone AND the toolbar
         // strip to it. That way the short glass strip can't leave a square corner poking past the window's rounding
         // (a 28pt strip can't round itself to a 40pt radius), and the picture is clipped just once.
-        content.layer?.masksToBounds = true
-        content.layer?.cornerCurve = .continuous
+        content.layer?.masksToBounds = false   // the phone rounds itself, the bar sits above it
         content.onHover = { [weak self] inside in self?.pointer(inside: inside) }
         content.onMove = { [weak self] in self?.pointerMoved() }
 
@@ -202,6 +203,8 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         mirror.translatesAutoresizingMaskIntoConstraints = false
         mirror.remote = remote
         mirror.previewLayer.session = capture.session
+        mirror.layer?.masksToBounds = true
+        mirror.layer?.cornerCurve = .continuous
         content.addSubview(mirror)
 
         // A translucent, continuously-rounded glass island that frosts the picture behind the toolbar buttons (like
@@ -209,7 +212,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // the picture instead of the whole width, leaving the phone's bottom row clear and tappable. It fades in and out
         // with the toolbar. The material is the lighter, more see-through .titlebar rather than the heavy near-opaque
         // .hudWindow, so what's behind it still reads through, the way iPhone Mirroring's light titlebar stays legible.
-        chrome.blendingMode = .withinWindow
+        chrome.blendingMode = .behindWindow   // nothing of the phone is behind the bar now, only the desktop
         chrome.material = .titlebar
         chrome.state = .active
         chrome.wantsLayer = true
@@ -239,8 +242,6 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         topChrome.layer?.masksToBounds = true
         topChrome.layer?.borderWidth = 0.5
         topChrome.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
-        topChrome.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(topChrome)
 
         // The toolbar is exactly these, centred along the bottom bar: Home, App Switcher, and iPhone Size. Everything
         // else Mirrorcord keeps in the menu bar. (Its own SF Symbols where this macOS has them.)
@@ -267,31 +268,28 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
             // The phone fills the whole window.
             mirror.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             mirror.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            mirror.topAnchor.constraint(equalTo: content.topAnchor),
+            mirror.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.stripHeight),
             mirror.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             // A compact control island: centred along the bottom, floated up off the edge, the glass hugging the
             // buttons so it covers a sliver of the picture instead of the whole width (the phone's bottom row stays
             // clear and tappable). The phone's own status bar stays clear up top, as before.
-            bar.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.barBottomMargin),
+            // The full width of the phone, above it, with the window's buttons at its left end.
+            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: content.topAnchor),
             bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
             controls.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            controls.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: Self.barHPadding),
+            controls.leadingAnchor.constraint(greaterThanOrEqualTo: bar.leadingAnchor, constant: 80),
             controls.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -Self.barHPadding),
             // The glass island sits exactly behind the buttons.
             chrome.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
             chrome.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
             chrome.topAnchor.constraint(equalTo: bar.topAnchor),
             chrome.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
-            // The twin island hugs the top-left corner, wide enough to sit behind the three traffic lights.
-            topChrome.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 3),
-            topChrome.topAnchor.constraint(equalTo: content.topAnchor, constant: 3),
-            topChrome.widthAnchor.constraint(equalToConstant: 74),
-            topChrome.heightAnchor.constraint(equalToConstant: Self.barHeight),
-            // Right of the traffic lights' island, which still moves the window. Taller than any title bar: that does no harm.
-            topTouches.leadingAnchor.constraint(equalTo: topChrome.trailingAnchor),
+            // Over the top of the picture, which starts below the bar now.
+            topTouches.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             topTouches.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            topTouches.topAnchor.constraint(equalTo: content.topAnchor),
+            topTouches.topAnchor.constraint(equalTo: mirror.topAnchor),
             topTouches.heightAnchor.constraint(equalToConstant: 60),
         ])
         refreshControlUI()
@@ -305,16 +303,25 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// pointer activity, even while the pointer is still inside the window — not only when it leaves.
     private func pointer(inside: Bool) {
         pointerInside = inside
-        if inside || alwaysShowToolbar { setBar(visible: true, animated: true) }
+        if alwaysShowToolbar || (inside && pointerFromTop < Self.stripHeight + 26) { setBar(visible: true, animated: true) }
         scheduleHide()
+    }
+
+    /// How far the pointer is below the window's top edge. The bar shows near the top only.
+    private var pointerFromTop: CGFloat {
+        guard let window, let content = window.contentView else { return .greatestFiniteMagnitude }
+        let point = content.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return content.isFlipped ? point.y : content.bounds.height - point.y
     }
 
     /// The pointer moved inside the window: show the bar and restart the idle countdown, so the moment you stop
     /// moving, the bar fades and the status bar reads through again.
     private func pointerMoved() {
         guard pointerInside else { return }
-        setBar(visible: true, animated: true)
-        scheduleHide()
+        if alwaysShowToolbar || pointerFromTop < Self.stripHeight + 26 {
+            setBar(visible: true, animated: true)
+            scheduleHide()
+        }   // elsewhere the countdown that is already running hides the bar
     }
 
     /// (Re)arms the idle auto-hide: fades the bar out chromeRevealDuration after the last activity, inside or not.
@@ -324,6 +331,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         guard !alwaysShowToolbar else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.moreMenuOpen, !self.alwaysShowToolbar else { return }
+            if self.pointerInside, self.pointerFromTop < Self.stripHeight { self.scheduleHide(); return }   // still on it
             self.setBar(visible: false, animated: true)
         }
         hideBarWork = work
@@ -410,13 +418,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
 
     /// The phone's rounded corners, matched to the model and the window's size.
     private func updateCorners() {
-        guard let content = window?.contentView as? PhoneWindowRoot else { return }
         let b = mirror.bounds
         let short = min(b.width, b.height) > 0 ? min(b.width, b.height) : (window?.frame.width ?? 360)
         let radius = mirror.spec.windowCornerRadius(forShortSide: short)
-        guard abs(radius - (content.layer?.cornerRadius ?? -1)) > 0.25 else { return }
-        content.layer?.cornerRadius = radius   // rounds the phone and the toolbar strip together, as one window shape
-        mirror.cornerRadius = radius           // kept in step for the empty-state card and the reveal
+        guard abs(radius - mirror.cornerRadius) > 0.25 else { return }
+        mirror.cornerRadius = radius           // the phone alone is rounded
         layoutTrafficLights()                  // the bigger the corner, the further in the lights sit to clear it
         window?.invalidateShadow()
     }
@@ -428,13 +434,13 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         // Lock the window to the phone's exact aspect, so dragging a corner can never leave it a wrong shape that
         // letterboxes the picture — black bars that, over a dark app, read as a stretched, too-wide window. iPhone
         // Mirroring's window is aspect-locked the same way.
-        window.contentAspectRatio = video
+        // No contentAspectRatio, because the strip above adds a fixed height; windowWillResize keeps the shape.
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         // iPhone Mirroring leaves only ~8 pt of breathing room per side, and a little more up top for the toolbar.
-        let maxW = screen.width - 16, maxH = screen.height - 8 - Self.barHeight
+        let maxW = screen.width - 16, maxH = screen.height - 8 - Self.stripHeight
         let portrait = video.height >= video.width
         // Without a size to keep, the phone keeps its present height (or gets a comfortable one: ~0.75 of the screen).
-        let present = max(window.frame.width, window.frame.height)
+        let present = max(window.frame.width, window.frame.height - Self.stripHeight)
         var long = keepLongSide ?? (present > 240 ? present : (portrait ? screen.height * 0.75 : screen.width * 0.6))
         var w: CGFloat, h: CGFloat
         if portrait { h = long; w = long * video.width / video.height } else { w = long; h = long * video.height / video.width }
@@ -442,7 +448,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
         if h > maxH { let k = maxH / h; w *= k; h *= k }
         long = max(w, h)
         // The phone fills the whole window (full-size content view); the toolbar overlays its top, adding no height.
-        var frame = NSRect(x: 0, y: 0, width: w.rounded(), height: h.rounded())
+        var frame = NSRect(x: 0, y: 0, width: w.rounded(), height: (h + Self.stripHeight).rounded())
         let old = window.frame
         frame.origin = NSPoint(x: old.midX - frame.width / 2, y: old.maxY - frame.height)   // keep top edge in place
         frame.origin.x = min(max(frame.origin.x, screen.minX), screen.maxX - frame.width)
@@ -458,15 +464,11 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     /// the inset grows with the live corner radius. Called whenever the lights, the corner, or the window size change,
     /// since AppKit re-lays them out.
     private func layoutTrafficLights() {
-        guard let window, let content = window.contentView else { return }
+        guard let window else { return }
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
         guard buttons.count == 3 else { return }
-        let r = content.layer?.cornerRadius ?? 0
-        let b = buttons[0].frame.height / 2                       // a traffic light's radius (~7pt)
-        let cy = Self.barHeight / 2                                // vertical centre of the toolbar strip
-        let clearance = (r - b) * (r - b) - (r - cy) * (r - cy)    // squared room between the light and the corner arc
-        let minCenterX = clearance > 0 ? r - clearance.squareRoot() : 0
-        let closeCenterX = max(10, ceil(minCenterX) + 2)           // +2pt margin; 10 ≈ a normal window's inset
+        let cy = Self.barHeight / 2        // vertical centre of the bar
+        let closeCenterX: CGFloat = 20     // the bar's own small corners, not the phone's big ones
         // Position within the buttons' OWN host view (the titlebar view, not the full window): its coords are y-up with
         // the top edge at its bounds height. Using window.frame.height here would throw the lights hundreds of points
         // above the strip, off the window.
@@ -506,7 +508,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         let video = mirror.videoSize
         guard video.width > 0 else { return frameSize }
-        return NSSize(width: frameSize.width, height: (frameSize.width * video.height / video.width).rounded())
+        return NSSize(width: frameSize.width, height: (frameSize.width * video.height / video.width + Self.stripHeight).rounded())
     }
 
     // MARK: Wiring
@@ -580,7 +582,7 @@ final class MirrorWindowController: NSWindowController, NSWindowDelegate {
     private func videoSizeChanged(_ size: CGSize) {
         guard let window else { return }
         let rotated = (size.width > size.height) != (mirror.videoSize.width > mirror.videoSize.height)
-        let oldLong = max(window.frame.width, window.frame.height)
+        let oldLong = max(window.frame.width, window.frame.height - Self.stripHeight)
         // Rotation: freeze a blurred still of the pre-rotation frame, ease the window across to the phone's new shape
         // behind it (iPhone Mirroring's CustomRotationAnimation look — we can't drive the turn, only follow it), then
         // clear the still once the new orientation has settled, so the picture never smears or flashes as it turns.
